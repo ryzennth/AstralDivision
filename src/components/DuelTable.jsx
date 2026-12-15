@@ -12,6 +12,7 @@ import {
   Shuffle,
   Volume2,
   VolumeX,
+  ScrollText,
 } from 'lucide-react';
 import CharacterCard from './CharacterCard.jsx';
 import ActionCard from './ActionCard.jsx';
@@ -59,6 +60,7 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
   const [chaosBanner, setChaosBanner] = useState(null);
   const [ultimateOverlayChar, setUltimateOverlayChar] = useState(null);
   const [muted, setMuted] = useState(() => isSoundMuted());
+  const [isLogOpen, setIsLogOpen] = useState(false);
   const [aiShowcase, setAiShowcase] = useState(null);
   const [lungingUid, setLungingUid] = useState(null);
   const [hitUids, setHitUids] = useState([]);
@@ -106,49 +108,75 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
     }, 2200);
   };
 
-  const spawnFloatingPopups = (events) => {
+  const spawnFloatingPopups = (events, prevState = null) => {
     if (!events || events.length === 0) return;
     const additions = {};
+
+    const pushPopup = (uid, text, tone) => {
+      if (!uid || !text) return;
+      if (!additions[uid]) additions[uid] = [];
+      additions[uid].push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        text,
+        tone,
+      });
+    };
 
     events.forEach((ev) => {
       const targetUid = ev.targetUid || ev.toUid;
       if (!targetUid) return;
 
-      let text = '';
-      let tone = 'damage';
-
       if (ev.type === 'damage') {
+        if (ev.label === 'Malevolent Ego') {
+          pushPopup(targetUid, 'MALEVOLENT SLASH', 'passive');
+        } else if (ev.label === 'Valkyrie Bastion') {
+          pushPopup(targetUid, 'GUARD REDIRECT', 'passive');
+        } else if (ev.label === 'Damian Counter') {
+          pushPopup(targetUid, 'COUNTER 40%', 'passive');
+        } else if (prevState && ev.attackerUid && ev.label !== 'Hollow Purple') {
+          const prevTarget = findUnit(prevState, targetUid);
+          const prevAttacker = findUnit(prevState, ev.attackerUid);
+          if (
+            prevTarget?.id === 'mahoraga' &&
+            prevAttacker?.element &&
+            prevTarget.adaptedElements?.includes(prevAttacker.element)
+          ) {
+            pushPopup(targetUid, 'ADAPTED -50%', 'passive');
+          }
+        }
+
         if (ev.damage > 0) {
-          text = `-${ev.damage}`;
-          tone = 'damage';
+          pushPopup(targetUid, `-${ev.damage}`, 'damage');
         } else if (ev.shieldAbsorbed > 0) {
-          text = `Block -${ev.shieldAbsorbed}`;
-          tone = 'shield';
+          pushPopup(targetUid, `BLOCK -${ev.shieldAbsorbed}`, 'shield');
         }
       } else if (ev.type === 'heal' && ev.amount > 0) {
-        text = `+${ev.amount} HP`;
-        tone = 'heal';
+        pushPopup(targetUid, `+${ev.amount} HP`, 'heal');
       } else if (ev.type === 'shield' && ev.amount > 0) {
-        text = `+${ev.amount} Shield`;
-        tone = 'shield';
+        pushPopup(targetUid, `+${ev.amount} SHIELD`, 'shield');
       } else if (ev.type === 'buff') {
-        text = ev.label || 'BUFF';
-        tone = 'buff';
+        const raw = ev.label || 'BUFF';
+        if (raw === 'Infinity Block!') {
+          pushPopup(targetUid, 'INFINITY BLOCK', 'passive');
+        } else if (raw === 'Adapted Immune!') {
+          pushPopup(targetUid, 'ADAPTED IMMUNE', 'passive');
+        } else if (raw.startsWith('Adapt ')) {
+          pushPopup(targetUid, `ADAPTED ${raw.slice(6)}`, 'passive');
+        } else {
+          pushPopup(targetUid, raw.toUpperCase(), 'buff');
+        }
       } else if (ev.type === 'debuff' || ev.type === 'reflect') {
-        text = ev.label || 'DEBUFF';
-        tone = 'chaos';
+        const raw = ev.label || 'DEBUFF';
+        const isPassiveReflect =
+          raw === 'Keeper of Seals!' || raw === 'Mirror Ward!';
+        pushPopup(
+          targetUid,
+          raw.toUpperCase().replace('!', ''),
+          isPassiveReflect ? 'passive' : 'chaos'
+        );
       } else if (ev.type === 'chaos') {
-        text = ev.label || 'CHAOS!';
-        tone = 'chaos';
+        pushPopup(targetUid, (ev.label || 'CHAOS!').toUpperCase(), 'chaos');
       }
-
-      if (!text) return;
-      if (!additions[targetUid]) additions[targetUid] = [];
-      additions[targetUid].push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        text,
-        tone,
-      });
     });
 
     if (Object.keys(additions).length === 0) return;
@@ -197,7 +225,8 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
       return;
     }
 
-    const res = playCard(gameState, 'player', cardInstanceId, targets);
+    const prevState = gameState;
+    const res = playCard(prevState, 'player', cardInstanceId, targets);
     if (!res.ok) return;
 
     playCardDrop();
@@ -209,7 +238,7 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
     setSelectedCardId(null);
     setDraggingCard(null);
     setPendingSoulSwap(null);
-    spawnFloatingPopups(res.events);
+    spawnFloatingPopups(res.events, prevState);
 
     if (res.chaosBanner) {
       showChaosDramaticBanner(res.chaosBanner);
@@ -241,10 +270,11 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
     if (runTokenRef.current !== token) return;
     setUltimateOverlayChar(null);
 
-    const res = activateUltimate(stateRef.current, casterUnit.uid, targetUid);
+    const prevState = stateRef.current;
+    const res = activateUltimate(prevState, casterUnit.uid, targetUid);
     if (res.ok) {
       setGameState(res.state);
-      spawnFloatingPopups(res.events);
+      spawnFloatingPopups(res.events, prevState);
       triggerScreenShake();
     }
   };
@@ -344,7 +374,8 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
         if (runTokenRef.current !== token) return;
         setUltimateOverlayChar(null);
 
-        const res = activateUltimate(working, action.casterUid, action.targetUid);
+        const prevWorking = working;
+        const res = activateUltimate(prevWorking, action.casterUid, action.targetUid);
         if (!res.ok) break;
         working = res.state;
         setAiShowcase({
@@ -353,7 +384,7 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
           desc: caster?.ultimate.desc,
         });
         setGameState(working);
-        spawnFloatingPopups(res.events);
+        spawnFloatingPopups(res.events, prevWorking);
         triggerScreenShake();
         await sleep(950);
         if (runTokenRef.current !== token) return;
@@ -361,7 +392,8 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
         const cardObj = working.ai.hand.find(
           (c) => c.instanceId === action.cardInstanceId
         );
-        const res = playCard(working, 'ai', action.cardInstanceId, action.targets);
+        const prevWorking = working;
+        const res = playCard(prevWorking, 'ai', action.cardInstanceId, action.targets);
         if (!res.ok) break;
         working = res.state;
         if (cardObj?.category === 'BUFF') playBuff();
@@ -374,7 +406,7 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
           desc: cardObj?.desc || '',
         });
         setGameState(working);
-        spawnFloatingPopups(res.events);
+        spawnFloatingPopups(res.events, prevWorking);
         if (res.chaosBanner) {
           showChaosDramaticBanner(res.chaosBanner);
           await sleep(1450);
@@ -405,7 +437,8 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
       const actorBefore = findUnit(working, actorUid);
       if (!actorBefore || !actorBefore.alive) continue;
 
-      const clashRes = resolveSingleClashActor(working, actorUid);
+      const prevWorking = working;
+      const clashRes = resolveSingleClashActor(prevWorking, actorUid);
       working = clashRes.state;
 
       if (!clashRes.skipped) {
@@ -417,7 +450,7 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
       }
 
       setGameState(working);
-      spawnFloatingPopups(clashRes.events);
+      spawnFloatingPopups(clashRes.events, prevWorking);
 
       await sleep(clashRes.skipped ? 460 : 640);
       if (runTokenRef.current !== token) return;
@@ -428,10 +461,11 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
 
     // 3. End-Turn Resolution (Spirit Sickness, cooldown durasi, refill tangan & AP)
     if (working.phase !== 'FINISHED') {
-      const endRes = resolveEndTurnPhase(working);
+      const prevWorking = working;
+      const endRes = resolveEndTurnPhase(prevWorking);
       working = endRes.state;
       setGameState(working);
-      spawnFloatingPopups(endRes.events);
+      spawnFloatingPopups(endRes.events, prevWorking);
     }
   };
 
@@ -472,10 +506,73 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
 
   return (
     <div
-      className={`relative min-h-[100dvh] flex flex-col bg-[radial-gradient(ellipse_at_top,_rgba(244,63,94,0.13),_transparent_45%),radial-gradient(ellipse_at_bottom,_rgba(56,189,248,0.13),_transparent_50%),#05060b] px-1.5 py-1.5 text-slate-100 sm:px-3 sm:py-2.5 md:px-5 md:py-4 ${
+      className={`cyber-duel-bg relative min-h-[100dvh] flex flex-col overflow-hidden px-1.5 py-1.5 text-slate-100 sm:px-3 sm:py-2.5 md:px-5 md:py-4 ${
         screenShaking ? 'animate-screen-shake' : ''
       }`}
     >
+      {/* Slowly Rotating Geometric Seal Watermark (60s, pure GPU transform) */}
+      <div className="pointer-events-none fixed left-1/2 top-1/2 z-0 h-[380px] w-[380px] opacity-[0.07] animate-seal-spin md:h-[620px] md:w-[620px]">
+        <svg viewBox="0 0 400 400" className="h-full w-full" aria-hidden="true">
+          <circle cx="200" cy="200" r="186" fill="none" stroke="#a855f7" strokeWidth="1.2" strokeDasharray="10 6" />
+          <circle cx="200" cy="200" r="154" fill="none" stroke="#38bdf8" strokeWidth="1" />
+          <circle cx="200" cy="200" r="108" fill="none" stroke="#f43f5e" strokeWidth="1" strokeDasharray="4 6" />
+          <polygon points="200,20 356,290 44,290" fill="none" stroke="#e879f9" strokeWidth="1.1" />
+          <polygon points="200,380 356,110 44,110" fill="none" stroke="#38bdf8" strokeWidth="1.1" />
+          <rect x="94" y="94" width="212" height="212" fill="none" stroke="#94a3b8" strokeWidth="0.8" />
+        </svg>
+      </div>
+
+      {/* Collapsible Battle Log Drawer */}
+      {isLogOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/65 backdrop-blur-xs" onClick={() => setIsLogOpen(false)}>
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="animate-drawer-in flex h-full w-full max-w-sm flex-col border-l border-slate-700/80 bg-[#080b13]/95 p-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-cyan-400">
+                  // BATTLE TELEMETRY
+                </p>
+                <h3 className="font-display text-lg font-bold text-white">
+                  Log Pertarungan
+                </h3>
+              </div>
+              <button
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => setIsLogOpen(false)}
+                className="touch-manipulation cursor-pointer rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 flex-1 space-y-1.5 overflow-y-auto pr-1 font-mono text-[11px] leading-relaxed">
+              {gameState.logs.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={`border-l-2 bg-slate-900/60 px-2.5 py-1.5 ${
+                    entry.tone === 'chaos'
+                      ? 'border-fuchsia-400 text-fuchsia-200'
+                      : entry.tone === 'ultimate'
+                        ? 'border-amber-400 text-amber-200'
+                        : entry.tone === 'buff'
+                          ? 'border-sky-400 text-sky-300'
+                          : entry.tone === 'debuff'
+                            ? 'border-rose-400 text-rose-300'
+                            : entry.tone === 'clash'
+                              ? 'border-slate-500 text-slate-200'
+                              : 'border-slate-700 text-slate-400'
+                  }`}
+                >
+                  <span className="mr-1.5 text-[10px] text-slate-500">[R{entry.turn}]</span>
+                  {entry.text}
+                </div>
+              ))}
+            </div>
+          </aside>
+        </div>
+      )}
       {/* Fullscreen Ultimate Cut-In Overlay (1.4s) */}
       <UltimateOverlay character={ultimateOverlayChar} />
 
@@ -543,27 +640,27 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
         </div>
       )}
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between gap-1.5 md:gap-3">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between gap-1.5 md:gap-3">
         {/* Top Utility Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5 text-[10px] md:gap-2 md:px-4 md:py-2 md:text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-slate-800/80 bg-[#090d16]/85 px-2.5 py-1.5 text-[10px] backdrop-blur-md md:gap-2 md:px-4 md:py-2 md:text-xs">
           <div className="flex items-center gap-2 md:gap-3">
-            <span className="font-black tracking-wider text-fuchsia-300">
+            <span className="font-display font-bold tracking-wider text-fuchsia-300">
               <span className="sm:hidden">ASTRAL</span>
               <span className="hidden sm:inline">ASTRAL DIVISION</span>
             </span>
-            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300 md:px-2">
+            <span className="rounded-xs bg-slate-800 px-1.5 py-0.5 font-mono text-slate-300 md:px-2">
               R{gameState.turn}
             </span>
-            <span className="inline-flex items-center gap-1 text-slate-400">
+            <span className="inline-flex items-center gap-1 font-mono text-slate-400">
               <Layers className="h-3 w-3 text-cyan-400 md:h-3.5 md:w-3.5" />
-              <span className="hidden sm:inline">Shared Deck:</span>
+              <span className="hidden sm:inline">Deck:</span>
               <strong className="text-slate-200">{gameState.deck.length}</strong>
             </span>
           </div>
 
           <div className="flex items-center gap-1.5 md:gap-2">
             <span
-              className={`rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider md:px-2.5 md:text-[11px] ${
+              className={`rounded-xs border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider md:px-2.5 md:text-[10.5px] ${
                 gameState.phase === 'PLAYER_ACTION'
                   ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
                   : gameState.phase === 'AI_ACTION'
@@ -579,6 +676,22 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
                     ? 'Clash!'
                     : 'Selesai'}
             </span>
+            <button
+              type="button"
+              onMouseEnter={playMenuHover}
+              onClick={() => {
+                playCardSelect();
+                setIsLogOpen((prev) => !prev);
+              }}
+              title="Buka Battle Log"
+              className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-slate-800/85 px-1.5 py-1 font-mono text-[10px] font-semibold text-fuchsia-200 transition hover:border-fuchsia-400/60 hover:bg-slate-700 md:px-2 md:text-[11px]"
+            >
+              <ScrollText className="h-3 w-3 md:h-3.5 md:w-3.5" />
+              <span className="hidden sm:inline">Log</span>
+              <span className="rounded-xs bg-fuchsia-500/20 px-1 text-[9px] text-fuchsia-300">
+                {gameState.logs.length}
+              </span>
+            </button>
             <button
               type="button"
               onMouseEnter={playMenuHover}
@@ -652,10 +765,10 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
           </div>
         </section>
 
-        {/* TENGAH MEJA: Chaos Drop Zone + Battle Log + AP + Tombol Execute Clash */}
-        <section className="grid gap-1.5 rounded-xl border border-slate-800/90 bg-slate-900/65 p-2 backdrop-blur-md md:gap-3 md:rounded-2xl md:p-3 lg:grid-cols-12">
-          {/* Chaos Drop Zone (5 cols) */}
-          <div className="lg:col-span-5">
+        {/* TENGAH MEJA: Chaos Drop Zone + AP + Tombol Execute Clash (Log dipindah ke Drawer) */}
+        <section className="grid gap-1.5 rounded-lg border border-slate-800/90 bg-[#090d16]/75 p-2 backdrop-blur-md md:gap-3 md:rounded-xl md:p-3 lg:grid-cols-12">
+          {/* Chaos Drop Zone (7 cols) */}
+          <div className="lg:col-span-7">
             <div
               onMouseEnter={() => {
                 if (!isPlayerBusy && isChaosActive) playCardHover();
@@ -668,26 +781,26 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
               onDragLeave={() => setIsChaosZoneOver(false)}
               onDrop={handleDropOnChaosZone}
               onClick={handleClickChaosZone}
-              className={`relative flex h-full min-h-[54px] touch-manipulation flex-col items-center justify-center rounded-lg border-2 border-dashed p-1.5 text-center transition-all md:min-h-[124px] md:rounded-xl md:p-3 ${
+              className={`relative flex h-full min-h-[54px] touch-manipulation flex-col items-center justify-center rounded-md border-2 border-dashed p-1.5 text-center transition-all md:min-h-[104px] md:rounded-lg md:p-3 ${
                 isDragOverChaos(isChaosZoneOver, isChaosActive, isPlayerBusy)
               }`}
             >
               {aiShowcase ? (
-                <div className="w-full space-y-0.5 rounded-lg border border-rose-500/40 bg-rose-950/50 p-1.5 md:space-y-1 md:p-3">
-                  <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-rose-300 md:text-[10px]">
+                <div className="w-full space-y-0.5 rounded-md border border-rose-500/40 bg-rose-950/50 p-1.5 md:space-y-1 md:p-3">
+                  <p className="font-mono text-[9px] font-extrabold uppercase tracking-[0.2em] text-rose-300 md:text-[10px]">
                     AI MEMAINKAN {aiShowcase.kind}
                   </p>
-                  <p className="text-xs font-black text-white md:text-base">{aiShowcase.title}</p>
+                  <p className="font-display text-xs font-bold text-white md:text-base">{aiShowcase.title}</p>
                   <p className="line-clamp-2 text-[10px] text-slate-300 md:line-clamp-none md:text-xs">{aiShowcase.desc}</p>
                 </div>
               ) : clashLabel ? (
                 <div className="flex items-center gap-2 md:block md:space-y-1">
                   <Swords className="mx-auto h-4 w-4 animate-pulse text-amber-300 md:h-6 md:w-6" />
-                  <p className="text-xs font-extrabold text-amber-200 md:text-sm">{clashLabel}</p>
+                  <p className="font-display text-xs font-bold text-amber-200 md:text-sm">{clashLabel}</p>
                 </div>
               ) : pendingSoulSwap ? (
-                <div className="w-full space-y-1.5 rounded-lg border border-fuchsia-400/50 bg-fuchsia-950/40 p-2 md:space-y-2 md:p-2.5">
-                  <p className="text-[11px] font-bold text-fuchsia-200 md:text-xs">
+                <div className="w-full space-y-1.5 rounded-md border border-fuchsia-400/50 bg-fuchsia-950/40 p-2 md:space-y-2 md:p-2.5">
+                  <p className="font-display text-[11px] font-bold text-fuchsia-200 md:text-xs">
                     {!pendingSoulSwap.allyUid
                       ? 'Soul Swap (1/2): Tap 1 Karaktermu di bawah'
                       : 'Soul Swap (2/2): Tap 1 Lawan di atas'}
@@ -716,8 +829,8 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
                   </div>
                 </div>
               ) : pendingUltimateCaster ? (
-                <div className="flex w-full items-center justify-between gap-2 rounded-lg border border-amber-400/60 bg-amber-950/35 p-2 md:flex-col md:p-2.5">
-                  <p className="text-[11px] font-bold text-amber-200 md:text-xs">
+                <div className="flex w-full items-center justify-between gap-2 rounded-md border border-amber-400/60 bg-amber-950/35 p-2 md:flex-col md:p-2.5">
+                  <p className="font-display text-[11px] font-bold text-amber-200 md:text-xs">
                     Tap 1 Lawan untuk{' '}
                     <span className="text-white">
                       {pendingUltimateCaster.ultimate.name}
@@ -741,7 +854,7 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
                     e.stopPropagation();
                     handleClickChaosZone();
                   }}
-                  className="inline-flex touch-manipulation cursor-pointer items-center gap-2 rounded-lg bg-gradient-to-r from-fuchsia-600 via-purple-500 to-cyan-500 px-4 py-2 text-xs font-black uppercase tracking-wider text-white shadow-[0_0_24px_rgba(217,70,239,0.6)] transition hover:brightness-110 active:scale-95 md:px-5 md:py-2.5 md:text-sm"
+                  className="clip-tag-chamfer inline-flex touch-manipulation cursor-pointer items-center gap-2 bg-gradient-to-r from-fuchsia-600 via-purple-500 to-cyan-500 px-4 py-2 font-display text-xs font-bold uppercase tracking-wider text-white shadow-[0_0_24px_rgba(217,70,239,0.6)] transition hover:brightness-110 active:scale-95 md:px-5 md:py-2.5 md:text-sm"
                 >
                   <Sparkles className="h-4 w-4 animate-spin" />
                   Activate Chaos: {activeCard?.name}
@@ -750,10 +863,10 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
                 <div className="flex items-center gap-2 md:flex-col md:gap-0.5">
                   <Sparkles className="h-4 w-4 shrink-0 text-fuchsia-400/70 md:mb-1 md:h-5 md:w-5" />
                   <div>
-                    <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-fuchsia-200 md:text-xs md:tracking-[0.2em]">
+                    <p className="font-display text-[10px] font-bold uppercase tracking-[0.18em] text-fuchsia-200 md:text-xs md:tracking-[0.22em]">
                       Chaos Drop Zone
                     </p>
-                    <p className="hidden text-[11px] text-slate-400 md:mt-1 md:block">
+                    <p className="hidden font-mono text-[10.5px] text-slate-400 md:mt-1 md:block">
                       Drag atau tap kartu lalu tap target (Sekutu / Lawan / Chaos Zone).
                     </p>
                   </div>
@@ -762,47 +875,14 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
             </div>
           </div>
 
-          {/* Battle Log Singkat (4 cols) */}
-          <div className="flex flex-col rounded-lg border border-slate-800 bg-slate-950/80 p-1.5 md:rounded-xl md:p-2.5 lg:col-span-4">
-            <div className="mb-0.5 hidden items-center justify-between text-[10px] font-bold uppercase tracking-widest text-slate-400 md:mb-1.5 md:flex">
-              <span>Battle Telemetry</span>
-              <span>Log Terakhir</span>
-            </div>
-            <div className="h-10 space-y-0.5 overflow-y-auto pr-1 text-[9.5px] leading-tight md:h-24 md:space-y-1 md:text-[11px] md:leading-snug">
-              {gameState.logs.slice(0, 12).map((entry) => (
-                <div
-                  key={entry.id}
-                  className={`rounded px-1.5 py-0.5 ${
-                    entry.tone === 'chaos'
-                      ? 'bg-fuchsia-500/15 text-fuchsia-200'
-                      : entry.tone === 'ultimate'
-                        ? 'bg-amber-500/15 text-amber-200'
-                        : entry.tone === 'buff'
-                          ? 'text-sky-300'
-                          : entry.tone === 'debuff'
-                            ? 'text-rose-300'
-                            : entry.tone === 'clash'
-                              ? 'text-slate-200'
-                              : 'text-slate-400'
-                  }`}
-                >
-                  <span className="mr-1 font-mono text-[10px] text-slate-500">
-                    [R{entry.turn}]
-                  </span>
-                  {entry.text}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* AP Indicator + Execute Clash Button (3 cols) */}
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 p-2 md:rounded-xl md:p-3 lg:col-span-3 lg:flex-col lg:items-stretch">
+          {/* AP Indicator + Execute Clash Button (5 cols) */}
+          <div className="flex items-center justify-between gap-2 rounded-md border border-slate-800 bg-slate-950/85 p-2 md:rounded-lg md:p-3 lg:col-span-5 lg:flex-col lg:justify-between">
             <div className="flex items-center gap-2 lg:justify-between">
               <div>
-                <div className="hidden text-[10px] font-bold uppercase tracking-widest text-slate-400 md:block">
-                  Action Points
+                <div className="hidden font-mono text-[9.5px] font-bold uppercase tracking-widest text-slate-400 md:block">
+                  // ACTION POINTS
                 </div>
-                <div className="flex items-center gap-1 text-sm font-black text-amber-300 md:mt-0.5 md:gap-1.5 md:text-lg">
+                <div className="flex items-center gap-1 font-display text-sm font-bold text-amber-300 md:mt-0.5 md:gap-1.5 md:text-lg">
                   <Zap className="h-3.5 w-3.5 text-amber-400 md:h-4 md:w-4" />
                   AP: {gameState.player.ap}/{gameState.player.maxAp}
                 </div>
@@ -822,7 +902,7 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
             </div>
 
             {hasHannahDiscountAvailable && (
-              <p className="hidden text-[10px] font-semibold text-cyan-300 md:block">
+              <p className="hidden font-mono text-[10px] font-semibold text-cyan-300 md:block">
                 ★ Pasif Hannah: Buff pertama giliran ini -1 AP
               </p>
             )}
@@ -834,7 +914,7 @@ export default function DuelTable({ playerCharIds, onBackToDraft }) {
                 if (!isPlayerBusy) playMenuHover();
               }}
               onClick={handleExecuteTurnAndClash}
-              className={`flex touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-black uppercase tracking-wider transition-all md:w-full md:gap-2 md:rounded-xl md:px-4 md:py-3 md:text-xs ${
+              className={`clip-tag-chamfer flex touch-manipulation items-center justify-center gap-1.5 px-3.5 py-2 font-display text-[11px] font-bold uppercase tracking-wider transition-transform md:w-full md:gap-2 md:px-4 md:py-2.5 md:text-xs ${
                 isPlayerBusy
                   ? 'cursor-not-allowed border border-slate-800 bg-slate-900 text-slate-500'
                   : 'cursor-pointer bg-gradient-to-r from-fuchsia-600 via-rose-500 to-amber-500 text-white shadow-[0_0_24px_rgba(244,63,94,0.45)] hover:brightness-110 active:scale-[0.98]'

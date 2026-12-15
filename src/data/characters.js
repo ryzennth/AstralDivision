@@ -41,6 +41,7 @@ export const CHARACTERS = [
     id: 'riku-mugen',
     name: 'Riku Mugen',
     title: 'Ouroboros Sovereign',
+    portrait: '/portraits/riku.jpg',
     element: 'ABY',
     ambientColor: {
       name: 'Crimson Gold',
@@ -64,6 +65,7 @@ export const CHARACTERS = [
     id: 'hannah',
     name: 'Hannah',
     title: 'Astral Architect',
+    portrait: '/portraits/hannah.jpg',
     element: 'TEC',
     ambientColor: {
       name: 'Electric Cyan',
@@ -87,6 +89,7 @@ export const CHARACTERS = [
     id: 'rihan',
     name: 'Rihan',
     title: 'Keeper of Seals',
+    portrait: '/portraits/rihan.jpg',
     element: 'ARC',
     ambientColor: {
       name: 'Arcane Violet',
@@ -110,6 +113,7 @@ export const CHARACTERS = [
     id: 'arthur',
     name: 'Arthur',
     title: 'Valkyrie Bastion',
+    portrait: '/portraits/arthur.jpg',
     element: 'PUR',
     ambientColor: {
       name: 'Sacred Gold',
@@ -134,6 +138,7 @@ export const CHARACTERS = [
     id: 'laura',
     name: 'Laura',
     title: 'Banner of Sanctuary',
+    portrait: '/portraits/laura.jpg',
     element: 'PUR',
     ambientColor: {
       name: 'Sacred Gold',
@@ -157,6 +162,7 @@ export const CHARACTERS = [
     id: 'kaito',
     name: 'Kaito',
     title: 'First-Gen Exorcist',
+    portrait: '/portraits/kaito.jpg',
     element: 'PUR',
     ambientColor: {
       name: 'Scarlet Flame',
@@ -180,6 +186,7 @@ export const CHARACTERS = [
     id: 'reina',
     name: 'Reina',
     title: 'SHOE Squad Commander',
+    portrait: '/portraits/reina.jpg',
     element: 'TEC',
     ambientColor: {
       name: 'Tactical Azure',
@@ -203,6 +210,7 @@ export const CHARACTERS = [
     id: 'damian',
     name: 'Damian',
     title: 'Ex-Opposition Elder',
+    portrait: '/portraits/damian.jpg',
     element: 'ABY',
     ambientColor: {
       name: 'Abyssal Purple',
@@ -230,6 +238,7 @@ export const CHARACTERS = [
     name: 'Gojo Satoru',
     title: 'The Honored Anomaly',
     origin: 'Another Dimension',
+    portrait: '/portraits/gojo.jpg',
     element: 'ARC',
     ambientColor: {
       name: 'Hollow Indigo-Cyan',
@@ -255,6 +264,7 @@ export const CHARACTERS = [
     name: 'Ryomen Sukuna',
     title: 'King of Curses',
     origin: 'Another Dimension',
+    portrait: '/portraits/sukuna.jpg',
     element: 'ABY',
     ambientColor: {
       name: 'Malevolent Blood Red',
@@ -280,6 +290,7 @@ export const CHARACTERS = [
     name: 'Mahoraga',
     title: 'The Adaptive Calamity',
     origin: 'Another Dimension',
+    portrait: '/portraits/mahoraga.jpg',
     element: 'ABY',
     ambientColor: {
       name: 'Dharmacakra Pale Gold',

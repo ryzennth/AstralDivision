@@ -153,12 +153,12 @@ export default function UltimateOverlay({ character }) {
       {/* LAYER 3 (Front): Sub-text Character Name + Giant Ultimate Title */}
       <div className="animate-ultimate-text absolute inset-x-3 z-20 flex flex-col items-center text-center sm:inset-x-4">
         {isAnotherDim && (
-          <span className="chaos-glitch-text mb-1.5 rounded border border-fuchsia-400/70 bg-purple-950/85 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.2em] text-fuchsia-200 sm:mb-2 sm:px-3 sm:text-xs sm:tracking-[0.28em]">
-            ✦ ANOTHER DIMENSION ANOMALY ✦
+          <span className="chaos-glitch-text mb-1.5 border border-fuchsia-400/70 bg-purple-950/85 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-fuchsia-200 sm:mb-2 sm:px-3 sm:text-xs sm:tracking-[0.28em]">
+            // OUTER RIFT • ANOTHER DIMENSION
           </span>
         )}
         <p
-          className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-slate-100 sm:text-sm sm:tracking-[0.35em] md:text-base"
+          className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-slate-100 sm:text-sm sm:tracking-[0.32em] md:text-base"
           style={{
             textShadow: `0 2px 10px #000, 0 0 18px ${primary}`,
           }}
@@ -166,7 +166,7 @@ export default function UltimateOverlay({ character }) {
           {character.name} — {character.title}
         </p>
         <h2
-          className="mt-1.5 text-3xl font-black uppercase italic leading-none tracking-tight text-white sm:mt-2 sm:text-5xl md:text-7xl"
+          className="mt-1.5 font-display text-3xl font-bold uppercase italic leading-none tracking-tight text-white sm:mt-2 sm:text-5xl md:text-7xl"
           style={{
             WebkitTextStroke: '2px rgba(5, 6, 11, 0.92)',
             textShadow: `0 6px 18px rgba(0, 0, 0, 0.95), 0 0 28px ${primary}, 0 0 64px ${secondary}`,

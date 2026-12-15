@@ -32,6 +32,7 @@ export function createUnitState(charTemplate, side, slot) {
     name: charTemplate.name,
     title: charTemplate.title,
     origin: charTemplate.origin || null,
+    portrait: charTemplate.portrait || null,
     element: charTemplate.element,
     ambientColor: charTemplate.ambientColor
       ? { ...charTemplate.ambientColor }
