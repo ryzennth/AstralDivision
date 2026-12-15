@@ -42,6 +42,7 @@ export const CHARACTERS = [
     name: 'Riku Mugen',
     title: 'Ouroboros Sovereign',
     portrait: '/portraits/riku.jpg',
+    ultimateArt: '/ultimates/riku_ult.webp',
     element: 'ABY',
     ambientColor: {
       name: 'Crimson Gold',
@@ -66,6 +67,7 @@ export const CHARACTERS = [
     name: 'Hannah',
     title: 'Astral Architect',
     portrait: '/portraits/hannah.jpg',
+    ultimateArt: '/ultimates/hannah_ult.webp',
     element: 'TEC',
     ambientColor: {
       name: 'Electric Cyan',
@@ -90,6 +92,7 @@ export const CHARACTERS = [
     name: 'Rihan',
     title: 'Keeper of Seals',
     portrait: '/portraits/rihan.jpg',
+    ultimateArt: '/ultimates/rihan_ult.webp',
     element: 'ARC',
     ambientColor: {
       name: 'Arcane Violet',
@@ -114,6 +117,7 @@ export const CHARACTERS = [
     name: 'Arthur',
     title: 'Valkyrie Bastion',
     portrait: '/portraits/arthur.jpg',
+    ultimateArt: '/ultimates/arthur_ult.webp',
     element: 'PUR',
     ambientColor: {
       name: 'Sacred Gold',
@@ -139,6 +143,7 @@ export const CHARACTERS = [
     name: 'Laura',
     title: 'Banner of Sanctuary',
     portrait: '/portraits/laura.jpg',
+    ultimateArt: '/ultimates/laura_ult.webp',
     element: 'PUR',
     ambientColor: {
       name: 'Sacred Gold',
@@ -163,6 +168,7 @@ export const CHARACTERS = [
     name: 'Kaito',
     title: 'First-Gen Exorcist',
     portrait: '/portraits/kaito.jpg',
+    ultimateArt: '/ultimates/kaito_ult.webp',
     element: 'PUR',
     ambientColor: {
       name: 'Scarlet Flame',
@@ -187,6 +193,7 @@ export const CHARACTERS = [
     name: 'Reina',
     title: 'SHOE Squad Commander',
     portrait: '/portraits/reina.jpg',
+    ultimateArt: '/ultimates/reina_ult.webp',
     element: 'TEC',
     ambientColor: {
       name: 'Tactical Azure',
@@ -211,6 +218,7 @@ export const CHARACTERS = [
     name: 'Damian',
     title: 'Ex-Opposition Elder',
     portrait: '/portraits/damian.jpg',
+    ultimateArt: '/ultimates/damian_ult.webp',
     element: 'ABY',
     ambientColor: {
       name: 'Abyssal Purple',
@@ -239,6 +247,7 @@ export const CHARACTERS = [
     title: 'The Honored Anomaly',
     origin: 'Another Dimension',
     portrait: '/portraits/gojo.jpg',
+    ultimateArt: '/ultimates/gojo_ult.webp',
     element: 'ARC',
     ambientColor: {
       name: 'Hollow Indigo-Cyan',
@@ -265,6 +274,7 @@ export const CHARACTERS = [
     title: 'King of Curses',
     origin: 'Another Dimension',
     portrait: '/portraits/sukuna.jpg',
+    ultimateArt: '/ultimates/sukuna_ult.webp',
     element: 'ABY',
     ambientColor: {
       name: 'Malevolent Blood Red',
@@ -291,6 +301,7 @@ export const CHARACTERS = [
     title: 'The Adaptive Calamity',
     origin: 'Another Dimension',
     portrait: '/portraits/mahoraga.jpg',
+    ultimateArt: '/ultimates/mahoraga_ult.webp',
     element: 'ABY',
     ambientColor: {
       name: 'Dharmacakra Pale Gold',
@@ -317,6 +328,7 @@ export const CHARACTERS = [
     title: 'Time Nightmare',
     origin: 'Another Dimension',
     portrait: '/portraits/kurumi.jpeg',
+    ultimateArt: '/ultimates/kurumi_ult.webp',
     element: 'ABY',
     ambientColor: {
       name: 'Crimson Clockwork',
@@ -343,6 +355,7 @@ export const CHARACTERS = [
     title: 'Origin Spirit',
     origin: 'Another Dimension',
     portrait: '/portraits/mio.jpeg',
+    ultimateArt: '/ultimates/mio_ult.webp',
     element: 'ARC',
     ambientColor: {
       name: 'Celestial Azure',
@@ -369,6 +382,7 @@ export const CHARACTERS = [
     title: 'Angel Metatron',
     origin: 'Another Dimension',
     portrait: '/portraits/origami.jpeg',
+    ultimateArt: '/ultimates/origami_ult.webp',
     element: 'PUR',
     ambientColor: {
       name: 'Radiant Gold',
@@ -395,6 +409,7 @@ export const CHARACTERS = [
     title: 'Sandalphon Sovereign',
     origin: 'Another Dimension',
     portrait: '/portraits/tohka.jpeg',
+    ultimateArt: '/ultimates/tohka_ult.webp',
     element: 'ARC',
     ambientColor: {
       name: 'Astral Violet',

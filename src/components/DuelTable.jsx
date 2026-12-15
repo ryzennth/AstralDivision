@@ -24,7 +24,7 @@ import {
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
 import { CARD_CATEGORIES } from '../data/cards.js';
 import FloatingCombatText from './FloatingCombatText.jsx';
-import UltimateOverlay from './UltimateOverlay.jsx';
+import UltimateCutIn from './UltimateCutIn.jsx';
 import { recordPlayerMatchResult } from '../lib/supabase.js';
 import {
   isSoundMuted,
@@ -692,7 +692,7 @@ export default function DuelTable({
   // Visual FX states
   const [screenShaking, setScreenShaking] = useState(false);
   const [chaosBanner, setChaosBanner] = useState(null);
-  const [ultimateOverlayChar, setUltimateOverlayChar] = useState(null);
+  const [ultimateCutIn, setUltimateCutIn] = useState(null);
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [isPlayingSequence, setIsPlayingSequence] = useState(false);
@@ -753,10 +753,31 @@ export default function DuelTable({
   const isPlayerBusy =
     !isMyTurn ||
     gameState.winner !== null ||
-    Boolean(ultimateOverlayChar) ||
+    Boolean(ultimateCutIn) ||
     isPlayingSequence ||
     isAwaitingHost ||
     isHostSending;
+
+  const rosterIdsKey = [
+    ...(gameState.player?.units || []),
+    ...(gameState.ai?.units || []),
+  ]
+    .map((u) => u.id)
+    .join(',');
+
+  useEffect(() => {
+    const units = [
+      ...(stateRef.current.player?.units || []),
+      ...(stateRef.current.ai?.units || []),
+    ];
+    units.forEach((u) => {
+      const src = u.ultimateArt || getCharacterById(u.id)?.ultimateArt;
+      if (src) {
+        const img = new Image();
+        img.src = src;
+      }
+    });
+  }, [rosterIdsKey]);
 
   const activeCard =
     draggingCard ||
@@ -910,7 +931,7 @@ export default function DuelTable({
       setSelectedCardId(null);
       setPendingUltimateCaster(null);
       setPendingSoulSwap(null);
-      setUltimateOverlayChar(null);
+      setUltimateCutIn(null);
       setChaosBanner(null);
       setAiShowcase(null);
       setPlayedCardShowcase(null);
@@ -957,11 +978,16 @@ export default function DuelTable({
     if (animation.kind === 'ULTIMATE') {
       const token = ++runTokenRef.current;
       setIsPlayingSequence(true);
-      setUltimateOverlayChar(animation.casterUnit);
+      setUltimateCutIn({
+        character: animation.casterUnit,
+        actorLabel:
+          animation.actorRole === localRole ? 'ALLY ULTIMATE' : 'ENEMY ULTIMATE',
+        key: `${animation.casterUnit?.uid || 'ult'}-${Date.now()}`,
+      });
       playUltimate();
-      await sleep(1400);
+      await sleep(1600);
       if (runTokenRef.current !== token) return;
-      setUltimateOverlayChar(null);
+      setUltimateCutIn(null);
       stateRef.current = nextState;
       setGameState(nextState);
       spawnFloatingPopups(animation.events, prevState);
@@ -1204,11 +1230,15 @@ export default function DuelTable({
     const res = activateUltimate(prevState, casterUnit.uid, targetUid);
     if (!res.ok) return;
 
-    setUltimateOverlayChar(casterUnit);
+    setUltimateCutIn({
+      character: casterUnit,
+      actorLabel: 'ALLY ULTIMATE',
+      key: `${casterUnit.uid}-${Date.now()}`,
+    });
     playUltimate();
-    await sleep(1400);
+    await sleep(1600);
     if (runTokenRef.current !== token) return;
-    setUltimateOverlayChar(null);
+    setUltimateCutIn(null);
 
     setGameState(res.state);
     spawnFloatingPopups(res.events, prevState);
@@ -1327,11 +1357,15 @@ export default function DuelTable({
 
       if (action.type === 'ULTIMATE') {
         const caster = findUnit(working, action.casterUid);
-        setUltimateOverlayChar(caster);
+        setUltimateCutIn({
+          character: caster,
+          actorLabel: 'AI ULTIMATE',
+          key: `${caster?.uid || 'ai-ult'}-${Date.now()}`,
+        });
         playUltimate();
-        await sleep(1400);
+        await sleep(1600);
         if (runTokenRef.current !== token) return;
-        setUltimateOverlayChar(null);
+        setUltimateCutIn(null);
 
         const prevWorking = working;
         const res = activateUltimate(prevWorking, action.casterUid, action.targetUid);
@@ -1439,7 +1473,7 @@ export default function DuelTable({
     setSelectedCardId(null);
     setPendingUltimateCaster(null);
     setPendingSoulSwap(null);
-    setUltimateOverlayChar(null);
+    setUltimateCutIn(null);
     setChaosBanner(null);
     setAiShowcase(null);
     setPlayedCardShowcase(null);
@@ -1552,8 +1586,14 @@ export default function DuelTable({
         </div>
       )}
 
-      {/* Fullscreen Ultimate Cut-In Overlay (1.4s) */}
-      <UltimateOverlay character={ultimateOverlayChar} />
+      {/* Fullscreen Ultimate Cut-In Overlay (1.6s) */}
+      {ultimateCutIn && (
+        <UltimateCutIn
+          key={ultimateCutIn.key}
+          character={ultimateCutIn.character}
+          actorLabel={ultimateCutIn.actorLabel}
+        />
+      )}
 
       {/* Dramatic Chaos Glitch Banner Overlay */}
       {chaosBanner && (
