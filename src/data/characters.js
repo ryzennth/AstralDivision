@@ -33,7 +33,7 @@ export const ELEMENTS = {
 };
 
 /**
- * Database 11 Karakter Utama (8 Astral Division + 3 Another Dimension).
+ * Database 15 Karakter Utama (8 Astral Division + 7 Another Dimension).
  * Pemain & AI masing-masing membawa 4 unit ke arena.
  */
 export const CHARACTERS = [
@@ -309,6 +309,110 @@ export const CHARACTERS = [
       effectKey: 'sword_of_extermination',
       targetType: 'single_enemy',
       desc: 'Damage besar ke 1 target (+60% bonus vs elemen ABY/COR) dan memulihkan 35% Max HP diri sendiri.',
+    },
+  },
+  {
+    id: 'kurumi',
+    name: 'Kurumi Tokisaki',
+    title: 'Time Nightmare',
+    origin: 'Another Dimension',
+    portrait: '/portraits/kurumi.jpeg',
+    element: 'ABY',
+    ambientColor: {
+      name: 'Crimson Clockwork',
+      hex: '#dc2626',
+      secondaryHex: '#f43f5e',
+      glowClass: 'shadow-red-600/60 text-red-400',
+    },
+    maxHp: 1750,
+    baseAtk: 235,
+    speed: 130,
+    passiveKey: 'time_nightmare_tempo',
+    passiveDesc:
+      'Spirit pengendali waktu dengan kecepatan tinggi (130 SPD) yang memanipulasi Ultimate Gauge dan tempo AP tim.',
+    ultimate: {
+      name: 'Zaphkiel: Twelfth Bullet (Yud Bet)',
+      effectKey: 'zaphkiel_yud_bet',
+      targetType: 'single_enemy',
+      desc: 'Damage besar ke 1 target musuh, mencuri 25% Ultimate Gauge target tersebut, serta memberi bonus +1 AP tim pada giliran berikutnya.',
+    },
+  },
+  {
+    id: 'mio',
+    name: 'Mio Takamiya',
+    title: 'Origin Spirit',
+    origin: 'Another Dimension',
+    portrait: '/portraits/mio.jpeg',
+    element: 'ARC',
+    ambientColor: {
+      name: 'Celestial Azure',
+      hex: '#38bdf8',
+      secondaryHex: '#60a5fa',
+      glowClass: 'shadow-sky-400/60 text-sky-300',
+    },
+    maxHp: 2800,
+    baseAtk: 290,
+    speed: 118,
+    passiveKey: 'origin_spirit_aura',
+    passiveDesc:
+      'Origin Spirit berketahanan tinggi (2800 HP) yang menopang daya serang AoE dan pemulihan tim.',
+    ultimate: {
+      name: 'Ain Soph Aur',
+      effectKey: 'ain_soph_aur',
+      targetType: 'all_enemies',
+      desc: 'Gelombang cahaya pemusnah ke seluruh musuh (AoE) yang menembus 50% Shield, sekaligus memulihkan 20% Max HP seluruh rekan satu tim.',
+    },
+  },
+  {
+    id: 'origami',
+    name: 'Origami Tobiichi',
+    title: 'Angel Metatron',
+    origin: 'Another Dimension',
+    portrait: '/portraits/origami.jpeg',
+    element: 'PUR',
+    ambientColor: {
+      name: 'Radiant Gold',
+      hex: '#facc15',
+      secondaryHex: '#fef08a',
+      glowClass: 'shadow-yellow-400/60 text-yellow-300',
+    },
+    maxHp: 1850,
+    baseAtk: 245,
+    speed: 134,
+    passiveKey: 'angel_metatron_wings',
+    passiveDesc:
+      'Inisiator berkecepatan tertinggi (134 SPD) yang mengungguli tempo Clash untuk melindungi dan mempercepat tim.',
+    ultimate: {
+      name: 'Metatron: Artelif',
+      effectKey: 'metatron_artelif',
+      targetType: 'lowest_enemy',
+      desc: 'Rentetan laser cahaya ke target musuh dengan HP terendah, memberi 350 Shield ke seluruh tim, dan meningkatkan SPD seluruh tim selama 2 ronde.',
+    },
+  },
+  {
+    id: 'tohka',
+    name: 'Tohka Yatogami',
+    title: 'Sandalphon Sovereign',
+    origin: 'Another Dimension',
+    portrait: '/portraits/tohka.jpeg',
+    element: 'ARC',
+    ambientColor: {
+      name: 'Astral Violet',
+      hex: '#a855f7',
+      secondaryHex: '#c084fc',
+      glowClass: 'shadow-purple-500/60 text-purple-300',
+    },
+    maxHp: 2300,
+    baseAtk: 265,
+    speed: 122,
+    passiveKey: 'sandalphon_blade',
+    passiveDesc:
+      'Pendekar Sandalphon dengan daya hancur tinggi yang mampu meruntuhkan pertahanan Shield lawan.',
+    ultimate: {
+      name: 'Halvanhelev: Last Sword',
+      effectKey: 'halvanhelev_last_sword',
+      targetType: 'single_enemy',
+      desc: 'Menghancurkan seluruh Shield musuh terlebih dahulu sebelum memberi Burst Damage masif ke 1 target utama dan damage percikan (40%) ke musuh di sebelahnya.',
     },
   },
 ];

@@ -247,6 +247,17 @@ export function getEffectiveAtk(unit) {
 }
 
 /**
+ * Hitung SPD efektif unit termasuk buff kecepatan (mis. Metatron: Artelif).
+ */
+export function getEffectiveSpeed(unit) {
+  if (!unit) return 0;
+  const speedBonus = (unit.buffs || [])
+    .filter((b) => b.key === 'speed_up')
+    .reduce((sum, b) => sum + (b.amount ?? 25), 0);
+  return Math.max(1, unit.speed + speedBonus);
+}
+
+/**
  * Hitung biaya AP efektif kartu (Pasif Hannah: Buff pertama tiap giliran -1 AP).
  */
 export function getEffectiveApCost(state, side, card) {
@@ -324,6 +335,7 @@ function applyDamage(
   rawDamage,
   {
     bypassShield = false,
+    shieldPierceRatio = 0,
     ignoreDamageReduction = false,
     isSingleTarget = true,
     allowRedirect = true,
@@ -402,9 +414,12 @@ function applyDamage(
   let remainingDmg = finalDmg;
 
   if (!bypassShield && targetUnit.shield > 0) {
-    shieldAbsorbed = Math.min(targetUnit.shield, remainingDmg);
+    const pierceRatio = Math.min(1, Math.max(0, shieldPierceRatio || 0));
+    const piercedDmg = Math.round(finalDmg * pierceRatio);
+    const blockableDmg = finalDmg - piercedDmg;
+    shieldAbsorbed = Math.min(targetUnit.shield, blockableDmg);
     targetUnit.shield -= shieldAbsorbed;
-    remainingDmg -= shieldAbsorbed;
+    remainingDmg = piercedDmg + (blockableDmg - shieldAbsorbed);
   }
 
   const hpBefore = targetUnit.hp;
@@ -1471,6 +1486,190 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       break;
     }
 
+    case 'zaphkiel_yud_bet': {
+      // Kurumi Tokisaki: Zaphkiel: Twelfth Bullet (Yud Bet)
+      const target =
+        aliveEnemies.find((u) => u.uid === targetUid) ||
+        [...aliveEnemies].sort(
+          (a, b) => b.ultimateGauge - a.ultimateGauge || a.hp - b.hp
+        )[0];
+
+      let stolenGauge = 0;
+      if (target) {
+        stolenGauge = Math.min(target.ultimateGauge, 25);
+        if (stolenGauge > 0) {
+          target.ultimateGauge = Math.max(0, target.ultimateGauge - stolenGauge);
+          addUltimateGauge(caster, stolenGauge);
+          events.push({
+            type: 'debuff',
+            targetUid: target.uid,
+            label: `-${stolenGauge}% ULT`,
+          });
+          events.push({
+            type: 'buff',
+            targetUid: caster.uid,
+            label: `+${stolenGauge}% ULT`,
+          });
+        }
+
+        const dmg = Math.round(atk * 2.35);
+        applyDamage(next, target, dmg, {
+          attackerUnit: caster,
+          isSingleTarget: true,
+          events,
+          label: 'Zaphkiel: Yud Bet',
+        });
+      }
+
+      sideState.bonusApNextTurn += 1;
+      events.push({
+        type: 'buff',
+        targetUid: caster.uid,
+        label: '+1 AP Next Turn',
+      });
+
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `[ULTIMATE] Kurumi Tokisaki menembakkan Zaphkiel: Twelfth Bullet (Yud Bet)${target ? ` ke ${target.name} (curi ${stolenGauge}% ULT)` : ''}, memberi +1 AP giliran berikutnya!`,
+        'ultimate'
+      );
+      break;
+    }
+
+    case 'ain_soph_aur': {
+      // Mio Takamiya: Ain Soph Aur (AoE menembus 50% Shield + Heal 20% Max HP seluruh tim)
+      const dmg = Math.round(atk * 1.4);
+      aliveEnemies.forEach((enemy) => {
+        applyDamage(next, enemy, dmg, {
+          attackerUnit: caster,
+          shieldPierceRatio: 0.5,
+          isSingleTarget: false,
+          events,
+          label: 'Ain Soph Aur',
+        });
+      });
+
+      aliveAllies.forEach((ally) => {
+        const healAmt = Math.round(ally.maxHp * 0.2);
+        applyHeal(next, ally, healAmt, events, 'Ain Soph Aur');
+      });
+
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `[ULTIMATE] Mio Takamiya melepaskan Ain Soph Aur ke seluruh lawan (tembus 50% Shield) & memulihkan 20% Max HP seluruh tim!`,
+        'ultimate'
+      );
+      break;
+    }
+
+    case 'metatron_artelif': {
+      // Origami Tobiichi: Metatron: Artelif (laser ke HP terendah + 350 Shield tim + +SPD tim 2 ronde)
+      const target = [...aliveEnemies].sort((a, b) => a.hp - b.hp)[0];
+      if (target) {
+        const dmg = Math.round(atk * 1.95);
+        applyDamage(next, target, dmg, {
+          attackerUnit: caster,
+          isSingleTarget: true,
+          events,
+          label: 'Metatron: Artelif',
+        });
+      }
+
+      const shieldAmt = 350;
+      const spdBonus = 25;
+      aliveAllies.forEach((ally) => {
+        ally.shield += shieldAmt;
+        events.push({
+          type: 'shield',
+          targetUid: ally.uid,
+          amount: shieldAmt,
+          label: `+${shieldAmt} Shield`,
+        });
+
+        const existingSpd = ally.buffs.find((b) => b.key === 'speed_up');
+        if (existingSpd) {
+          existingSpd.turnsLeft = 2;
+          existingSpd.amount = spdBonus;
+          existingSpd.label = `+${spdBonus} SPD`;
+        } else {
+          ally.buffs.push({
+            id: `buf-${uidSuffix()}`,
+            key: 'speed_up',
+            label: `+${spdBonus} SPD`,
+            amount: spdBonus,
+            turnsLeft: 2,
+          });
+        }
+        events.push({
+          type: 'buff',
+          targetUid: ally.uid,
+          label: `+${spdBonus} SPD (2R)`,
+        });
+      });
+
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `[ULTIMATE] Origami Tobiichi menembakkan Metatron: Artelif${target ? ` ke ${target.name}` : ''}, memberi +${shieldAmt} Shield & +${spdBonus} SPD seluruh tim (2 ronde)!`,
+        'ultimate'
+      );
+      break;
+    }
+
+    case 'halvanhelev_last_sword': {
+      // Tohka Yatogami: Halvanhelev: Last Sword (hancurkan seluruh Shield musuh -> Burst ke target utama + 40% splash ke sebelahnya)
+      const target =
+        aliveEnemies.find((u) => u.uid === targetUid) ||
+        [...aliveEnemies].sort((a, b) => b.shield - a.shield || b.hp - a.hp)[0];
+
+      // 1. Hancurkan seluruh Shield musuh terlebih dahulu
+      aliveEnemies.forEach((enemy) => {
+        if (enemy.shield > 0) {
+          enemy.shield = 0;
+          events.push({
+            type: 'debuff',
+            targetUid: enemy.uid,
+            label: 'Shield Shattered',
+          });
+        }
+      });
+
+      // 2. Burst Damage masif ke target utama + 40% percikan ke musuh di sebelahnya
+      if (target) {
+        const burstDmg = Math.round(atk * 2.45);
+        const splashDmg = Math.round(burstDmg * 0.4);
+        const adjacentEnemies = getAliveUnits(oppState).filter(
+          (u) => u.uid !== target.uid && Math.abs(u.slot - target.slot) === 1
+        );
+
+        applyDamage(next, target, burstDmg, {
+          attackerUnit: caster,
+          isSingleTarget: true,
+          events,
+          label: 'Halvanhelev: Last Sword',
+        });
+
+        adjacentEnemies.forEach((adj) => {
+          applyDamage(next, adj, splashDmg, {
+            attackerUnit: caster,
+            isSingleTarget: false,
+            events,
+            label: 'Halvanhelev Splash',
+          });
+        });
+
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `[ULTIMATE] Tohka Yatogami menghancurkan seluruh Shield lawan & menebas ${target.name} dengan Halvanhelev: Last Sword${adjacentEnemies.length > 0 ? ` (+40% percikan ke ${adjacentEnemies.map((u) => u.name).join(' & ')})` : ''}!`,
+          'ultimate'
+        );
+      }
+      break;
+    }
+
     default:
       break;
   }
@@ -1496,7 +1695,9 @@ export function buildClashQueue(state) {
   const allAlive = [...getAliveUnits(state.player), ...getAliveUnits(state.ai)];
   return allAlive
     .sort((a, b) => {
-      if (b.speed !== a.speed) return b.speed - a.speed;
+      const spdA = getEffectiveSpeed(a);
+      const spdB = getEffectiveSpeed(b);
+      if (spdB !== spdA) return spdB - spdA;
       return a.side === 'player' ? -1 : 1;
     })
     .map((u) => u.uid);
@@ -1746,7 +1947,22 @@ export function planAiAction(state) {
               if (bAby !== aAby) return bAby - aAby;
               return a.hp - b.hp;
             })
-          : [...playerUnits].sort((a, b) => a.hp - b.hp);
+          : readyUlt.ultimate.effectKey === 'zaphkiel_yud_bet'
+            ? [...playerUnits].sort(
+                (a, b) => b.ultimateGauge - a.ultimateGauge || a.hp - b.hp
+              )
+            : readyUlt.ultimate.effectKey === 'halvanhelev_last_sword'
+              ? [...playerUnits].sort((a, b) => {
+                  const aAdj = playerUnits.filter(
+                    (u) => u.uid !== a.uid && Math.abs(u.slot - a.slot) === 1
+                  ).length;
+                  const bAdj = playerUnits.filter(
+                    (u) => u.uid !== b.uid && Math.abs(u.slot - b.slot) === 1
+                  ).length;
+                  if (bAdj !== aAdj) return bAdj - aAdj;
+                  return b.shield - a.shield || a.hp - b.hp;
+                })
+              : [...playerUnits].sort((a, b) => a.hp - b.hp);
       targetUid = sorted[0]?.uid ?? null;
     } else if (readyUlt.ultimate.targetType === 'two_enemies') {
       const sorted = [...playerUnits].sort(
@@ -2012,7 +2228,7 @@ export function buildFullClashResolution(state) {
     steps.push({
       actorUid,
       actorName: actorBefore.name,
-      actorSpeed: actorBefore.speed,
+      actorSpeed: getEffectiveSpeed(actorBefore),
       skipped: clashRes.skipped,
       events: clashRes.events,
       hostTeam: working.hostTeam,
