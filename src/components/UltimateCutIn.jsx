@@ -2,20 +2,32 @@ import { useEffect, useState } from 'react';
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
 import { triggerHeavyHaptic } from '../utils/haptics.js';
 
+export const ULTIMATE_CUTIN_DURATION_MS = 2600;
+
 /**
- * Overlay animasi cut-in sinematik Ultimate berdurasi 1.6 detik.
+ * Overlay animasi cut-in sinematik Ultimate berdurasi 2.6 detik (2600ms).
  * Menampilkan screen flash, vignette ambientColor, frame widescreen 16:9 diagonal
  * dengan zoom-in + screen shake, serta tipografi besar nama jurus & karakter.
  */
 export default function UltimateCutIn({ character, actorLabel = '' }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [isVisible, setIsVisible] = useState(Boolean(character));
 
   useEffect(() => {
-    if (!character) return;
+    if (!character) {
+      setIsVisible(false);
+      return undefined;
+    }
+    setImgFailed(false);
+    setIsVisible(true);
     triggerHeavyHaptic();
+    const timer = setTimeout(() => {
+      setIsVisible(false);
+    }, ULTIMATE_CUTIN_DURATION_MS);
+    return () => clearTimeout(timer);
   }, [character]);
 
-  if (!character) return null;
+  if (!character || !isVisible) return null;
 
   const fallbackMeta = getCharacterById(character.id);
   const ambient = character.ambientColor ||
@@ -37,7 +49,7 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-slate-950/85 backdrop-blur-sm select-none"
+      className="animate-cutin-backdrop pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-slate-950/85 backdrop-blur-sm select-none"
       role="status"
       aria-live="assertive"
     >

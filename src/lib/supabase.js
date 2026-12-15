@@ -1,18 +1,50 @@
 import { createClient } from '@supabase/supabase-js';
 
-const rawSupabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+function sanitizeEnvValue(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^(['"])(.*)\1$/, '$2')
+    .trim();
+}
+
+const rawSupabaseUrl = sanitizeEnvValue(import.meta.env.VITE_SUPABASE_URL);
 const supabaseUrl = rawSupabaseUrl
   .replace(/\/rest\/v1\/?$/i, '')
   .replace(/\/+$/, '');
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseAnonKey = sanitizeEnvValue(import.meta.env.VITE_SUPABASE_ANON_KEY);
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  realtime: {
-    params: {
-      eventsPerSecond: 15,
+const missingSupabaseVars = [];
+if (!supabaseUrl) missingSupabaseVars.push('VITE_SUPABASE_URL');
+if (!supabaseAnonKey) missingSupabaseVars.push('VITE_SUPABASE_ANON_KEY');
+
+export const isSupabaseConfigured = missingSupabaseVars.length === 0;
+export const supabaseConfigError = isSupabaseConfigured
+  ? ''
+  : `Konfigurasi Supabase kosong pada build ini: ${missingSupabaseVars.join(', ')} belum diatur.`;
+
+if (!isSupabaseConfigured) {
+  console.error(`[Supabase] ${supabaseConfigError}`);
+}
+
+function formatSupabaseError(err) {
+  const msg = err?.message || 'Terjadi kesalahan pada Supabase.';
+  if (/invalid api key/i.test(msg)) {
+    return 'Invalid API key: periksa nilai VITE_SUPABASE_ANON_KEY (dan kecocokannya dengan VITE_SUPABASE_URL) di .env atau GitHub Secrets saat build.';
+  }
+  return msg;
+}
+
+export const supabase = createClient(
+  isSupabaseConfigured ? supabaseUrl : 'https://missing-supabase-url.invalid',
+  isSupabaseConfigured ? supabaseAnonKey : 'missing-anon-key',
+  {
+    realtime: {
+      params: {
+        eventsPerSecond: 15,
+      },
     },
-  },
-});
+  }
+);
 
 const SESSION_STORAGE_KEY = 'astral_division_player_v1';
 
@@ -66,6 +98,9 @@ export function clearPlayerSession() {
  * Daftar akun pemain baru di tabel public.players.
  */
 export async function registerPlayer(username, password) {
+  if (!isSupabaseConfigured) {
+    return { ok: false, error: supabaseConfigError };
+  }
   const cleanUser = username.trim();
   if (cleanUser.length < 3) {
     return { ok: false, error: 'Username minimal 3 karakter.' };
@@ -83,7 +118,7 @@ export async function registerPlayer(username, password) {
     .maybeSingle();
 
   if (checkErr) {
-    return { ok: false, error: checkErr.message };
+    return { ok: false, error: formatSupabaseError(checkErr) };
   }
   if (existing) {
     return { ok: false, error: 'Username sudah terdaftar. Gunakan nama lain.' };
@@ -101,7 +136,7 @@ export async function registerPlayer(username, password) {
     .single();
 
   if (error) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: formatSupabaseError(error) };
   }
 
   const saved = savePlayerSession(data);
@@ -112,6 +147,9 @@ export async function registerPlayer(username, password) {
  * Login pemain dengan verifikasi SHA-256 pada tabel public.players.
  */
 export async function loginPlayer(username, password) {
+  if (!isSupabaseConfigured) {
+    return { ok: false, error: supabaseConfigError };
+  }
   const cleanUser = username.trim();
   if (!cleanUser || !password) {
     return { ok: false, error: 'Isi username dan password terlebih dahulu.' };
@@ -126,7 +164,7 @@ export async function loginPlayer(username, password) {
     .maybeSingle();
 
   if (error) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: formatSupabaseError(error) };
   }
   if (!data || data.password !== passwordHash) {
     return { ok: false, error: 'Username atau password salah.' };
@@ -145,7 +183,7 @@ export async function loginPlayer(username, password) {
  * Ambil data profil terbaru pemain dari Supabase.
  */
 export async function fetchPlayerProfile(playerId) {
-  if (!playerId) return null;
+  if (!isSupabaseConfigured || !playerId) return null;
   const { data, error } = await supabase
     .from('players')
     .select('id, username, wins, losses')
@@ -160,7 +198,7 @@ export async function fetchPlayerProfile(playerId) {
  * Update rekor wins / losses di tabel public.players setelah duel selesai.
  */
 export async function recordPlayerMatchResult(playerId, didWin) {
-  if (!playerId) return null;
+  if (!isSupabaseConfigured || !playerId) return null;
 
   const { data: current, error: readErr } = await supabase
     .from('players')

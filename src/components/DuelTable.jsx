@@ -24,7 +24,7 @@ import {
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
 import { CARD_CATEGORIES } from '../data/cards.js';
 import FloatingCombatText from './FloatingCombatText.jsx';
-import UltimateCutIn from './UltimateCutIn.jsx';
+import UltimateCutIn, { ULTIMATE_CUTIN_DURATION_MS } from './UltimateCutIn.jsx';
 import { recordPlayerMatchResult } from '../lib/supabase.js';
 import { triggerHeavyHaptic } from '../utils/haptics.js';
 import {
@@ -986,7 +986,7 @@ export default function DuelTable({
         key: `${animation.casterUnit?.uid || 'ult'}-${Date.now()}`,
       });
       playUltimate();
-      await sleep(1600);
+      await sleep(ULTIMATE_CUTIN_DURATION_MS);
       if (runTokenRef.current !== token) return;
       setUltimateCutIn(null);
       stateRef.current = nextState;
@@ -1237,7 +1237,7 @@ export default function DuelTable({
       key: `${casterUnit.uid}-${Date.now()}`,
     });
     playUltimate();
-    await sleep(1600);
+    await sleep(ULTIMATE_CUTIN_DURATION_MS);
     if (runTokenRef.current !== token) return;
     setUltimateCutIn(null);
 
@@ -1365,7 +1365,7 @@ export default function DuelTable({
           key: `${caster?.uid || 'ai-ult'}-${Date.now()}`,
         });
         playUltimate();
-        await sleep(1600);
+        await sleep(ULTIMATE_CUTIN_DURATION_MS);
         if (runTokenRef.current !== token) return;
         setUltimateCutIn(null);
 
@@ -1588,7 +1588,7 @@ export default function DuelTable({
         </div>
       )}
 
-      {/* Fullscreen Ultimate Cut-In Overlay (1.6s) */}
+      {/* Fullscreen Ultimate Cut-In Overlay (2.6s) */}
       {ultimateCutIn && (
         <UltimateCutIn
           key={ultimateCutIn.key}

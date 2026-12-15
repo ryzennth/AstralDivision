@@ -256,7 +256,7 @@
   will-change: transform, opacity;
 }
 
-/* Ultimate Cut-In Overlay 1.6s (GPU transform + opacity only) */
+/* Ultimate Cut-In Overlay 2.6s (GPU transform + opacity only) */
 .clip-cutin-banner {
   clip-path: polygon(
     4% 0%,
@@ -275,17 +275,32 @@
   );
 }
 
+@keyframes cutin-backdrop-fade {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes cutin-screen-flash {
   0% {
     opacity: 0;
   }
-  7% {
+  5% {
     opacity: 0.92;
   }
-  26% {
-    opacity: 0.25;
+  18% {
+    opacity: 0.24;
   }
-  45%, 100% {
+  32%, 100% {
     opacity: 0;
   }
 }
@@ -295,13 +310,13 @@
     opacity: 0;
     transform: scale3d(1.38, 1.38, 1) translate3d(-3%, 0, 0);
   }
-  12% {
+  10% {
     opacity: 1;
     transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
   }
-  86% {
+  88% {
     opacity: 1;
-    transform: scale3d(1.03, 1.03, 1) translate3d(0, 0, 0);
+    transform: scale3d(1.035, 1.035, 1) translate3d(0, 0, 0);
   }
   100% {
     opacity: 0;
@@ -313,34 +328,34 @@
   0% {
     transform: scale3d(1.28, 1.28, 1);
   }
-  14% {
+  12% {
     transform: scale3d(1.02, 1.02, 1);
   }
   100% {
-    transform: scale3d(1.1, 1.1, 1);
+    transform: scale3d(1.12, 1.12, 1);
   }
 }
 
 @keyframes cutin-shake {
-  0%, 38%, 100% {
+  0%, 24%, 100% {
     transform: translate3d(0, 0, 0) rotate(0deg);
   }
-  4% {
+  3% {
     transform: translate3d(-11px, 5px, 0) rotate(-0.8deg);
   }
-  9% {
+  6% {
     transform: translate3d(11px, -6px, 0) rotate(0.8deg);
   }
-  14% {
+  9% {
     transform: translate3d(-9px, -4px, 0) rotate(-0.5deg);
   }
-  19% {
+  12% {
     transform: translate3d(8px, 5px, 0) rotate(0.55deg);
   }
-  24% {
+  16% {
     transform: translate3d(-6px, 3px, 0) rotate(-0.35deg);
   }
-  30% {
+  20% {
     transform: translate3d(4px, -2px, 0) rotate(0.2deg);
   }
 }
@@ -350,11 +365,11 @@
     opacity: 0;
     transform: translate3d(48px, 0, 0) scale3d(1.22, 1.22, 1) skewX(-8deg);
   }
-  16% {
+  12% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale3d(0.98, 0.98, 1) skewX(-8deg);
   }
-  86% {
+  88% {
     opacity: 1;
     transform: translate3d(-4px, 0, 0) scale3d(1.01, 1.01, 1) skewX(-8deg);
   }
@@ -369,10 +384,10 @@
     opacity: 0;
     transform: translate3d(-130%, 0, 0) skewX(-24deg);
   }
-  18% {
+  12% {
     opacity: 0.9;
   }
-  42% {
+  30% {
     opacity: 0;
     transform: translate3d(220%, 0, 0) skewX(-24deg);
   }
@@ -382,33 +397,38 @@
   }
 }
 
+.animate-cutin-backdrop {
+  animation: cutin-backdrop-fade 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity;
+}
+
 .animate-cutin-flash {
-  animation: cutin-screen-flash 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cutin-screen-flash 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: opacity;
 }
 
 .animate-cutin-banner {
-  animation: cutin-banner-slam 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cutin-banner-slam 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
 .animate-cutin-art-zoom {
-  animation: cutin-art-zoom 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cutin-art-zoom 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform;
 }
 
 .animate-cutin-shake {
-  animation: cutin-shake 1.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
+  animation: cutin-shake 2.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
   will-change: transform;
 }
 
 .animate-cutin-text {
-  animation: cutin-text-slam 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: cutin-text-slam 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
 }
 
 .animate-cutin-slash {
-  animation: cutin-slash-sweep 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cutin-slash-sweep 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 

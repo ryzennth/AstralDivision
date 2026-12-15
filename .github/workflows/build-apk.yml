@@ -24,10 +24,25 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Verify Supabase Build Env
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "${VITE_SUPABASE_URL// }" ]; then
+            echo "::error::VITE_SUPABASE_URL kosong! Pastikan GitHub Repository Secret VITE_SUPABASE_URL (atau SUPABASE_URL) sudah diisi."
+            exit 1
+          fi
+          if [ -z "${VITE_SUPABASE_ANON_KEY// }" ]; then
+            echo "::error::VITE_SUPABASE_ANON_KEY kosong! Pastikan GitHub Repository Secret VITE_SUPABASE_ANON_KEY (atau SUPABASE_ANON_KEY) sudah diisi."
+            exit 1
+          fi
+          echo "Supabase build env terdeteksi (URL: ${#VITE_SUPABASE_URL} karakter, Anon Key: ${#VITE_SUPABASE_ANON_KEY} karakter)."
+
       - name: Install Dependencies & Build Web
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
         run: |
           npm install
           npm run build
