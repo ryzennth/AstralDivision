@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Astral Division</string>
+    <string name="title_activity_main">Astral Division</string>
+    <string name="package_name">com.astraldivision.duel</string>
+    <string name="custom_url_scheme">com.astraldivision.duel</string>
+</resources>

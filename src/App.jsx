@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar } from '@capacitor/status-bar';
 import AuthScreen from './components/AuthScreen.jsx';
 import MainMenu from './components/MainMenu.jsx';
 import SquadDraft from './components/SquadDraft.jsx';
@@ -55,6 +57,16 @@ function App() {
     onEvent: null,
     onOpponentLeave: null,
   });
+
+  // Aktifkan fullscreen immersive mode di Android/iOS native dengan menyembunyikan status bar
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      StatusBar.hide().catch(() => {});
+    } catch {
+      // Abaikan jika StatusBar tidak tersedia
+    }
+  }, []);
 
   // Refresh profil terbaru dari Supabase saat startup bila ada sesi tersimpan
   useEffect(() => {

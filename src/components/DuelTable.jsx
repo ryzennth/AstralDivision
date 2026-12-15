@@ -26,6 +26,7 @@ import { CARD_CATEGORIES } from '../data/cards.js';
 import FloatingCombatText from './FloatingCombatText.jsx';
 import UltimateCutIn from './UltimateCutIn.jsx';
 import { recordPlayerMatchResult } from '../lib/supabase.js';
+import { triggerHeavyHaptic } from '../utils/haptics.js';
 import {
   isSoundMuted,
   toggleSoundMuted,
@@ -1332,6 +1333,7 @@ export default function DuelTable({
   const handleExecuteTurnAndClash = async () => {
     if (isPlayerBusy) return;
 
+    triggerHeavyHaptic();
     setSelectedCardId(null);
     setPendingUltimateCaster(null);
     setPendingSoulSwap(null);

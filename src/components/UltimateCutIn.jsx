@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
+import { triggerHeavyHaptic } from '../utils/haptics.js';
 
 /**
  * Overlay animasi cut-in sinematik Ultimate berdurasi 1.6 detik.
@@ -8,6 +9,11 @@ import { ELEMENTS, getCharacterById } from '../data/characters.js';
  */
 export default function UltimateCutIn({ character, actorLabel = '' }) {
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    if (!character) return;
+    triggerHeavyHaptic();
+  }, [character]);
 
   if (!character) return null;
 
