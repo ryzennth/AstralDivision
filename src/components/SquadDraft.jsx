@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Shuffle, Swords, Sparkles, CheckCircle2, Users, Volume2, VolumeX } from 'lucide-react';
+import {
+  Shuffle,
+  Swords,
+  Sparkles,
+  CheckCircle2,
+  Users,
+  Volume2,
+  VolumeX,
+  ArrowLeft,
+  Loader2,
+} from 'lucide-react';
 import { CHARACTERS, ELEMENTS } from '../data/characters.js';
 import { pickRandomDraftIds } from '../engine/cardDuelEngine.js';
 import {
@@ -11,27 +21,48 @@ import {
   playCardDrop,
 } from '../utils/soundFx.js';
 
-export default function SquadDraft({ onStartDuel }) {
+export default function SquadDraft({
+  mode = 'solo',
+  roomCode = '',
+  playerName = 'Pemain',
+  opponentName = 'AI Lawan',
+  pvpLocalReady = false,
+  pvpOpponentReady = false,
+  pvpOpponentCount = 0,
+  onPvpDraftChange,
+  onPvpReadyToggle,
+  onStartDuel,
+  onBackToMenu,
+}) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [muted, setMuted] = useState(() => isSoundMuted());
 
+  const isPvp = mode === 'pvp';
+  const selectionLocked = isPvp && pvpLocalReady;
+
+  const updateSelection = (nextIds) => {
+    setSelectedIds(nextIds);
+    if (isPvp) {
+      onPvpDraftChange?.(nextIds);
+    }
+  };
+
   const toggleCharacter = (id) => {
+    if (selectionLocked) return;
     playCardSelect();
-    setSelectedIds((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
-      }
-      if (prev.length >= 4) {
-        return prev;
-      }
-      return [...prev, id];
-    });
+    const nextIds = selectedIds.includes(id)
+      ? selectedIds.filter((item) => item !== id)
+      : selectedIds.length >= 4
+        ? selectedIds
+        : [...selectedIds, id];
+    updateSelection(nextIds);
   };
 
   const handleRandomSquad = () => {
+    if (selectionLocked) return;
     playCardSelect();
     const { playerIds } = pickRandomDraftIds();
-    setSelectedIds(playerIds);
+    updateSelection(playerIds);
   };
 
   const aiCharacters = CHARACTERS.filter((c) => !selectedIds.includes(c.id));
@@ -43,17 +74,44 @@ export default function SquadDraft({ onStartDuel }) {
         {/* Header */}
         <header className="flex flex-col gap-3 rounded-xl border border-slate-800/90 bg-[#090d16]/85 p-4 backdrop-blur-md shadow-2xl shadow-purple-950/20 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
           <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-fuchsia-400 sm:text-[11px] sm:tracking-[0.28em]">
-              // ASTRAL DIVISION • CHAOS CARD DUEL
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {onBackToMenu && (
+                <button
+                  type="button"
+                  onMouseEnter={playMenuHover}
+                  onClick={() => {
+                    playCardSelect();
+                    onBackToMenu();
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300 hover:bg-slate-800 hover:text-white"
+                >
+                  <ArrowLeft className="h-3 w-3" /> Menu
+                </button>
+              )}
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-fuchsia-400 sm:text-[11px] sm:tracking-[0.28em]">
+                {isPvp
+                  ? `// PVP ROOM: ${roomCode}`
+                  : '// ASTRAL DIVISION • CHAOS CARD DUEL'}
+              </p>
+            </div>
             <h1 className="mt-0.5 font-display text-xl font-bold tracking-tight text-white sm:mt-1 sm:text-3xl">
-              Pre-Match Squad Draft (4v4)
+              {isPvp ? 'PvP Squad Draft (4v4)' : 'Pre-Match Squad Draft (4v4)'}
             </h1>
             <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-              Pilih <span className="font-semibold text-amber-300">4 Karakter</span> dari{' '}
-              {CHARACTERS.length} roster (termasuk anomali{' '}
-              <span className="font-semibold text-fuchsia-300">Another Dimension</span>). AI
-              otomatis memilih 4 karakter dari kandidat sisanya.
+              {isPvp ? (
+                <>
+                  Pilih <span className="font-semibold text-amber-300">4 Karakter</span> lalu
+                  tekan <span className="font-semibold text-emerald-300">READY</span>. Duel
+                  dimulai saat kedua pemain siap.
+                </>
+              ) : (
+                <>
+                  Pilih <span className="font-semibold text-amber-300">4 Karakter</span> dari{' '}
+                  {CHARACTERS.length} roster (termasuk anomali{' '}
+                  <span className="font-semibold text-fuchsia-300">Another Dimension</span>). AI
+                  otomatis memilih 4 karakter dari kandidat sisanya.
+                </>
+              )}
             </p>
           </div>
 
@@ -75,35 +133,73 @@ export default function SquadDraft({ onStartDuel }) {
 
             <button
               type="button"
+              disabled={selectionLocked}
               onMouseEnter={playMenuHover}
               onClick={handleRandomSquad}
-              className="inline-flex touch-manipulation cursor-pointer items-center gap-1.5 rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/15 px-3.5 py-2 text-xs font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25 active:scale-95 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
+              className={`inline-flex touch-manipulation items-center gap-1.5 rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/15 px-3.5 py-2 text-xs font-bold text-fuchsia-200 transition active:scale-95 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm ${
+                selectionLocked ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:bg-fuchsia-500/25'
+              }`}
             >
               <Shuffle className="h-4 w-4" />
               Random Squad
             </button>
 
-            <button
-              type="button"
-              disabled={!isReady}
-              onMouseEnter={() => {
-                if (isReady) playMenuHover();
-              }}
-              onClick={() => {
-                if (isReady) {
-                  playCardDrop();
-                  onStartDuel(selectedIds);
-                }
-              }}
-              className={`inline-flex flex-1 touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition sm:flex-none sm:px-5 sm:py-2.5 sm:text-sm ${
-                isReady
-                  ? 'cursor-pointer bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:brightness-110 active:scale-95'
-                  : 'cursor-not-allowed border border-slate-800 bg-slate-900 text-slate-500'
-              }`}
-            >
-              <Swords className="h-4 w-4" />
-              Mulai Duel ({selectedIds.length}/4)
-            </button>
+            {isPvp ? (
+              <button
+                type="button"
+                disabled={!isReady}
+                onMouseEnter={() => {
+                  if (isReady) playMenuHover();
+                }}
+                onClick={() => {
+                  if (isReady) {
+                    playCardDrop();
+                    onPvpReadyToggle?.(selectedIds, !pvpLocalReady);
+                  }
+                }}
+                className={`inline-flex flex-1 touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition sm:flex-none sm:px-5 sm:py-2.5 sm:text-sm ${
+                  !isReady
+                    ? 'cursor-not-allowed border border-slate-800 bg-slate-900 text-slate-500'
+                    : pvpLocalReady
+                      ? 'cursor-pointer border border-emerald-300 bg-emerald-500 text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.5)] hover:brightness-110'
+                      : 'cursor-pointer bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:brightness-110 active:scale-95'
+                }`}
+              >
+                {pvpLocalReady ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" />
+                    READY! (Klik Batal)
+                  </>
+                ) : (
+                  <>
+                    <Swords className="h-4 w-4" />
+                    READY ({selectedIds.length}/4)
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!isReady}
+                onMouseEnter={() => {
+                  if (isReady) playMenuHover();
+                }}
+                onClick={() => {
+                  if (isReady) {
+                    playCardDrop();
+                    onStartDuel(selectedIds);
+                  }
+                }}
+                className={`inline-flex flex-1 touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition sm:flex-none sm:px-5 sm:py-2.5 sm:text-sm ${
+                  isReady
+                    ? 'cursor-pointer bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:brightness-110 active:scale-95'
+                    : 'cursor-not-allowed border border-slate-800 bg-slate-900 text-slate-500'
+                }`}
+              >
+                <Swords className="h-4 w-4" />
+                Mulai Duel ({selectedIds.length}/4)
+              </button>
+            )}
           </div>
         </header>
 
@@ -112,15 +208,15 @@ export default function SquadDraft({ onStartDuel }) {
           <div className="rounded-xl border border-sky-500/30 bg-slate-900/70 p-3 sm:p-4">
             <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-sky-300 sm:mb-2.5 sm:text-xs">
               <span className="inline-flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Squad Pemain ({selectedIds.length}/4)
+                <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> {isPvp ? playerName : 'Squad Pemain'} ({selectedIds.length}/4)
               </span>
-              {selectedIds.length > 0 && (
+              {selectedIds.length > 0 && !selectionLocked && (
                 <button
                   type="button"
                   onMouseEnter={playMenuHover}
                   onClick={() => {
                     playCardSelect();
-                    setSelectedIds([]);
+                    updateSelection([]);
                   }}
                   className="touch-manipulation cursor-pointer text-[11px] font-semibold text-slate-400 hover:text-white"
                 >
@@ -161,10 +257,21 @@ export default function SquadDraft({ onStartDuel }) {
           <div className="rounded-xl border border-rose-500/30 bg-slate-900/70 p-3 sm:p-4">
             <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-rose-300 sm:mb-2.5 sm:text-xs">
               <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Squad AI ({isReady ? 'Acak 4 Sisa' : 'Otomatis 4'})
+                <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />{' '}
+                {isPvp ? `Lawan: ${opponentName}` : `Squad AI (${isReady ? 'Acak 4 Sisa' : 'Otomatis 4'})`}
               </span>
               <span className="text-[10px] font-normal text-slate-400 sm:text-[11px]">
-                {aiCharacters.length} Kandidat
+                {isPvp ? (
+                  pvpOpponentReady ? (
+                    <span className="font-bold text-emerald-300">READY!</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-amber-300">
+                      <Loader2 className="h-3 w-3 animate-spin" /> Memilih ({pvpOpponentCount}/4)
+                    </span>
+                  )
+                ) : (
+                  `${aiCharacters.length} Kandidat`
+                )}
               </span>
             </div>
             <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
@@ -172,16 +279,34 @@ export default function SquadDraft({ onStartDuel }) {
                 <div
                   key={slot}
                   className={`flex h-12 flex-col items-center justify-center rounded-lg border px-1.5 text-center sm:h-16 sm:px-2 ${
-                    isReady
-                      ? 'border-rose-400/45 bg-rose-950/35 text-rose-200'
-                      : 'border-dashed border-slate-800 bg-slate-950/40 text-slate-600'
+                    isPvp
+                      ? pvpOpponentReady || slot < pvpOpponentCount
+                        ? 'border-emerald-400/50 bg-emerald-950/35 text-emerald-200'
+                        : 'border-dashed border-slate-800 bg-slate-950/40 text-slate-600'
+                      : isReady
+                        ? 'border-rose-400/45 bg-rose-950/35 text-rose-200'
+                        : 'border-dashed border-slate-800 bg-slate-950/40 text-slate-600'
                   }`}
                 >
                   <span className="text-[10px] font-bold sm:text-[11px]">
-                    {isReady ? 'RANDOM' : `AI #${slot + 1}`}
+                    {isPvp
+                      ? pvpOpponentReady
+                        ? 'READY'
+                        : slot < pvpOpponentCount
+                          ? 'PICKED'
+                          : `#${slot + 1}`
+                      : isReady
+                        ? 'RANDOM'
+                        : `AI #${slot + 1}`}
                   </span>
                   <span className="hidden text-[9px] text-slate-400 sm:inline">
-                    {isReady ? 'Saat Duel Mulai' : 'Menunggu'}
+                    {isPvp
+                      ? pvpOpponentReady
+                        ? 'Terkunci'
+                        : 'Drafting'
+                      : isReady
+                        ? 'Saat Duel Mulai'
+                        : 'Menunggu'}
                   </span>
                 </div>
               ))}
@@ -195,7 +320,7 @@ export default function SquadDraft({ onStartDuel }) {
             const isSelected = selectedIds.includes(char.id);
             const isAnotherDim = char.origin === 'Another Dimension';
             const el = ELEMENTS[char.element];
-            const disabled = !isSelected && selectedIds.length >= 4;
+            const disabled = selectionLocked || (!isSelected && selectedIds.length >= 4);
 
             return (
               <button

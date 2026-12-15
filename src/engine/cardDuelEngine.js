@@ -1678,6 +1678,9 @@ export function resolveEndTurnPhase(state) {
   // Masuk ke ronde berikutnya
   next.turn += 1;
   next.phase = 'PLAYER_ACTION';
+  if (next.mode === 'pvp') {
+    next.pvpTurnSide = 'player';
+  }
 
   const prepareSideForNewTurn = (sideState) => {
     const rawAp =
@@ -1703,7 +1706,9 @@ export function resolveEndTurnPhase(state) {
   next.logs = appendLog(
     next.logs,
     next.turn,
-    `Ronde ${next.turn} dimulai! Pemain (${next.player.ap} AP) vs AI (${next.ai.ap} AP).`,
+    next.mode === 'pvp'
+      ? `Ronde ${next.turn} dimulai! Giliran ${next.hostName || 'Host'} (${next.player.ap} AP).`
+      : `Ronde ${next.turn} dimulai! Pemain (${next.player.ap} AP) vs AI (${next.ai.ap} AP).`,
     'system'
   );
 
@@ -1870,4 +1875,137 @@ export function planAiAction(state) {
   }
 
   return bestAction;
+}
+
+/**
+ * Inisialisasi match 4v4 PvP antara Host ('player') dan Guest ('ai').
+ */
+export function createPvpDuelState(
+  hostCharIds,
+  guestCharIds,
+  hostName = 'Host',
+  guestName = 'Guest'
+) {
+  const validHostIds =
+    hostCharIds && hostCharIds.length === 4
+      ? hostCharIds
+      : pickRandomDraftIds().playerIds;
+  const validGuestIds =
+    guestCharIds && guestCharIds.length === 4
+      ? guestCharIds
+      : pickRandomDraftIds().aiIds;
+
+  const hostUnits = validHostIds.map((id, idx) =>
+    createUnitState(getCharacterById(id), 'player', idx)
+  );
+  const guestUnits = validGuestIds.map((id, idx) =>
+    createUnitState(getCharacterById(id), 'ai', idx)
+  );
+
+  let deck = shuffleArray(buildSharedDeck(2));
+  let discardPile = [];
+
+  const hostDraw = drawFromSharedDeck(deck, discardPile, HAND_LIMIT);
+  deck = hostDraw.deck;
+  discardPile = hostDraw.discardPile;
+
+  const guestDraw = drawFromSharedDeck(deck, discardPile, HAND_LIMIT);
+  deck = guestDraw.deck;
+  discardPile = guestDraw.discardPile;
+
+  return {
+    mode: 'pvp',
+    pvpTurnSide: 'player', // 'player' = Host, 'ai' = Guest
+    hostName,
+    guestName,
+    turn: 1,
+    phase: 'PLAYER_ACTION',
+    winner: null,
+    deck,
+    discardPile,
+    player: {
+      units: hostUnits,
+      hand: hostDraw.drawn,
+      ap: MAX_AP_PER_TURN,
+      maxAp: MAX_AP_PER_TURN,
+      bonusApNextTurn: 0,
+      apPenaltyNextTurn: 0,
+      usedFirstBuffDiscount: false,
+    },
+    ai: {
+      units: guestUnits,
+      hand: guestDraw.drawn,
+      ap: MAX_AP_PER_TURN,
+      maxAp: MAX_AP_PER_TURN,
+      bonusApNextTurn: 0,
+      apPenaltyNextTurn: 0,
+      usedFirstBuffDiscount: false,
+    },
+    logs: [
+      {
+        id: `log-pvp-init-${uidSuffix()}`,
+        turn: 1,
+        tone: 'system',
+        text: `Duel PvP dimulai! ${hostName} vs ${guestName}. Giliran ${hostName} (3 AP).`,
+      },
+    ],
+  };
+}
+
+/**
+ * Akhiri giliran Host di PvP dan serahkan giliran taktis ke Guest ('ai').
+ */
+export function passPvpTurnToGuest(state) {
+  const next = cloneState(state);
+  next.pvpTurnSide = 'ai';
+  next.logs = appendLog(
+    next.logs,
+    next.turn,
+    `${next.hostName || 'Host'} mengakhiri giliran. Giliran ${next.guestName || 'Guest'} (${next.ai.ap} AP).`,
+    'system'
+  );
+  return next;
+}
+
+/**
+ * Pre-komputasi seluruh langkah fase Clash + End-Turn untuk disinkronkan di PvP.
+ */
+export function buildFullClashResolution(state) {
+  let working = cloneState(state);
+  working.phase = 'CLASH';
+  const queue = buildClashQueue(working);
+  const steps = [];
+
+  for (const actorUid of queue) {
+    if (working.phase === 'FINISHED') break;
+    const actorBefore = findUnit(working, actorUid);
+    if (!actorBefore || !actorBefore.alive) continue;
+
+    const prevState = working;
+    const clashRes = resolveSingleClashActor(prevState, actorUid);
+    working = clashRes.state;
+    steps.push({
+      actorUid,
+      actorName: actorBefore.name,
+      actorSpeed: actorBefore.speed,
+      skipped: clashRes.skipped,
+      events: clashRes.events,
+      prevState,
+      stateAfter: working,
+    });
+  }
+
+  let endTurn = null;
+  if (working.phase !== 'FINISHED') {
+    const prevState = working;
+    const endRes = resolveEndTurnPhase(prevState);
+    working = endRes.state;
+    endTurn = {
+      events: endRes.events,
+      prevState,
+      stateAfter: working,
+    };
+  }
+
+  return { steps, endTurn, finalState: working };
 }

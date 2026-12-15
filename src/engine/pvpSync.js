@@ -1,0 +1,127 @@
+import { supabase } from '../lib/supabase.js';
+
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/**
+ * Buat kode room unik 5 karakter dengan prefix ASTRAL- (misal: ASTRAL-7X9M4).
+ */
+export function generateRoomCode() {
+  let suffix = '';
+  for (let i = 0; i < 5; i += 1) {
+    const idx = Math.floor(Math.random() * ROOM_CODE_CHARS.length);
+    suffix += ROOM_CODE_CHARS[idx];
+  }
+  return `ASTRAL-${suffix}`;
+}
+
+export function normalizeRoomCode(input) {
+  const clean = (input || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  if (!clean) return '';
+  return clean.startsWith('ASTRAL-') ? clean : `ASTRAL-${clean}`;
+}
+
+/**
+ * Buat sesi sinkronisasi Supabase Realtime Broadcast untuk room PvP.
+ */
+export function createPvpRoomSession({
+  roomCode,
+  role, // 'host' | 'guest'
+  player,
+  onStatus,
+  onEvent,
+  onOpponentLeave,
+}) {
+  const channelName = `room:${roomCode}`;
+  const channel = supabase.channel(channelName, {
+    config: {
+      broadcast: { self: false },
+      presence: { key: `${role}-${player.id}` },
+    },
+  });
+
+  let destroyed = false;
+  let peerDetected = false;
+
+  const send = async (type, payload = {}) => {
+    if (destroyed) return;
+    await channel.send({
+      type: 'broadcast',
+      event: 'pvp_event',
+      payload: {
+        type,
+        payload,
+        senderRole: role,
+        senderId: player.id,
+        senderName: player.username,
+        sentAt: Date.now(),
+      },
+    });
+  };
+
+  channel
+    .on('broadcast', { event: 'pvp_event' }, ({ payload: msg }) => {
+      if (destroyed || !msg) return;
+      onEvent?.(msg);
+    })
+    .on('presence', { event: 'sync' }, () => {
+      if (destroyed) return;
+      const state = channel.presenceState();
+      const presences = Object.values(state).flat();
+      const opponent = presences.find((p) => p.role !== role);
+      if (opponent && !peerDetected) {
+        peerDetected = true;
+        onStatus?.('PEER_CONNECTED', opponent);
+      }
+    })
+    .on('presence', { event: 'join' }, ({ newPresences }) => {
+      if (destroyed) return;
+      const opponent = newPresences.find((p) => p.role !== role);
+      if (opponent && !peerDetected) {
+        peerDetected = true;
+        onStatus?.('PEER_CONNECTED', opponent);
+      }
+    })
+    .on('presence', { event: 'leave' }, ({ leftPresences }) => {
+      if (destroyed) return;
+      const opponentLeft = leftPresences.some((p) => p.role !== role);
+      if (opponentLeft && peerDetected) {
+        peerDetected = false;
+        onOpponentLeave?.();
+      }
+    })
+    .subscribe(async (status) => {
+      if (destroyed) return;
+      if (status === 'SUBSCRIBED') {
+        await channel.track({
+          id: player.id,
+          username: player.username,
+          role,
+          joinedAt: Date.now(),
+        });
+        onStatus?.('SUBSCRIBED');
+        if (role === 'guest') {
+          await send('JOIN_HELLO', { player });
+        }
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        onStatus?.('ERROR', status);
+      }
+    });
+
+  const destroy = async () => {
+    if (destroyed) return;
+    destroyed = true;
+    try {
+      await channel.untrack();
+    } catch {
+      // ignore untrack errors during teardown
+    }
+    supabase.removeChannel(channel);
+  };
+
+  return {
+    roomCode,
+    role,
+    send,
+    destroy,
+  };
+}
