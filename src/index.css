@@ -175,6 +175,18 @@
   100% { transform: translate3d(0, 0, 0) scale(1); }
 }
 
+@keyframes lunge-right {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  38% { transform: translate3d(26px, 0, 0) scale(1.05); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes lunge-left {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  38% { transform: translate3d(-26px, 0, 0) scale(1.05); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
 .animate-lunge-up {
   animation: lunge-up 0.44s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
@@ -183,6 +195,25 @@
 .animate-lunge-down {
   animation: lunge-down 0.44s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
+}
+
+.animate-lunge-right {
+  animation: lunge-right 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.animate-lunge-left {
+  animation: lunge-left 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Hit Shake + Flash Overlay (GPU transform + opacity only) */
