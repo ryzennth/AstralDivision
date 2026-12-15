@@ -41,12 +41,20 @@ function App() {
 
   const pvpSessionRef = useRef(null);
   const duelHandlerRef = useRef(null);
+  const pendingDuelMsgsRef = useRef([]);
   const pvpDraftRef = useRef(pvpDraft);
   pvpDraftRef.current = pvpDraft;
   const pvpRoomRef = useRef(pvpRoom);
   pvpRoomRef.current = pvpRoom;
   const playerRef = useRef(player);
   playerRef.current = player;
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  const pvpHandlersRef = useRef({
+    onStatus: null,
+    onEvent: null,
+    onOpponentLeave: null,
+  });
 
   // Refresh profil terbaru dari Supabase saat startup bila ada sesi tersimpan
   useEffect(() => {
@@ -78,6 +86,7 @@ function App() {
       opponentCount: 0,
     });
     setPvpInitialState(null);
+    pendingDuelMsgsRef.current = [];
   }, []);
 
   useEffect(() => {
@@ -105,17 +114,95 @@ function App() {
         player?.username || 'Host',
         pvpRoom.opponentName || 'Guest'
       );
+      pendingDuelMsgsRef.current = [];
       setPvpInitialState(initialState);
       pvpSessionRef.current.send('INITIAL_STATE', { initialState });
       setScreen('PVP_DUEL');
     }
   }, [screen, pvpRoom.role, pvpRoom.opponentName, pvpDraft, player?.username]);
 
+  // Selalu perbarui handler PvP di useRef agar onEvent membaca state terbaru (hindari stale closure)
+  pvpHandlersRef.current = {
+    onStatus: (status, info) => {
+      const currentRole = pvpRoomRef.current.role;
+      const activeSession = pvpSessionRef.current;
+      if (status === 'PEER_CONNECTED') {
+        setPvpRoom((prev) => ({
+          ...prev,
+          connecting: false,
+          opponentName: info?.username || prev.opponentName,
+          opponentLeft: false,
+        }));
+        if (currentRole === 'host' && activeSession) {
+          activeSession.send('JOIN_ACK', { hostPlayer: playerRef.current });
+        }
+        setScreen((curr) => (curr === 'MENU' ? 'PVP_DRAFT' : curr));
+      } else if (status === 'ERROR') {
+        setPvpRoom((prev) => ({
+          ...prev,
+          connecting: false,
+          error: 'Gagal terhubung ke channel Supabase Realtime.',
+        }));
+      }
+    },
+    onEvent: (msg) => {
+      const { type, payload, senderName } = msg || {};
+      const currentRole = pvpRoomRef.current.role;
+      const activeSession = pvpSessionRef.current;
+
+      if (type === 'JOIN_HELLO' && currentRole === 'host') {
+        setPvpRoom((prev) => ({
+          ...prev,
+          connecting: false,
+          opponentName: payload?.player?.username || senderName || 'Guest',
+          opponentLeft: false,
+        }));
+        activeSession?.send('JOIN_ACK', { hostPlayer: playerRef.current });
+        setScreen('PVP_DRAFT');
+      } else if (type === 'JOIN_ACK' && currentRole === 'guest') {
+        setPvpRoom((prev) => ({
+          ...prev,
+          connecting: false,
+          opponentName: payload?.hostPlayer?.username || senderName || 'Host',
+          opponentLeft: false,
+        }));
+        setScreen('PVP_DRAFT');
+      } else if (type === 'DRAFT_PROGRESS') {
+        setPvpDraft((prev) => ({
+          ...prev,
+          opponentCount: payload?.count ?? 0,
+        }));
+      } else if (type === 'DRAFT_READY') {
+        setPvpDraft((prev) => ({
+          ...prev,
+          opponentIds: payload?.ids || [],
+          opponentReady: Boolean(payload?.ready),
+          opponentCount: payload?.ids?.length ?? prev.opponentCount,
+        }));
+      } else if (type === 'INITIAL_STATE' && currentRole === 'guest') {
+        pendingDuelMsgsRef.current = [];
+        setPvpInitialState(payload.initialState);
+        setScreen('PVP_DUEL');
+      } else if (duelHandlerRef.current) {
+        duelHandlerRef.current(msg);
+      } else {
+        pendingDuelMsgsRef.current.push(msg);
+      }
+    },
+    onOpponentLeave: () => {
+      setPvpRoom((prev) => ({ ...prev, opponentLeft: true }));
+    },
+  };
+
+  useEffect(() => {
+    pvpSessionRef.current?.setHandlers(pvpHandlersRef.current);
+  }, [screen, pvpRoom, pvpDraft, player]);
+
   const startPvpConnection = useCallback(
     async (roomCode, role) => {
       await cleanupPvpSession();
 
-      setPvpRoom({
+      const nextRoom = {
         active: true,
         connecting: role === 'guest',
         role,
@@ -123,82 +210,37 @@ function App() {
         opponentName: 'Lawan',
         opponentLeft: false,
         error: '',
-      });
+      };
+      pvpRoomRef.current = nextRoom;
+      setPvpRoom(nextRoom);
 
       const session = createPvpRoomSession({
         roomCode,
         role,
         player: playerRef.current,
-        onStatus: (status, info) => {
-          if (status === 'PEER_CONNECTED') {
-            setPvpRoom((prev) => ({
-              ...prev,
-              connecting: false,
-              opponentName: info?.username || prev.opponentName,
-              opponentLeft: false,
-            }));
-            if (role === 'host') {
-              session.send('JOIN_ACK', { hostPlayer: playerRef.current });
-            }
-            setScreen((curr) => (curr === 'MENU' ? 'PVP_DRAFT' : curr));
-          } else if (status === 'ERROR') {
-            setPvpRoom((prev) => ({
-              ...prev,
-              connecting: false,
-              error: 'Gagal terhubung ke channel Supabase Realtime.',
-            }));
-          }
-        },
-        onEvent: (msg) => {
-          const { type, payload, senderName } = msg;
-          if (type === 'JOIN_HELLO' && role === 'host') {
-            setPvpRoom((prev) => ({
-              ...prev,
-              connecting: false,
-              opponentName: payload?.player?.username || senderName || 'Guest',
-              opponentLeft: false,
-            }));
-            session.send('JOIN_ACK', { hostPlayer: playerRef.current });
-            setScreen('PVP_DRAFT');
-          } else if (type === 'JOIN_ACK' && role === 'guest') {
-            setPvpRoom((prev) => ({
-              ...prev,
-              connecting: false,
-              opponentName: payload?.hostPlayer?.username || senderName || 'Host',
-              opponentLeft: false,
-            }));
-            setScreen('PVP_DRAFT');
-          } else if (type === 'DRAFT_PROGRESS') {
-            setPvpDraft((prev) => ({
-              ...prev,
-              opponentCount: payload?.count ?? 0,
-            }));
-          } else if (type === 'DRAFT_READY') {
-            setPvpDraft((prev) => ({
-              ...prev,
-              opponentIds: payload?.ids || [],
-              opponentReady: Boolean(payload?.ready),
-              opponentCount: payload?.ids?.length ?? prev.opponentCount,
-            }));
-          } else if (type === 'INITIAL_STATE' && role === 'guest') {
-            setPvpInitialState(payload.initialState);
-            setScreen('PVP_DUEL');
-          } else {
-            duelHandlerRef.current?.(msg);
-          }
-        },
-        onOpponentLeave: () => {
-          setPvpRoom((prev) => ({ ...prev, opponentLeft: true }));
-        },
+        onStatus: (status, info) => pvpHandlersRef.current.onStatus?.(status, info),
+        onEvent: (msg) => pvpHandlersRef.current.onEvent?.(msg),
+        onOpponentLeave: () => pvpHandlersRef.current.onOpponentLeave?.(),
       });
 
       pvpSessionRef.current = session;
+      session.setHandlers(pvpHandlersRef.current);
     },
     [cleanupPvpSession]
   );
 
   const registerDuelHandler = useCallback((fn) => {
     duelHandlerRef.current = fn;
+    if (pendingDuelMsgsRef.current.length > 0) {
+      const queued = [...pendingDuelMsgsRef.current];
+      pendingDuelMsgsRef.current = [];
+      (async () => {
+        for (const msg of queued) {
+          if (duelHandlerRef.current !== fn) break;
+          await fn?.(msg);
+        }
+      })();
+    }
     return () => {
       if (duelHandlerRef.current === fn) {
         duelHandlerRef.current = null;

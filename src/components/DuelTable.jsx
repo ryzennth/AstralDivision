@@ -35,11 +35,9 @@ import {
 } from '../utils/soundFx.js';
 import {
   buildClashQueue,
-  buildFullClashResolution,
   createDuelState,
-  createPvpDuelState,
+  executeHostAuthoritativeAction,
   getEffectiveApCost,
-  passPvpTurnToGuest,
   playCard,
   activateUltimate,
   planAiAction,
@@ -50,6 +48,72 @@ import {
 } from '../engine/cardDuelEngine.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Pemetaan perspektif tampilan lokal berdasarkan isHost (Host-Authoritative Perspective Flipping).
+ */
+function getPerspectiveView(state, isPvp, isHost) {
+  if (!isPvp) {
+    return {
+      bottomTeam: state.player.units,
+      topTeam: state.ai.units,
+      hand: state.player.hand,
+      ap: state.player.ap,
+      maxAp: state.player.maxAp,
+      oppHandCount: state.ai.hand.length,
+      oppAp: state.ai.ap,
+      oppMaxAp: state.ai.maxAp,
+      activeTurn: 'HOST',
+      isMyTurn: state.phase === 'PLAYER_ACTION',
+      mySide: 'player',
+      oppSide: 'ai',
+      localRole: 'HOST',
+    };
+  }
+
+  const hostTeam = state.hostTeam || state.player.units;
+  const guestTeam = state.guestTeam || state.ai.units;
+  const hostHand = state.hostHand || state.player.hand;
+  const guestHand = state.guestHand || state.ai.hand;
+  const hostAp = state.hostAp ?? state.player.ap;
+  const hostMaxAp = state.hostMaxAp ?? state.player.maxAp;
+  const guestAp = state.guestAp ?? state.ai.ap;
+  const guestMaxAp = state.guestMaxAp ?? state.ai.maxAp;
+  const activeTurn =
+    state.activeTurn || (state.pvpTurnSide === 'ai' ? 'GUEST' : 'HOST');
+
+  return isHost
+    ? {
+        bottomTeam: hostTeam,
+        topTeam: guestTeam,
+        hand: hostHand,
+        ap: hostAp,
+        maxAp: hostMaxAp,
+        oppHandCount: guestHand.length,
+        oppAp: guestAp,
+        oppMaxAp: guestMaxAp,
+        activeTurn,
+        isMyTurn: state.phase === 'PLAYER_ACTION' && activeTurn === 'HOST',
+        mySide: 'player',
+        oppSide: 'ai',
+        localRole: 'HOST',
+      }
+    : {
+        bottomTeam: guestTeam,
+        topTeam: hostTeam,
+        hand: guestHand,
+        ap: guestAp,
+        maxAp: guestMaxAp,
+        oppHandCount: hostHand.length,
+        oppAp: hostAp,
+        oppMaxAp: hostMaxAp,
+        activeTurn,
+        isMyTurn: state.phase === 'PLAYER_ACTION' && activeTurn === 'GUEST',
+        mySide: 'ai',
+        oppSide: 'player',
+        localRole: 'GUEST',
+      };
+}
 
 export default function DuelTable({
   mode = 'solo',
@@ -66,8 +130,7 @@ export default function DuelTable({
   onBackToMenu,
 }) {
   const isPvp = mode === 'pvp';
-  const mySide = isPvp && pvpRole === 'guest' ? 'ai' : 'player';
-  const oppSide = mySide === 'player' ? 'ai' : 'player';
+  const isHost = !isPvp || pvpRole === 'host';
 
   const [gameState, setGameState] = useState(
     () => initialDuelState || createDuelState(playerCharIds)
@@ -87,6 +150,8 @@ export default function DuelTable({
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [isPlayingSequence, setIsPlayingSequence] = useState(false);
+  const [isAwaitingHost, setIsAwaitingHost] = useState(false);
+  const [isHostSending, setIsHostSending] = useState(false);
   const [aiShowcase, setAiShowcase] = useState(null);
   const [lungingUid, setLungingUid] = useState(null);
   const [hitUids, setHitUids] = useState([]);
@@ -95,35 +160,60 @@ export default function DuelTable({
 
   const runTokenRef = useRef(0);
   const matchRecordedRef = useRef(false);
+  const guestTimeoutRef = useRef(null);
+  const hostActionQueueRef = useRef(Promise.resolve());
+  const pvpUpdateQueueRef = useRef(Promise.resolve());
+  const lastInitialDuelStateRef = useRef(initialDuelState);
 
   useEffect(() => {
     return () => {
       runTokenRef.current += 1;
+      if (guestTimeoutRef.current) clearTimeout(guestTimeoutRef.current);
     };
   }, []);
 
   const stateRef = useRef(gameState);
   stateRef.current = gameState;
+  const authoritativeStateRef = useRef(initialDuelState || gameState);
+  const pvpSessionRef = useRef(pvpSession);
+  pvpSessionRef.current = pvpSession;
+  const isHostRef = useRef(isHost);
+  isHostRef.current = isHost;
+  const isPvpRef = useRef(isPvp);
+  isPvpRef.current = isPvp;
 
-  const isMyTurn = isPvp
-    ? gameState.phase === 'PLAYER_ACTION' && gameState.pvpTurnSide === mySide
-    : gameState.phase === 'PLAYER_ACTION';
+  useEffect(() => {
+    if (isPvp && initialDuelState && lastInitialDuelStateRef.current !== initialDuelState) {
+      lastInitialDuelStateRef.current = initialDuelState;
+      runTokenRef.current += 1;
+      authoritativeStateRef.current = initialDuelState;
+      stateRef.current = initialDuelState;
+      setGameState(initialDuelState);
+      setIsPlayingSequence(false);
+      setIsAwaitingHost(false);
+    }
+  }, [isPvp, initialDuelState]);
+
+  const view = getPerspectiveView(gameState, isPvp, isHost);
+  const { mySide, oppSide, isMyTurn, localRole } = view;
 
   const isWaitingForOpponent =
     isPvp &&
     gameState.phase === 'PLAYER_ACTION' &&
-    gameState.pvpTurnSide !== mySide &&
+    !isMyTurn &&
     !isPlayingSequence;
 
   const isPlayerBusy =
     !isMyTurn ||
     gameState.winner !== null ||
     Boolean(ultimateOverlayChar) ||
-    isPlayingSequence;
+    isPlayingSequence ||
+    isAwaitingHost ||
+    isHostSending;
 
   const activeCard =
     draggingCard ||
-    gameState[mySide].hand.find((c) => c.instanceId === selectedCardId) ||
+    view.hand.find((c) => c.instanceId === selectedCardId) ||
     null;
 
   const triggerScreenShake = () => {
@@ -247,10 +337,224 @@ export default function DuelTable({
     }, 1050);
   };
 
+  const applyPvpStateUpdate = async (nextState, animation) => {
+    const prevState = stateRef.current;
+
+    if (animation?.kind === 'SYNC_ONLY') {
+      stateRef.current = nextState;
+      setGameState(nextState);
+      setIsPlayingSequence(false);
+      return;
+    }
+
+    if (!animation || animation.kind === 'REMATCH') {
+      runTokenRef.current += 1;
+      matchRecordedRef.current = false;
+      setSelectedCardId(null);
+      setPendingUltimateCaster(null);
+      setPendingSoulSwap(null);
+      setUltimateOverlayChar(null);
+      setChaosBanner(null);
+      setAiShowcase(null);
+      setClashLabel(null);
+      setIsPlayingSequence(false);
+      stateRef.current = nextState;
+      setGameState(nextState);
+      return;
+    }
+
+    if (animation.kind === 'CARD') {
+      if (animation.actorRole === localRole) {
+        playCardDrop();
+      } else {
+        setAiShowcase({
+          kind: animation.cardCategory,
+          title: animation.cardName,
+          desc: animation.cardDesc,
+        });
+        setTimeout(() => setAiShowcase(null), 1300);
+      }
+
+      if (animation.cardCategory === 'BUFF') playBuff();
+      else if (animation.cardCategory === 'DEBUFF') playDebuff();
+      else if (animation.cardCategory === 'CHAOS') playChaos();
+
+      stateRef.current = nextState;
+      setGameState(nextState);
+      spawnFloatingPopups(animation.events, prevState);
+
+      if (animation.chaosBanner) {
+        showChaosDramaticBanner(animation.chaosBanner);
+      }
+      return;
+    }
+
+    if (animation.kind === 'ULTIMATE') {
+      const token = ++runTokenRef.current;
+      setIsPlayingSequence(true);
+      setUltimateOverlayChar(animation.casterUnit);
+      playUltimate();
+      await sleep(1400);
+      if (runTokenRef.current !== token) return;
+      setUltimateOverlayChar(null);
+      stateRef.current = nextState;
+      setGameState(nextState);
+      spawnFloatingPopups(animation.events, prevState);
+      triggerScreenShake();
+      setIsPlayingSequence(false);
+      return;
+    }
+
+    if (animation.kind === 'PASS_TURN') {
+      playCardSelect();
+      stateRef.current = nextState;
+      setGameState(nextState);
+      return;
+    }
+
+    if (animation.kind === 'CLASH_AND_END_TURN') {
+      const token = ++runTokenRef.current;
+      setIsPlayingSequence(true);
+      let stepPrev = prevState;
+
+      for (const step of animation.clashSteps || []) {
+        if (runTokenRef.current !== token) return;
+        if (!step.skipped) {
+          playHit();
+          setLungingUid(step.actorUid);
+          setClashLabel(`${step.actorName} (SPD ${step.actorSpeed}) menyerang!`);
+        } else {
+          setClashLabel(`${step.actorName} terhenti oleh segel!`);
+        }
+
+        const stepState = {
+          ...stepPrev,
+          phase: 'CLASH',
+          hostTeam: step.hostTeam,
+          guestTeam: step.guestTeam,
+          player: { ...stepPrev.player, units: step.hostTeam },
+          ai: { ...stepPrev.ai, units: step.guestTeam },
+        };
+        stateRef.current = stepState;
+        setGameState(stepState);
+        spawnFloatingPopups(step.events, stepPrev);
+        stepPrev = stepState;
+
+        await sleep(step.skipped ? 460 : 640);
+        if (runTokenRef.current !== token) return;
+        setLungingUid(null);
+      }
+
+      setClashLabel(null);
+      stateRef.current = nextState;
+      setGameState(nextState);
+      spawnFloatingPopups(animation.endTurnEvents || [], stepPrev);
+      setIsPlayingSequence(false);
+    }
+  };
+
+  const applyPvpStateUpdateRef = useRef(applyPvpStateUpdate);
+  applyPvpStateUpdateRef.current = applyPvpStateUpdate;
+
+  const enqueuePvpStateUpdate = (nextState, animation) => {
+    if (!nextState) return Promise.resolve();
+    authoritativeStateRef.current = nextState;
+    if (!animation || animation.kind === 'REMATCH') {
+      runTokenRef.current += 1;
+    }
+    const nextPromise = pvpUpdateQueueRef.current
+      .catch(() => {})
+      .then(() => applyPvpStateUpdateRef.current?.(nextState, animation));
+    pvpUpdateQueueRef.current = nextPromise;
+    return nextPromise;
+  };
+
+  const executeAndBroadcastHostAction = (actorRole, action) => {
+    const run = async () => {
+      const session = pvpSessionRef.current;
+      const currentState = authoritativeStateRef.current;
+      if (!session || !currentState) return;
+
+      const res = executeHostAuthoritativeAction(currentState, actorRole, action);
+      if (!res.ok) {
+        if (actorRole === 'GUEST') {
+          await session.send('STATE_UPDATE', {
+            state: currentState,
+            animation: { kind: 'SYNC_ONLY' },
+          });
+        }
+        return;
+      }
+
+      authoritativeStateRef.current = res.nextState;
+      await session.send('STATE_UPDATE', {
+        state: res.nextState,
+        animation: res.animation,
+      });
+      await enqueuePvpStateUpdate(res.nextState, res.animation);
+    };
+
+    const nextPromise = hostActionQueueRef.current.catch(() => {}).then(run);
+    hostActionQueueRef.current = nextPromise;
+    return nextPromise;
+  };
+
+  const executeAndBroadcastHostActionRef = useRef(executeAndBroadcastHostAction);
+  executeAndBroadcastHostActionRef.current = executeAndBroadcastHostAction;
+
+  const dispatchPvpAction = async (action) => {
+    const session = pvpSessionRef.current;
+    if (!isPvpRef.current || !session) return;
+
+    if (isHostRef.current) {
+      setIsHostSending(true);
+      try {
+        await executeAndBroadcastHostActionRef.current?.('HOST', action);
+      } finally {
+        setIsHostSending(false);
+      }
+    } else {
+      setIsAwaitingHost(true);
+      if (guestTimeoutRef.current) clearTimeout(guestTimeoutRef.current);
+      guestTimeoutRef.current = setTimeout(() => {
+        setIsAwaitingHost(false);
+      }, 6000);
+      await session.send('GUEST_ACTION', action);
+    }
+  };
+
+  const latestPvpHandlerRef = useRef(null);
+  latestPvpHandlerRef.current = async (msg) => {
+    const { type, payload } = msg || {};
+
+    if (isHostRef.current && type === 'GUEST_ACTION') {
+      await executeAndBroadcastHostActionRef.current?.('GUEST', payload);
+      return;
+    }
+
+    if (!isHostRef.current && type === 'STATE_UPDATE') {
+      if (guestTimeoutRef.current) {
+        clearTimeout(guestTimeoutRef.current);
+        guestTimeoutRef.current = null;
+      }
+      setIsAwaitingHost(false);
+      if (payload?.state) {
+        await enqueuePvpStateUpdate(payload.state, payload.animation);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!isPvp || !onRegisterPvpHandler) return undefined;
+    const cleanup = onRegisterPvpHandler((msg) => latestPvpHandlerRef.current?.(msg));
+    return cleanup;
+  }, [isPvp, onRegisterPvpHandler]);
+
   const handlePlayCard = (cardInstanceId, targets = {}) => {
     if (isPlayerBusy) return;
-    const card = gameState.player.hand.find((c) => c.instanceId === cardInstanceId);
-    if (!card) return;
+    const cardIndex = view.hand.findIndex((c) => c.instanceId === cardInstanceId);
+    if (cardIndex === -1) return;
+    const card = view.hand[cardIndex];
 
     // Jika Soul Swap dikirim ke Chaos Zone tanpa pair lengkap, masuk mode pilih 2 unit
     if (
@@ -260,6 +564,21 @@ export default function DuelTable({
       setPendingSoulSwap({ cardInstanceId, allyUid: null });
       setSelectedCardId(null);
       setDraggingCard(null);
+      return;
+    }
+
+    setSelectedCardId(null);
+    setDraggingCard(null);
+    setPendingSoulSwap(null);
+
+    if (isPvp) {
+      dispatchPvpAction({
+        type: 'PLAY_CARD',
+        cardIndex,
+        cardInstanceId,
+        targetId: targets.targetUid || null,
+        targets,
+      });
       return;
     }
 
@@ -273,25 +592,10 @@ export default function DuelTable({
     else if (card.category === 'CHAOS') playChaos();
 
     setGameState(res.state);
-    setSelectedCardId(null);
-    setDraggingCard(null);
-    setPendingSoulSwap(null);
     spawnFloatingPopups(res.events, prevState);
 
     if (res.chaosBanner) {
       showChaosDramaticBanner(res.chaosBanner);
-    }
-
-    if (isPvp && pvpSession) {
-      pvpSession.send('SYNC_CARD', {
-        category: card.category,
-        cardName: card.name,
-        cardDesc: card.desc,
-        prevState,
-        nextState: res.state,
-        events: res.events,
-        chaosBanner: res.chaosBanner,
-      });
     }
   };
 
@@ -300,32 +604,32 @@ export default function DuelTable({
     setIsChaosZoneOver(false);
     if (isPlayerBusy) return;
     const cardInstanceId = e.dataTransfer.getData('text/plain');
-    const card = gameState[mySide].hand.find((c) => c.instanceId === cardInstanceId);
+    const card = view.hand.find((c) => c.instanceId === cardInstanceId);
     if (!card || card.category !== 'CHAOS') return;
     handlePlayCard(cardInstanceId);
   };
 
   const handleClickChaosZone = () => {
     if (isPlayerBusy || !selectedCardId) return;
-    const card = gameState[mySide].hand.find((c) => c.instanceId === selectedCardId);
+    const card = view.hand.find((c) => c.instanceId === selectedCardId);
     if (!card || card.category !== 'CHAOS') return;
     handlePlayCard(selectedCardId);
   };
 
   const executePlayerUltimateWithCutin = async (casterUnit, targetUid) => {
+    if (isPvp) {
+      dispatchPvpAction({
+        type: 'USE_ULTIMATE',
+        casterUid: casterUnit.uid,
+        targetId: targetUid || null,
+      });
+      return;
+    }
+
     const token = runTokenRef.current;
     const prevState = stateRef.current;
     const res = activateUltimate(prevState, casterUnit.uid, targetUid);
     if (!res.ok) return;
-
-    if (isPvp && pvpSession) {
-      pvpSession.send('SYNC_ULTIMATE', {
-        casterUnit,
-        prevState,
-        nextState: res.state,
-        events: res.events,
-      });
-    }
 
     setUltimateOverlayChar(casterUnit);
     playUltimate();
@@ -368,7 +672,7 @@ export default function DuelTable({
 
     // 3. Mode Click-to-Target kartu Buff / Debuff
     if (!selectedCardId) return;
-    const card = gameState[mySide].hand.find((c) => c.instanceId === selectedCardId);
+    const card = view.hand.find((c) => c.instanceId === selectedCardId);
     if (!card) return;
 
     if (card.category === 'BUFF' && unit.side === mySide) {
@@ -380,7 +684,7 @@ export default function DuelTable({
 
   const handleDropCardOnUnit = (cardInstanceId, unit) => {
     if (isPlayerBusy) return;
-    const card = gameState[mySide].hand.find((c) => c.instanceId === cardInstanceId);
+    const card = view.hand.find((c) => c.instanceId === cardInstanceId);
     if (!card) return;
     if (card.category === 'BUFF' && unit.side === mySide) {
       handlePlayCard(cardInstanceId, { targetUid: unit.uid });
@@ -406,90 +710,6 @@ export default function DuelTable({
     executePlayerUltimateWithCutin(unit, null);
   };
 
-  const playPvpClashSequence = async (resolution) => {
-    const token = ++runTokenRef.current;
-    setIsPlayingSequence(true);
-
-    for (const step of resolution.steps) {
-      if (runTokenRef.current !== token) return;
-      if (!step.skipped) {
-        playHit();
-        setLungingUid(step.actorUid);
-        setClashLabel(`${step.actorName} (SPD ${step.actorSpeed}) menyerang!`);
-      } else {
-        setClashLabel(`${step.actorName} terhenti oleh segel!`);
-      }
-
-      setGameState(step.stateAfter);
-      spawnFloatingPopups(step.events, step.prevState);
-
-      await sleep(step.skipped ? 460 : 640);
-      if (runTokenRef.current !== token) return;
-      setLungingUid(null);
-    }
-
-    setClashLabel(null);
-    if (resolution.endTurn) {
-      setGameState(resolution.endTurn.stateAfter);
-      spawnFloatingPopups(resolution.endTurn.events, resolution.endTurn.prevState);
-    }
-    setIsPlayingSequence(false);
-  };
-
-  useEffect(() => {
-    if (!isPvp || !onRegisterPvpHandler) return undefined;
-    const cleanup = onRegisterPvpHandler(async (msg) => {
-      const { type, payload } = msg;
-      if (type === 'SYNC_CARD') {
-        if (payload.category === 'BUFF') playBuff();
-        else if (payload.category === 'DEBUFF') playDebuff();
-        else if (payload.category === 'CHAOS') playChaos();
-
-        setAiShowcase({
-          kind: payload.category,
-          title: payload.cardName,
-          desc: payload.cardDesc,
-        });
-        setGameState(payload.nextState);
-        spawnFloatingPopups(payload.events, payload.prevState);
-        if (payload.chaosBanner) {
-          showChaosDramaticBanner(payload.chaosBanner);
-        }
-        setTimeout(() => setAiShowcase(null), 1300);
-      } else if (type === 'SYNC_ULTIMATE') {
-        const token = ++runTokenRef.current;
-        setIsPlayingSequence(true);
-        setUltimateOverlayChar(payload.casterUnit);
-        playUltimate();
-        await sleep(1400);
-        if (runTokenRef.current !== token) return;
-        setUltimateOverlayChar(null);
-        setGameState(payload.nextState);
-        spawnFloatingPopups(payload.events, payload.prevState);
-        triggerScreenShake();
-        setIsPlayingSequence(false);
-      } else if (type === 'SYNC_PASS_TURN') {
-        playCardSelect();
-        setGameState(payload.nextState);
-      } else if (type === 'RUN_CLASH_SEQUENCE') {
-        await playPvpClashSequence(payload.resolution);
-      } else if (type === 'REMATCH_STATE') {
-        runTokenRef.current += 1;
-        matchRecordedRef.current = false;
-        setSelectedCardId(null);
-        setPendingUltimateCaster(null);
-        setPendingSoulSwap(null);
-        setUltimateOverlayChar(null);
-        setChaosBanner(null);
-        setAiShowcase(null);
-        setClashLabel(null);
-        setIsPlayingSequence(false);
-        setGameState(payload.nextState);
-      }
-    });
-    return cleanup;
-  }, [isPvp, onRegisterPvpHandler]);
-
   useEffect(() => {
     if (
       gameState.phase === 'FINISHED' &&
@@ -514,18 +734,8 @@ export default function DuelTable({
     setPendingSoulSwap(null);
 
     if (isPvp) {
-      if (pvpRole === 'host') {
-        playCardSelect();
-        const nextState = passPvpTurnToGuest(stateRef.current);
-        setGameState(nextState);
-        pvpSession?.send('SYNC_PASS_TURN', { nextState });
-        return;
-      }
-
-      // Guest mengakhiri ronde -> hitung Clash & End-Turn sekali lalu sinkronkan
-      const resolution = buildFullClashResolution(stateRef.current);
-      pvpSession?.send('RUN_CLASH_SEQUENCE', { resolution });
-      await playPvpClashSequence(resolution);
+      playCardSelect();
+      await dispatchPvpAction({ type: 'END_TURN' });
       return;
     }
 
@@ -646,6 +856,11 @@ export default function DuelTable({
   };
 
   const handleRematch = () => {
+    if (isPvp) {
+      dispatchPvpAction({ type: 'REMATCH' });
+      return;
+    }
+
     runTokenRef.current += 1;
     matchRecordedRef.current = false;
     setSelectedCardId(null);
@@ -656,28 +871,13 @@ export default function DuelTable({
     setAiShowcase(null);
     setClashLabel(null);
     setIsPlayingSequence(false);
-
-    if (isPvp) {
-      const hostIds = stateRef.current.player.units.map((u) => u.id);
-      const guestIds = stateRef.current.ai.units.map((u) => u.id);
-      const nextState = createPvpDuelState(
-        hostIds,
-        guestIds,
-        stateRef.current.hostName,
-        stateRef.current.guestName
-      );
-      setGameState(nextState);
-      pvpSession?.send('REMATCH_STATE', { nextState });
-      return;
-    }
-
     setGameState(createDuelState(playerCharIds));
   };
 
   const handleQuickRandomSoulSwap = () => {
     if (!pendingSoulSwap) return;
-    const aliveAllies = getAliveUnits(gameState[mySide]);
-    const aliveEnemies = getAliveUnits(gameState[oppSide]);
+    const aliveAllies = view.bottomTeam.filter((u) => u.alive && u.hp > 0);
+    const aliveEnemies = view.topTeam.filter((u) => u.alive && u.hp > 0);
     if (aliveAllies.length === 0 || aliveEnemies.length === 0) return;
     const ally =
       aliveAllies.find((u) => u.uid === pendingSoulSwap.allyUid) ||
@@ -694,7 +894,7 @@ export default function DuelTable({
   const isChaosActive = activeCard?.category === 'CHAOS';
 
   const hasHannahDiscountAvailable =
-    getAliveUnits(gameState[mySide]).some((u) => u.id === 'hannah') &&
+    view.bottomTeam.some((u) => u.alive && u.hp > 0 && u.id === 'hannah') &&
     !gameState[mySide].usedFirstBuffDiscount;
 
   return (
@@ -970,14 +1170,14 @@ export default function DuelTable({
         <section aria-label="Opponent Squad">
           <div className="mb-0.5 flex items-center justify-between px-1 text-[9px] font-bold uppercase tracking-widest text-rose-300/90 md:mb-1 md:text-[11px]">
             <span>
-              {isPvp ? opponentName : 'AI Squad'} (Hand: {gameState[oppSide].hand.length})
+              {isPvp ? opponentName : 'AI Squad'} (Hand: {view.oppHandCount})
             </span>
             <span className="font-mono text-slate-400">
-              {isPvp ? 'OPP' : 'AI'} AP: {gameState[oppSide].ap}/{gameState[oppSide].maxAp}
+              {isPvp ? 'OPP' : 'AI'} AP: {view.oppAp}/{view.oppMaxAp}
             </span>
           </div>
           <div className="grid grid-cols-4 gap-1.5 md:gap-2.5">
-            {gameState[oppSide].units.map((unit) => {
+            {view.topTeam.map((unit) => {
               const targetableForDebuff = !isPlayerBusy && isDebuffActive;
               const targetableForUlt = !isPlayerBusy && Boolean(pendingUltimateCaster);
               const targetableForSwap =
@@ -1128,15 +1328,15 @@ export default function DuelTable({
                 </div>
                 <div className="flex items-center gap-1 font-display text-sm font-bold text-amber-300 md:mt-0.5 md:gap-1.5 md:text-lg">
                   <Zap className="h-3.5 w-3.5 text-amber-400 md:h-4 md:w-4" />
-                  AP: {gameState[mySide].ap}/{gameState[mySide].maxAp}
+                  AP: {view.ap}/{view.maxAp}
                 </div>
               </div>
               <div className="flex gap-1">
-                {Array.from({ length: gameState[mySide].maxAp }).map((_, idx) => (
+                {Array.from({ length: view.maxAp }).map((_, idx) => (
                   <span
                     key={idx}
                     className={`h-2.5 w-2.5 rounded-full transition-all md:h-3 md:w-3 ${
-                      idx < gameState[mySide].ap
+                      idx < view.ap
                         ? 'bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.8)]'
                         : 'bg-slate-800'
                     }`}
@@ -1165,9 +1365,11 @@ export default function DuelTable({
               }`}
             >
               <Swords className="h-3.5 w-3.5 md:h-4 md:w-4" />
-              {isWaitingForOpponent ? (
+              {isAwaitingHost ? (
+                <span>Awaiting Host...</span>
+              ) : isWaitingForOpponent ? (
                 <span>Menunggu Lawan...</span>
-              ) : isPvp && pvpRole === 'host' ? (
+              ) : isPvp && isHost ? (
                 <span>Akhiri Giliran (Lawan)</span>
               ) : (
                 <>
@@ -1194,7 +1396,7 @@ export default function DuelTable({
             )}
           </div>
           <div className="grid grid-cols-4 gap-1.5 md:gap-2.5">
-            {gameState[mySide].units.map((unit) => {
+            {view.bottomTeam.map((unit) => {
               const targetableForBuff =
                 !isPlayerBusy && isBuffActive && unit.id !== 'gojo';
               const targetableForSwap =
@@ -1225,7 +1427,7 @@ export default function DuelTable({
         {/* TANGAN PEMAIN: Bottom Hand Fan */}
         <section aria-label="Player Hand Fan" className="relative pt-0.5 pb-1 md:pt-2 md:pb-4">
           <div className="mb-1 flex items-center justify-between px-1 text-[9px] font-bold uppercase tracking-widest text-slate-400 md:mb-2 md:text-[11px]">
-            <span>Hand ({gameState[mySide].hand.length})</span>
+            <span>Hand ({view.hand.length})</span>
             <span className="truncate font-normal text-slate-400">
               {isWaitingForOpponent
                 ? `MENUNGGU LAWAN (${opponentName})...`
@@ -1250,14 +1452,14 @@ export default function DuelTable({
             )}
 
             <div className="mx-auto flex min-h-[168px] w-max items-end -space-x-3 px-4 pt-6 pb-2 sm:-space-x-2 md:min-h-[272px] md:-space-x-3 md:pt-8 md:pb-4">
-              {gameState[mySide].hand.length === 0 ? (
+              {view.hand.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-800 px-6 py-6 text-xs text-slate-500">
                   Tidak ada kartu tersisa pada giliran ini.
                 </div>
               ) : (
-                gameState[mySide].hand.map((card, idx) => {
-                  const effCost = getEffectiveApCost(gameState, mySide, card);
-                  const canAfford = gameState[mySide].ap >= effCost;
+                view.hand.map((card, idx) => {
+                  const effCost = getEffectiveApCost(gameState, view.mySide, card);
+                  const canAfford = view.ap >= effCost;
                   const isSelected = selectedCardId === card.instanceId;
 
                   return (

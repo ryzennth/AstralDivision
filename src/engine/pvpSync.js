@@ -41,6 +41,16 @@ export function createPvpRoomSession({
 
   let destroyed = false;
   let peerDetected = false;
+  const handlersRef = {
+    current: { onStatus, onEvent, onOpponentLeave },
+  };
+
+  const setHandlers = (nextHandlers = {}) => {
+    handlersRef.current = {
+      ...handlersRef.current,
+      ...nextHandlers,
+    };
+  };
 
   const send = async (type, payload = {}) => {
     if (destroyed) return;
@@ -61,7 +71,7 @@ export function createPvpRoomSession({
   channel
     .on('broadcast', { event: 'pvp_event' }, ({ payload: msg }) => {
       if (destroyed || !msg) return;
-      onEvent?.(msg);
+      handlersRef.current.onEvent?.(msg);
     })
     .on('presence', { event: 'sync' }, () => {
       if (destroyed) return;
@@ -70,7 +80,7 @@ export function createPvpRoomSession({
       const opponent = presences.find((p) => p.role !== role);
       if (opponent && !peerDetected) {
         peerDetected = true;
-        onStatus?.('PEER_CONNECTED', opponent);
+        handlersRef.current.onStatus?.('PEER_CONNECTED', opponent);
       }
     })
     .on('presence', { event: 'join' }, ({ newPresences }) => {
@@ -78,7 +88,7 @@ export function createPvpRoomSession({
       const opponent = newPresences.find((p) => p.role !== role);
       if (opponent && !peerDetected) {
         peerDetected = true;
-        onStatus?.('PEER_CONNECTED', opponent);
+        handlersRef.current.onStatus?.('PEER_CONNECTED', opponent);
       }
     })
     .on('presence', { event: 'leave' }, ({ leftPresences }) => {
@@ -86,7 +96,7 @@ export function createPvpRoomSession({
       const opponentLeft = leftPresences.some((p) => p.role !== role);
       if (opponentLeft && peerDetected) {
         peerDetected = false;
-        onOpponentLeave?.();
+        handlersRef.current.onOpponentLeave?.();
       }
     })
     .subscribe(async (status) => {
@@ -98,12 +108,12 @@ export function createPvpRoomSession({
           role,
           joinedAt: Date.now(),
         });
-        onStatus?.('SUBSCRIBED');
+        handlersRef.current.onStatus?.('SUBSCRIBED');
         if (role === 'guest') {
           await send('JOIN_HELLO', { player });
         }
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        onStatus?.('ERROR', status);
+        handlersRef.current.onStatus?.('ERROR', status);
       }
     });
 
@@ -122,6 +132,7 @@ export function createPvpRoomSession({
     roomCode,
     role,
     send,
+    setHandlers,
     destroy,
   };
 }

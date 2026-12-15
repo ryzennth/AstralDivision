@@ -1680,6 +1680,7 @@ export function resolveEndTurnPhase(state) {
   next.phase = 'PLAYER_ACTION';
   if (next.mode === 'pvp') {
     next.pvpTurnSide = 'player';
+    next.activeTurn = 'HOST';
   }
 
   const prepareSideForNewTurn = (sideState) => {
@@ -1702,6 +1703,10 @@ export function resolveEndTurnPhase(state) {
 
   prepareSideForNewTurn(next.player);
   prepareSideForNewTurn(next.ai);
+
+  if (next.mode === 'pvp') {
+    syncCanonicalPvpFields(next);
+  }
 
   next.logs = appendLog(
     next.logs,
@@ -1878,7 +1883,23 @@ export function planAiAction(state) {
 }
 
 /**
- * Inisialisasi match 4v4 PvP antara Host ('player') dan Guest ('ai').
+ * Sinkronkan field canonical PvP eksplisit (hostTeam, guestTeam, hostHand, guestHand, hostAp, guestAp, activeTurn).
+ */
+export function syncCanonicalPvpFields(state) {
+  state.hostTeam = state.player.units;
+  state.guestTeam = state.ai.units;
+  state.hostHand = state.player.hand;
+  state.guestHand = state.ai.hand;
+  state.hostAp = state.player.ap;
+  state.hostMaxAp = state.player.maxAp;
+  state.guestAp = state.ai.ap;
+  state.guestMaxAp = state.ai.maxAp;
+  state.activeTurn = state.pvpTurnSide === 'ai' ? 'GUEST' : 'HOST';
+  return state;
+}
+
+/**
+ * Inisialisasi match 4v4 PvP antara Host ('HOST' / 'player') dan Guest ('GUEST' / 'ai').
  */
 export function createPvpDuelState(
   hostCharIds,
@@ -1913,9 +1934,10 @@ export function createPvpDuelState(
   deck = guestDraw.deck;
   discardPile = guestDraw.discardPile;
 
-  return {
+  const state = {
     mode: 'pvp',
-    pvpTurnSide: 'player', // 'player' = Host, 'ai' = Guest
+    pvpTurnSide: 'player', // 'player' = HOST, 'ai' = GUEST
+    activeTurn: 'HOST',
     hostName,
     guestName,
     turn: 1,
@@ -1950,21 +1972,24 @@ export function createPvpDuelState(
       },
     ],
   };
+
+  return syncCanonicalPvpFields(state);
 }
 
 /**
- * Akhiri giliran Host di PvP dan serahkan giliran taktis ke Guest ('ai').
+ * Akhiri giliran Host di PvP dan serahkan giliran taktis ke Guest ('GUEST').
  */
 export function passPvpTurnToGuest(state) {
   const next = cloneState(state);
   next.pvpTurnSide = 'ai';
+  next.activeTurn = 'GUEST';
   next.logs = appendLog(
     next.logs,
     next.turn,
     `${next.hostName || 'Host'} mengakhiri giliran. Giliran ${next.guestName || 'Guest'} (${next.ai.ap} AP).`,
     'system'
   );
-  return next;
+  return syncCanonicalPvpFields(next);
 }
 
 /**
@@ -1983,29 +2008,147 @@ export function buildFullClashResolution(state) {
 
     const prevState = working;
     const clashRes = resolveSingleClashActor(prevState, actorUid);
-    working = clashRes.state;
+    working = syncCanonicalPvpFields(clashRes.state);
     steps.push({
       actorUid,
       actorName: actorBefore.name,
       actorSpeed: actorBefore.speed,
       skipped: clashRes.skipped,
       events: clashRes.events,
-      prevState,
-      stateAfter: working,
+      hostTeam: working.hostTeam,
+      guestTeam: working.guestTeam,
     });
   }
 
   let endTurn = null;
   if (working.phase !== 'FINISHED') {
-    const prevState = working;
-    const endRes = resolveEndTurnPhase(prevState);
-    working = endRes.state;
+    const endRes = resolveEndTurnPhase(working);
+    working = syncCanonicalPvpFields(endRes.state);
     endTurn = {
       events: endRes.events,
-      prevState,
-      stateAfter: working,
     };
   }
 
   return { steps, endTurn, finalState: working };
+}
+
+/**
+ * Eksekutor Host-Authoritative untuk semua aksi PvP ('HOST' | 'GUEST').
+ * Memastikan hanya Host yang memproses engine dan menghasilkan STATE_UPDATE canonical.
+ */
+export function executeHostAuthoritativeAction(currentState, actorRole, action) {
+  if (!currentState || currentState.mode !== 'pvp') {
+    return { ok: false, error: 'Bukan match PvP.' };
+  }
+
+  if (action?.type === 'REMATCH') {
+    const hostIds = (currentState.hostTeam || currentState.player.units).map((u) => u.id);
+    const guestIds = (currentState.guestTeam || currentState.ai.units).map((u) => u.id);
+    const nextState = createPvpDuelState(
+      hostIds,
+      guestIds,
+      currentState.hostName,
+      currentState.guestName
+    );
+    return {
+      ok: true,
+      nextState,
+      animation: { kind: 'REMATCH', actorRole },
+    };
+  }
+
+  const activeTurn =
+    currentState.activeTurn || (currentState.pvpTurnSide === 'ai' ? 'GUEST' : 'HOST');
+
+  if (currentState.phase !== 'PLAYER_ACTION' || activeTurn !== actorRole) {
+    return { ok: false, error: `Bukan giliran ${actorRole}.` };
+  }
+
+  const side = actorRole === 'HOST' ? 'player' : 'ai';
+
+  if (action?.type === 'PLAY_CARD') {
+    const hand = currentState[side].hand || [];
+    const card =
+      (typeof action.cardIndex === 'number' ? hand[action.cardIndex] : null) ||
+      hand.find((c) => c.instanceId === action.cardInstanceId);
+
+    if (!card) {
+      return { ok: false, error: 'Kartu tidak ditemukan di tangan.' };
+    }
+
+    const targets = { ...(action.targets || {}) };
+    if (action.targetId && !targets.targetUid) {
+      targets.targetUid = action.targetId;
+    }
+
+    const res = playCard(currentState, side, card.instanceId, targets);
+    if (!res.ok) return { ok: false, error: res.error };
+
+    const nextState = syncCanonicalPvpFields(res.state);
+    return {
+      ok: true,
+      nextState,
+      animation: {
+        kind: 'CARD',
+        actorRole,
+        cardCategory: card.category,
+        cardName: card.name,
+        cardDesc: card.desc,
+        events: res.events,
+        chaosBanner: res.chaosBanner,
+      },
+    };
+  }
+
+  if (action?.type === 'USE_ULTIMATE') {
+    const caster = findUnit(currentState, action.casterUid);
+    if (!caster || caster.side !== side) {
+      return { ok: false, error: 'Unit Ultimate tidak valid untuk giliran ini.' };
+    }
+
+    const targetUid = action.targetId ?? action.targetUid ?? null;
+    const res = activateUltimate(currentState, caster.uid, targetUid);
+    if (!res.ok) return { ok: false, error: res.error };
+
+    const nextState = syncCanonicalPvpFields(res.state);
+    return {
+      ok: true,
+      nextState,
+      animation: {
+        kind: 'ULTIMATE',
+        actorRole,
+        casterUnit: caster,
+        events: res.events,
+      },
+    };
+  }
+
+  if (action?.type === 'END_TURN') {
+    if (actorRole === 'HOST') {
+      const nextState = passPvpTurnToGuest(currentState);
+      return {
+        ok: true,
+        nextState,
+        animation: {
+          kind: 'PASS_TURN',
+          actorRole: 'HOST',
+        },
+      };
+    }
+
+    // Guest selesai giliran -> jalankan Clash dan kembalikan activeTurn ke 'HOST'
+    const resolution = buildFullClashResolution(currentState);
+    return {
+      ok: true,
+      nextState: resolution.finalState,
+      animation: {
+        kind: 'CLASH_AND_END_TURN',
+        actorRole: 'GUEST',
+        clashSteps: resolution.steps,
+        endTurnEvents: resolution.endTurn?.events || [],
+      },
+    };
+  }
+
+  return { ok: false, error: 'Aksi PvP tidak dikenal.' };
 }
