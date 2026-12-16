@@ -274,6 +274,7 @@ export const CHARACTERS = [
   },
   // ==========================================
   // NEW ASTRAL DIVISION ROSTER (PATCH v1.3)
+  // Portrait & Ultimate karakter baru (v1.3+) menggunakan format .webp
   // ==========================================
   {
     id: 'han',
@@ -284,7 +285,7 @@ export const CHARACTERS = [
     origin: 'Astral Division',
     obtainMethod: 'limited_banner',
     isAvailable: true,
-    portrait: '/portraits/han.jpg',
+    portrait: '/portraits/han.webp',
     ultimateArt: '/ultimates/han_ult.webp',
     element: 'ARC',
     ambientColor: {
@@ -315,7 +316,7 @@ export const CHARACTERS = [
     origin: 'Astral Division',
     obtainMethod: 'standard_banner',
     isAvailable: true,
-    portrait: '/portraits/aileen.jpg',
+    portrait: '/portraits/aileen.webp',
     ultimateArt: '/ultimates/aileen_ult.webp',
     element: 'PUR',
     ambientColor: {
@@ -346,7 +347,7 @@ export const CHARACTERS = [
     origin: 'Astral Division',
     obtainMethod: 'standard_banner',
     isAvailable: true,
-    portrait: '/portraits/karin.jpg',
+    portrait: '/portraits/karin.webp',
     ultimateArt: '/ultimates/karin_ult.webp',
     element: 'TEC',
     ambientColor: {
@@ -377,7 +378,7 @@ export const CHARACTERS = [
     origin: 'Astral Division',
     obtainMethod: 'standard_banner',
     isAvailable: true,
-    portrait: '/portraits/ryan.jpg',
+    portrait: '/portraits/ryan.webp',
     ultimateArt: '/ultimates/ryan_ult.webp',
     element: 'ABY',
     ambientColor: {
