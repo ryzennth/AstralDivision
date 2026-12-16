@@ -471,3 +471,383 @@ export async function recordPlayerMatchResult(playerId, matchMeta) {
     shardsEarned,
   };
 }
+
+// ==========================================
+// SISTEM PERTEMANAN (FRIEND LIST & REQUESTS)
+// ==========================================
+
+function formatFriendError(err) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  if (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    /relation .*friendships.* does not exist/i.test(msg) ||
+    /could not find the table .*friendships/i.test(msg)
+  ) {
+    return 'Tabel friendships belum tersedia di Supabase. Jalankan file supabase_friends_migration.sql di Supabase SQL Editor.';
+  }
+  if (code === '23505') {
+    return 'Permintaan pertemanan sudah ada.';
+  }
+  return formatSupabaseError(err);
+}
+
+function quoteFilterValue(val) {
+  return `"${String(val || '').replace(/"/g, '\\"')}"`;
+}
+
+/**
+ * Cari pemain berdasarkan username (mengecualikan diri sendiri).
+ */
+export async function searchPlayersByUsername(query, currentUsername) {
+  if (!isSupabaseConfigured) {
+    return { ok: false, players: [], error: supabaseConfigError };
+  }
+  const cleanQuery = String(query || '').trim();
+  const cleanSelf = String(currentUsername || '').trim();
+  if (!cleanQuery) {
+    return { ok: true, players: [] };
+  }
+
+  let q = supabase
+    .from('players')
+    .select('id, username, wins, losses')
+    .ilike('username', `%${cleanQuery}%`)
+    .order('username', { ascending: true })
+    .limit(15);
+
+  if (cleanSelf) {
+    q = q.neq('username', cleanSelf);
+  }
+
+  const { data, error } = await q;
+  if (error) {
+    return { ok: false, players: [], error: formatFriendError(error) };
+  }
+
+  const filtered = (data || []).filter(
+    (row) => row.username.toLowerCase() !== cleanSelf.toLowerCase()
+  );
+  return { ok: true, players: filtered };
+}
+
+/**
+ * Kirim permintaan pertemanan (sendFriendRequest) dengan validasi duplikat 2 arah.
+ */
+export async function sendFriendRequest(requesterUsername, addresseeUsername) {
+  if (!isSupabaseConfigured) {
+    return { ok: false, error: supabaseConfigError };
+  }
+  const reqUser = String(requesterUsername || '').trim();
+  const addUser = String(addresseeUsername || '').trim();
+  if (!reqUser || !addUser) {
+    return { ok: false, error: 'Username pengirim atau penerima tidak valid.' };
+  }
+  if (reqUser.toLowerCase() === addUser.toLowerCase()) {
+    return { ok: false, error: 'Tidak dapat menambahkan diri sendiri.' };
+  }
+
+  const qReq = quoteFilterValue(reqUser);
+  const qAdd = quoteFilterValue(addUser);
+  const { data: existingList, error: checkErr } = await supabase
+    .from('friendships')
+    .select('id, requester_username, addressee_username, status')
+    .or(
+      `and(requester_username.eq.${qReq},addressee_username.eq.${qAdd}),and(requester_username.eq.${qAdd},addressee_username.eq.${qReq})`
+    );
+
+  if (checkErr) {
+    return { ok: false, error: formatFriendError(checkErr) };
+  }
+
+  const existing = existingList?.[0];
+  if (existing) {
+    if (existing.status === 'accepted') {
+      return { ok: false, error: `${addUser} sudah menjadi temanmu.` };
+    }
+    if (existing.requester_username.toLowerCase() === addUser.toLowerCase()) {
+      return {
+        ok: false,
+        error: `${addUser} sudah mengirim permintaan pertemanan kepadamu. Cek tab Requests!`,
+      };
+    }
+    return { ok: false, error: `Permintaan ke ${addUser} masih berstatus Pending.` };
+  }
+
+  const { data, error } = await supabase
+    .from('friendships')
+    .insert({
+      requester_username: reqUser,
+      addressee_username: addUser,
+      status: 'pending',
+    })
+    .select('id, requester_username, addressee_username, status, created_at')
+    .single();
+
+  if (error) {
+    return { ok: false, error: formatFriendError(error) };
+  }
+
+  return { ok: true, friendship: data };
+}
+
+/**
+ * Ambil daftar teman aktif (status = 'accepted') beserta rekor W/L dari public.players.
+ */
+export async function getFriends(username) {
+  if (!isSupabaseConfigured || !username) {
+    return { ok: true, friends: [] };
+  }
+  const qUser = quoteFilterValue(username);
+  const { data, error } = await supabase
+    .from('friendships')
+    .select('id, requester_username, addressee_username, status, created_at')
+    .eq('status', 'accepted')
+    .or(`requester_username.eq.${qUser},addressee_username.eq.${qUser}`)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    return { ok: false, friends: [], error: formatFriendError(error) };
+  }
+
+  const rows = data || [];
+  const friendNames = Array.from(
+    new Set(
+      rows.map((r) =>
+        r.requester_username.toLowerCase() === username.toLowerCase()
+          ? r.addressee_username
+          : r.requester_username
+      )
+    )
+  );
+
+  let statsMap = {};
+  if (friendNames.length > 0) {
+    const { data: playersData } = await supabase
+      .from('players')
+      .select('id, username, wins, losses')
+      .in('username', friendNames);
+    if (Array.isArray(playersData)) {
+      statsMap = Object.fromEntries(playersData.map((p) => [p.username.toLowerCase(), p]));
+    }
+  }
+
+  const friends = rows.map((row) => {
+    const friendUsername =
+      row.requester_username.toLowerCase() === username.toLowerCase()
+        ? row.addressee_username
+        : row.requester_username;
+    const stats = statsMap[friendUsername.toLowerCase()];
+    return {
+      friendshipId: row.id,
+      playerId: stats?.id || null,
+      username: friendUsername,
+      wins: Number(stats?.wins || 0),
+      losses: Number(stats?.losses || 0),
+      createdAt: row.created_at,
+    };
+  });
+
+  return { ok: true, friends };
+}
+
+/**
+ * Ambil daftar permintaan pertemanan masuk (addressee_username = username & pending).
+ */
+export async function getIncomingRequests(username) {
+  if (!isSupabaseConfigured || !username) {
+    return { ok: true, requests: [] };
+  }
+  const { data, error } = await supabase
+    .from('friendships')
+    .select('id, requester_username, addressee_username, status, created_at')
+    .eq('addressee_username', username)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    return { ok: false, requests: [], error: formatFriendError(error) };
+  }
+
+  return { ok: true, requests: data || [] };
+}
+
+/**
+ * Ambil daftar permintaan pertemanan keluar (requester_username = username & pending).
+ */
+export async function getOutgoingRequests(username) {
+  if (!isSupabaseConfigured || !username) {
+    return { ok: true, requests: [] };
+  }
+  const { data, error } = await supabase
+    .from('friendships')
+    .select('id, requester_username, addressee_username, status, created_at')
+    .eq('requester_username', username)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    return { ok: false, requests: [], error: formatFriendError(error) };
+  }
+
+  return { ok: true, requests: data || [] };
+}
+
+/**
+ * Terima permintaan pertemanan masuk.
+ */
+export async function acceptFriendRequest(friendshipId, currentUsername = '') {
+  if (!isSupabaseConfigured || !friendshipId) {
+    return { ok: false, error: supabaseConfigError || 'ID tidak valid.' };
+  }
+  let q = supabase
+    .from('friendships')
+    .update({ status: 'accepted' })
+    .eq('id', friendshipId);
+  if (currentUsername) {
+    q = q.eq('addressee_username', currentUsername);
+  }
+  const { data, error } = await q
+    .select('id, requester_username, addressee_username, status, created_at')
+    .single();
+
+  if (error) {
+    return { ok: false, error: formatFriendError(error) };
+  }
+  return { ok: true, friendship: data };
+}
+
+/**
+ * Tolak permintaan masuk atau batalkan permintaan keluar.
+ */
+export async function rejectFriendRequest(friendshipId) {
+  if (!isSupabaseConfigured || !friendshipId) {
+    return { ok: false, error: supabaseConfigError || 'ID tidak valid.' };
+  }
+  const { error } = await supabase
+    .from('friendships')
+    .delete()
+    .eq('id', friendshipId);
+
+  if (error) {
+    return { ok: false, error: formatFriendError(error) };
+  }
+  return { ok: true };
+}
+
+/**
+ * Hapus teman aktif dari daftar pertemanan.
+ */
+export async function removeFriend(friendshipId) {
+  return rejectFriendRequest(friendshipId);
+}
+
+/**
+ * Berlangganan pembaruan tabel public.friendships secara Realtime untuk user terkait.
+ */
+export function subscribeToFriendships(username, onChange) {
+  if (!isSupabaseConfigured || !username) {
+    return () => {};
+  }
+  const lowerUser = username.toLowerCase();
+  const channel = supabase
+    .channel(`friendships-sync-${lowerUser}-${Math.random().toString(36).slice(2, 6)}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'friendships',
+      },
+      (payload) => {
+        const rec = payload.new || payload.old || {};
+        const req = String(rec.requester_username || '').toLowerCase();
+        const add = String(rec.addressee_username || '').toLowerCase();
+        if (!req && !add) {
+          onChange?.(payload);
+          return;
+        }
+        if (req === lowerUser || add === lowerUser) {
+          onChange?.(payload);
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+/**
+ * Berlangganan undangan Tantang PvP masuk untuk username saat berada di Menu Utama.
+ */
+export function subscribeToDuelInvites(username, onInvite) {
+  if (!isSupabaseConfigured || !username) {
+    return () => {};
+  }
+  const channelName = `duel-invite:${username.trim().toLowerCase()}`;
+  const channel = supabase
+    .channel(channelName, {
+      config: { broadcast: { self: false } },
+    })
+    .on('broadcast', { event: 'duel_challenge' }, ({ payload }) => {
+      if (payload?.roomCode && payload?.fromUsername) {
+        onInvite?.(payload);
+      }
+    })
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+/**
+ * Kirim undangan Tantang PvP langsung ke channel Realtime teman.
+ */
+export async function sendDuelInvite(fromUsername, toUsername, roomCode) {
+  if (!isSupabaseConfigured || !fromUsername || !toUsername || !roomCode) {
+    return { ok: false };
+  }
+  const channelName = `duel-invite:${toUsername.trim().toLowerCase()}`;
+  const channel = supabase.channel(channelName);
+
+  try {
+    await new Promise((resolve) => {
+      let settled = false;
+      const timeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      }, 1500);
+      channel.subscribe((status) => {
+        if (!settled && (status === 'SUBSCRIBED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) {
+          settled = true;
+          clearTimeout(timeout);
+          resolve();
+        }
+      });
+    });
+
+    await channel.send({
+      type: 'broadcast',
+      event: 'duel_challenge',
+      payload: {
+        fromUsername,
+        toUsername,
+        roomCode,
+        sentAt: Date.now(),
+      },
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  } finally {
+    setTimeout(() => {
+      supabase.removeChannel(channel);
+    }, 600);
+  }
+}

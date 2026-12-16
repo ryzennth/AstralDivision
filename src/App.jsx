@@ -9,11 +9,19 @@ import SummonScreen from './components/SummonScreen.jsx';
 import EventQuestModal from './components/EventQuestModal.jsx';
 import TopUpModal from './components/TopUpModal.jsx';
 import GuideModal from './components/GuideModal.jsx';
+import FriendsModal from './components/FriendsModal.jsx';
+import PatchNotesModal, { PATCH_NOTES_SEEN_KEY } from './components/PatchNotesModal.jsx';
 import {
   clearPlayerSession,
   fetchPlayerProfile,
+  getFriends,
+  getIncomingRequests,
+  getOutgoingRequests,
   getStoredPlayerSession,
   savePlayerProgression,
+  sendDuelInvite,
+  subscribeToDuelInvites,
+  subscribeToFriendships,
 } from './lib/supabase.js';
 import {
   claimMahoragaReward,
@@ -22,7 +30,7 @@ import {
   performBannerSummon,
 } from './engine/gachaEngine.js';
 import { createPvpDuelState } from './engine/cardDuelEngine.js';
-import { createPvpRoomSession } from './engine/pvpSync.js';
+import { createPvpRoomSession, generateRoomCode } from './engine/pvpSync.js';
 
 function App() {
   const [player, setPlayer] = useState(() => getStoredPlayerSession());
@@ -34,10 +42,28 @@ function App() {
   const [soloDraftedIds, setSoloDraftedIds] = useState(null);
   const [soloAiDifficulty, setSoloAiDifficulty] = useState('normal');
 
-  // Event / Summon / TopUp / Guide modals + active squad
+  // Event / Summon / TopUp / Guide / Friends / Patch Notes modals + active squad
   const [showQuestModal, setShowQuestModal] = useState(false);
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [showFriendsModal, setShowFriendsModal] = useState(false);
+  const [showPatchNotesModal, setShowPatchNotesModal] = useState(false);
+  const [hasUnreadPatchNotes, setHasUnreadPatchNotes] = useState(() => {
+    try {
+      return !window.localStorage.getItem(PATCH_NOTES_SEEN_KEY);
+    } catch {
+      return true;
+    }
+  });
+  const [friendData, setFriendData] = useState({
+    friends: [],
+    incomingRequests: [],
+    outgoingRequests: [],
+    loading: false,
+    error: '',
+  });
+  const [duelInviteBanner, setDuelInviteBanner] = useState(null);
+  const [challengeToast, setChallengeToast] = useState('');
   const [topUpFeedback, setTopUpFeedback] = useState('');
   const [questFeedback, setQuestFeedback] = useState('');
   const [activeSquadIds, setActiveSquadIds] = useState(() => {
@@ -316,6 +342,72 @@ function App() {
     };
   }, []);
 
+  const refreshFriendData = useCallback(async () => {
+    const uname = playerRef.current?.username;
+    if (!uname) return;
+    setFriendData((prev) => ({ ...prev, loading: true }));
+    const [friendsRes, inRes, outRes] = await Promise.all([
+      getFriends(uname),
+      getIncomingRequests(uname),
+      getOutgoingRequests(uname),
+    ]);
+    const err =
+      (!friendsRes.ok && friendsRes.error) ||
+      (!inRes.ok && inRes.error) ||
+      (!outRes.ok && outRes.error) ||
+      '';
+    setFriendData({
+      friends: friendsRes.friends || [],
+      incomingRequests: inRes.requests || [],
+      outgoingRequests: outRes.requests || [],
+      loading: false,
+      error: err,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!player?.username) {
+      setFriendData({
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: [],
+        loading: false,
+        error: '',
+      });
+      setDuelInviteBanner(null);
+      return undefined;
+    }
+
+    refreshFriendData();
+    const unsubFriends = subscribeToFriendships(player.username, () => {
+      refreshFriendData();
+    });
+    const unsubInvites = subscribeToDuelInvites(player.username, (invite) => {
+      setDuelInviteBanner(invite);
+    });
+    const pollId = setInterval(() => {
+      if (screenRef.current === 'MENU') {
+        refreshFriendData();
+      }
+    }, 20000);
+
+    return () => {
+      unsubFriends();
+      unsubInvites();
+      clearInterval(pollId);
+    };
+  }, [player?.username, refreshFriendData]);
+
+  const handleOpenPatchNotes = () => {
+    setShowPatchNotesModal(true);
+    setHasUnreadPatchNotes(false);
+    try {
+      window.localStorage.setItem(PATCH_NOTES_SEEN_KEY, '1');
+    } catch {
+      // ignore storage error
+    }
+  };
+
   const handleLogout = async () => {
     await cleanupPvpSession();
     clearPlayerSession();
@@ -324,6 +416,10 @@ function App() {
     setShowQuestModal(false);
     setShowTopUpModal(false);
     setShowGuideModal(false);
+    setShowFriendsModal(false);
+    setShowPatchNotesModal(false);
+    setDuelInviteBanner(null);
+    setChallengeToast('');
     setScreen('AUTH');
   };
 
@@ -371,6 +467,24 @@ function App() {
     );
   };
 
+  const handleChallengeFriendPvp = async (friendUsername) => {
+    if (!player?.username || !friendUsername) return;
+    const code = generateRoomCode();
+    setShowFriendsModal(false);
+    await startPvpConnection(code, 'host');
+    sendDuelInvite(player.username, friendUsername, code);
+    let copiedToClipboard = false;
+    try {
+      await navigator.clipboard.writeText(code);
+      copiedToClipboard = true;
+    } catch {
+      // ignore clipboard error
+    }
+    setChallengeToast(
+      `Room ${code} dibuat & undangan PvP dikirim ke ${friendUsername}${copiedToClipboard ? ' (kode disalin ke clipboard)' : ''}!`
+    );
+  };
+
   if (screen === 'AUTH' || !player) {
     return (
       <AuthScreen
@@ -389,12 +503,24 @@ function App() {
           player={player}
           pvpRoomState={pvpRoom}
           activeSquadIds={activeSquadIds}
+          pendingFriendCount={friendData.incomingRequests.length}
+          hasUnreadPatchNotes={hasUnreadPatchNotes}
+          duelInviteBanner={duelInviteBanner}
+          challengeToast={challengeToast}
+          onDismissChallengeToast={() => setChallengeToast('')}
+          onDismissDuelInvite={() => setDuelInviteBanner(null)}
+          onAcceptDuelInvite={(invite) => {
+            setDuelInviteBanner(null);
+            if (invite?.roomCode) startPvpConnection(invite.roomCode, 'guest');
+          }}
           onUpdateActiveSquad={handleUpdateActiveSquad}
           onStartSolo={(preselectedIds) => {
             setSoloDraftedIds(preselectedIds || null);
             setScreen('SOLO_DRAFT');
           }}
           onOpenGuide={() => setShowGuideModal(true)}
+          onOpenFriends={() => setShowFriendsModal(true)}
+          onOpenPatchNotes={handleOpenPatchNotes}
           onOpenTopUp={() => {
             setTopUpFeedback('');
             setShowTopUpModal(true);
@@ -409,8 +535,25 @@ function App() {
           onRefreshStats={async () => {
             const fresh = await fetchPlayerProfile(player.id);
             if (fresh) setPlayer(fresh);
+            await refreshFriendData();
           }}
           onLogout={handleLogout}
+        />
+        <FriendsModal
+          isOpen={showFriendsModal}
+          currentUsername={player.username}
+          friends={friendData.friends}
+          incomingRequests={friendData.incomingRequests}
+          outgoingRequests={friendData.outgoingRequests}
+          loading={friendData.loading}
+          errorMessage={friendData.error}
+          onRefresh={refreshFriendData}
+          onChallengePvp={handleChallengeFriendPvp}
+          onClose={() => setShowFriendsModal(false)}
+        />
+        <PatchNotesModal
+          isOpen={showPatchNotesModal}
+          onClose={() => setShowPatchNotesModal(false)}
         />
         <EventQuestModal
           isOpen={showQuestModal}

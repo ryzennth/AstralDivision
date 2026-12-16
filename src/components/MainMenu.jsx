@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Coins,
   Copy,
+  FileText,
   Gem,
   Gift,
   Loader2,
@@ -19,6 +20,7 @@ import {
   Swords,
   Ticket,
   Trophy,
+  UserPlus,
   Users,
   Volume2,
   VolumeX,
@@ -60,9 +62,18 @@ export default function MainMenu({
   player,
   pvpRoomState,
   activeSquadIds = [],
+  pendingFriendCount = 0,
+  hasUnreadPatchNotes = false,
+  duelInviteBanner = null,
+  challengeToast = '',
+  onDismissChallengeToast,
+  onDismissDuelInvite,
+  onAcceptDuelInvite,
   onUpdateActiveSquad,
   onStartSolo,
   onOpenGuide,
+  onOpenFriends,
+  onOpenPatchNotes,
   onOpenTopUp,
   onExchangeTicket,
   onSummon,
@@ -80,6 +91,13 @@ export default function MainMenu({
   const [copied, setCopied] = useState(false);
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (pvpRoomState?.active) {
+      setActiveTab('arena');
+      setShowPvpPanel(true);
+    }
+  }, [pvpRoomState?.active]);
 
   const ownedCharacters = player.ownedCharacters || STARTER_CHARACTER_IDS;
   const resolvedActiveSquad = (() => {
@@ -188,8 +206,25 @@ export default function MainMenu({
                 </div>
               </div>
 
-              {/* Action Buttons (Panduan, Refresh, SFX, Logout) */}
-              <div className="flex items-center gap-1.5">
+              {/* Action Buttons (Friends, Panduan, Refresh, SFX, Logout) */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onMouseEnter={playMenuHover}
+                  onClick={() => {
+                    playCardSelect();
+                    onOpenFriends?.();
+                  }}
+                  className="relative inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-[#0A0E17] px-2.5 py-1.5 font-mono text-[11px] font-bold text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-200"
+                >
+                  <UserPlus className="h-3.5 w-3.5 text-cyan-300" />
+                  <span>Friends</span>
+                  {pendingFriendCount > 0 && (
+                    <span className="inline-flex min-w-[17px] items-center justify-center rounded-full bg-rose-500 px-1 py-0 font-mono text-[9.5px] font-black leading-4 text-white">
+                      {pendingFriendCount}
+                    </span>
+                  )}
+                </button>
                 <button
                   type="button"
                   onMouseEnter={playMenuHover}
@@ -271,12 +306,78 @@ export default function MainMenu({
                 </span>
               </div>
 
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-amber-300">
-                <Sparkles className="h-3 w-3" />
-                {BANNER_DURATION_BADGE}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onMouseEnter={playMenuHover}
+                  onClick={() => {
+                    playCardSelect();
+                    onOpenPatchNotes?.();
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-amber-400/40 bg-[#0A0E17] px-2.5 py-1 font-mono text-[10.5px] font-bold text-amber-300 transition hover:border-amber-300 hover:bg-amber-500/10"
+                >
+                  <FileText className="h-3 w-3" />
+                  <span>{APP_VERSION_LABEL} // PATCH NOTES</span>
+                  {hasUnreadPatchNotes && (
+                    <span className="rounded bg-rose-500 px-1 py-0 font-mono text-[8.5px] font-black text-white">
+                      NEW
+                    </span>
+                  )}
+                </button>
+                <span className="hidden items-center gap-1 font-mono text-[10px] font-semibold text-amber-300 sm:inline-flex">
+                  <Sparkles className="h-3 w-3" />
+                  {BANNER_DURATION_BADGE}
+                </span>
+              </div>
             </div>
           </header>
+
+          {/* Live Challenge / Duel Invite Notifications */}
+          {duelInviteBanner && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-[#171E2E] px-3.5 py-2.5">
+              <div className="flex items-center gap-2 text-xs">
+                <Swords className="h-4 w-4 shrink-0 text-amber-300" />
+                <p className="font-mono text-slate-200">
+                  <strong className="text-amber-300">{duelInviteBanner.fromUsername}</strong>{' '}
+                  menantangmu Duel PvP! Room:{' '}
+                  <strong className="text-cyan-300">{duelInviteBanner.roomCode}</strong>
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playCardDrop();
+                    onAcceptDuelInvite?.(duelInviteBanner);
+                  }}
+                  className="cursor-pointer rounded-md bg-amber-400 px-3 py-1 font-display text-xs font-extrabold uppercase text-slate-950 hover:bg-amber-300"
+                >
+                  Terima & Gabung
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDismissDuelInvite?.()}
+                  className="cursor-pointer rounded-md border border-white/10 bg-[#0A0E17] px-2 py-1 font-mono text-[10.5px] text-slate-300 hover:text-white"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          )}
+
+          {challengeToast && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-cyan-950/35 px-3.5 py-2 font-mono text-xs text-cyan-200">
+              <span>{challengeToast}</span>
+              <button
+                type="button"
+                onClick={() => onDismissChallengeToast?.()}
+                className="cursor-pointer text-slate-400 hover:text-white"
+                aria-label="Tutup Notifikasi"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           {/* 2. CLEAN 4-TAB NAVIGATION (Arena, Roster, Summon, Event) */}
           <nav
