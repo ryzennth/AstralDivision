@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  Check,
   CheckCircle2,
-  Edit3,
   Eye,
   History,
   Image as ImageIcon,
+  Layers,
   Loader2,
   Sparkles,
   Swords,
@@ -26,8 +25,15 @@ import {
 import { playCardDrop, playCardSelect, playMenuHover } from '../utils/soundFx.js';
 import CharacterArt from './CharacterArt.jsx';
 
-const PROFILE_TABS = [
-  { id: 'showcase', label: 'Showcase & Profil', icon: User },
+const EDIT_PROFILE_TABS = [
+  { id: 'showcase', label: 'Showcase', icon: Layers },
+  { id: 'avatar', label: 'Avatar', icon: User },
+  { id: 'banner', label: 'Banner', icon: ImageIcon },
+  { id: 'history', label: 'History', icon: History },
+];
+
+const VIEW_PROFILE_TABS = [
+  { id: 'showcase', label: 'Showcase', icon: Layers },
   { id: 'history', label: 'History', icon: History },
 ];
 
@@ -42,27 +48,14 @@ export default function ProfileModal({
 }) {
   const [activeTab, setActiveTab] = useState('showcase');
   const [historyTab, setHistoryTab] = useState('match'); // 'match' | 'summon'
-  const [editing, setEditing] = useState(false);
-
-  const [draftAvatar, setDraftAvatar] = useState(STARTER_CHARACTER_IDS[0]);
-  const [draftBanner, setDraftBanner] = useState(STARTER_CHARACTER_IDS[0]);
-  const [draftShowcase, setDraftShowcase] = useState(STARTER_CHARACTER_IDS);
   const [saveFeedback, setSaveFeedback] = useState('');
 
   useEffect(() => {
-    if (!isOpen || !profile) return;
+    if (!isOpen) return;
     setActiveTab('showcase');
     setHistoryTab('match');
-    setEditing(false);
     setSaveFeedback('');
-    setDraftAvatar(profile.profileAvatar || STARTER_CHARACTER_IDS[0]);
-    setDraftBanner(profile.profileBanner || STARTER_CHARACTER_IDS[0]);
-    setDraftShowcase(
-      Array.isArray(profile.showcaseCharacters) && profile.showcaseCharacters.length > 0
-        ? profile.showcaseCharacters.slice(0, 4)
-        : [...STARTER_CHARACTER_IDS]
-    );
-  }, [isOpen, profile]);
+  }, [isOpen, profile?.username]);
 
   if (!isOpen) return null;
 
@@ -74,22 +67,24 @@ export default function ProfileModal({
   const totalMatches = wins + losses;
   const winrate = totalMatches > 0 ? Math.round((wins / totalMatches) * 100) : 0;
 
-  const activeAvatarRef = editing ? draftAvatar : profile?.profileAvatar || STARTER_CHARACTER_IDS[0];
-  const activeBannerRef = editing ? draftBanner : profile?.profileBanner || STARTER_CHARACTER_IDS[0];
-  const activeShowcaseIds = (
-    editing ? draftShowcase : profile?.showcaseCharacters || STARTER_CHARACTER_IDS
+  const currentAvatarRef = profile?.profileAvatar || STARTER_CHARACTER_IDS[0];
+  const currentBannerRef = profile?.profileBanner || STARTER_CHARACTER_IDS[0];
+  const currentShowcaseIds = (
+    Array.isArray(profile?.showcaseCharacters) && profile.showcaseCharacters.length > 0
+      ? profile.showcaseCharacters
+      : STARTER_CHARACTER_IDS
   ).slice(0, 4);
 
-  const avatarVisual = resolveCosmeticRefVisual(activeAvatarRef, 'portrait');
-  const bannerVisual = resolveCosmeticRefVisual(activeBannerRef, 'ultimate');
+  const avatarVisual = resolveCosmeticRefVisual(currentAvatarRef, 'portrait');
+  const bannerVisual = resolveCosmeticRefVisual(currentBannerRef, 'ultimate');
 
-  // Pilihan Avatar / Banner hanya dari karakter yang dimiliki + Alt Skin dimiliki
   const ownedCharObjs = ownedCharacters
     .map((id) => getCharacterById(id))
     .filter(Boolean);
   const ownedSkinOptions = SKINS.filter(
     (s) => ownedSkins.includes(s.id) && ownedCharacters.includes(s.characterId)
   );
+
   const cosmeticOptions = [
     ...ownedCharObjs.map((c) => ({
       refKey: c.id,
@@ -118,52 +113,68 @@ export default function ProfileModal({
     }),
   ];
 
-  const handleToggleShowcaseChar = (charId) => {
-    if (isViewOnly || !ownedCharacters.includes(charId)) return;
-    playCardSelect();
-    setDraftShowcase((prev) => {
-      if (prev.includes(charId)) {
-        if (prev.length <= 1) return prev;
-        return prev.filter((id) => id !== charId);
-      }
-      if (prev.length >= 4) {
-        return [...prev.slice(1), charId];
-      }
-      return [...prev, charId];
-    });
-  };
-
-  const handleSaveProfile = () => {
+  const handleSelectAvatar = (refKey) => {
     if (isViewOnly) return;
     playCardDrop();
     onSaveCustomization?.({
-      profileAvatar: draftAvatar,
-      profileBanner: draftBanner,
-      showcaseCharacters: draftShowcase,
+      profileAvatar: refKey,
+      profileBanner: currentBannerRef,
+      showcaseCharacters: currentShowcaseIds,
     });
-    setEditing(false);
-    setSaveFeedback('Kustomisasi profil & pajangan berhasil disimpan!');
+    setSaveFeedback('Avatar profil diperbarui!');
   };
 
+  const handleSelectBanner = (refKey) => {
+    if (isViewOnly) return;
+    playCardDrop();
+    onSaveCustomization?.({
+      profileAvatar: currentAvatarRef,
+      profileBanner: refKey,
+      showcaseCharacters: currentShowcaseIds,
+    });
+    setSaveFeedback('Banner profil diperbarui!');
+  };
+
+  const handleToggleShowcaseChar = (charId) => {
+    if (isViewOnly || !ownedCharacters.includes(charId)) return;
+    playCardSelect();
+    let nextShowcase;
+    if (currentShowcaseIds.includes(charId)) {
+      if (currentShowcaseIds.length <= 1) return;
+      nextShowcase = currentShowcaseIds.filter((id) => id !== charId);
+    } else if (currentShowcaseIds.length >= 4) {
+      nextShowcase = [...currentShowcaseIds.slice(1), charId];
+    } else {
+      nextShowcase = [...currentShowcaseIds, charId];
+    }
+    onSaveCustomization?.({
+      profileAvatar: currentAvatarRef,
+      profileBanner: currentBannerRef,
+      showcaseCharacters: nextShowcase,
+    });
+    setSaveFeedback('Pajangan Showcase diperbarui!');
+  };
+
+  const tabs = isViewOnly ? VIEW_PROFILE_TABS : EDIT_PROFILE_TABS;
   const matchHistory = Array.isArray(profile?.matchHistory) ? profile.matchHistory : [];
   const summonHistory = Array.isArray(profile?.summonHistory) ? profile.summonHistory : [];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 px-3 py-4 backdrop-blur-xs sm:px-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 px-2.5 py-3 backdrop-blur-xs sm:px-6 sm:py-5"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0A0E17] shadow-2xl"
+        className="flex h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0A0E17] shadow-2xl sm:h-[86dvh]"
       >
         {loading ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-16">
+          <div className="flex flex-1 flex-col items-center justify-center gap-3">
             <Loader2 className="h-7 w-7 animate-spin text-cyan-400" />
             <p className="font-mono text-xs text-slate-300">Memuat profil pemain...</p>
           </div>
         ) : errorMessage && !profile ? (
-          <div className="space-y-4 p-6 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
             <p className="font-mono text-xs text-rose-300">{errorMessage}</p>
             <button
               type="button"
@@ -175,8 +186,8 @@ export default function ProfileModal({
           </div>
         ) : (
           <>
-            {/* 16:9 Profile Banner Header */}
-            <header className="relative aspect-[21/9] max-h-[210px] w-full shrink-0 overflow-hidden border-b border-white/10 bg-[#111827]">
+            {/* STICKY HEADER: 16:9 Banner + 1:1 Avatar */}
+            <header className="relative h-32 w-full shrink-0 overflow-hidden border-b border-white/10 bg-[#111827] sm:h-44">
               <CharacterArt
                 src={bannerVisual.src}
                 fallbackSrc={bannerVisual.fallbackSrc}
@@ -187,31 +198,16 @@ export default function ProfileModal({
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0E17] via-[#0A0E17]/55 to-black/30" />
 
-              {/* Top Controls */}
               <div className="absolute right-3 top-3 flex items-center gap-1.5">
-                {isViewOnly ? (
+                {isViewOnly && (
                   <span className="inline-flex items-center gap-1 rounded-md border border-cyan-400/40 bg-[#0A0E17]/85 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-200">
                     <Eye className="h-3 w-3" /> VIEW-ONLY
                   </span>
-                ) : (
-                  <button
-                    type="button"
-                    onMouseEnter={playMenuHover}
-                    onClick={() => {
-                      playCardSelect();
-                      setActiveTab('showcase');
-                      setEditing((v) => !v);
-                      setSaveFeedback('');
-                    }}
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-bold transition ${
-                      editing
-                        ? 'border-amber-400 bg-amber-400 text-slate-950'
-                        : 'border-white/15 bg-[#0A0E17]/85 text-white hover:border-cyan-400/60'
-                    }`}
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span>{editing ? 'Mode Edit' : 'Kustomisasi'}</span>
-                  </button>
+                )}
+                {saveFeedback && !isViewOnly && (
+                  <span className="hidden items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-950/90 px-2 py-1 font-mono text-[10px] font-bold text-emerald-200 sm:inline-flex">
+                    <CheckCircle2 className="h-3 w-3" /> {saveFeedback}
+                  </span>
                 )}
                 <button
                   type="button"
@@ -227,9 +223,8 @@ export default function ProfileModal({
                 </button>
               </div>
 
-              {/* Avatar 1:1 + Identity */}
-              <div className="absolute bottom-3 left-3 right-3 flex items-end gap-3 sm:bottom-4 sm:left-5">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-cyan-400/75 bg-[#0A0E17] shadow-lg sm:h-20 sm:w-20">
+              <div className="absolute bottom-2.5 left-3 right-3 flex items-end gap-3 sm:bottom-3.5 sm:left-5">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-cyan-400/75 bg-[#0A0E17] shadow-lg sm:h-20 sm:w-20">
                   <CharacterArt
                     src={avatarVisual.src}
                     fallbackSrc={avatarVisual.fallbackSrc}
@@ -239,13 +234,13 @@ export default function ProfileModal({
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-cyan-300">
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-cyan-300">
                     // ASTRAL DIVISION OPERATIVE
                   </p>
-                  <h2 className="truncate font-display text-xl font-bold text-white sm:text-2xl">
+                  <h2 className="truncate font-display text-lg font-bold text-white sm:text-2xl">
                     {profile?.username}
                   </h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                     <span className="inline-flex items-center gap-1 rounded border border-white/15 bg-[#0A0E17]/85 px-2 py-0.5 text-amber-300">
                       <Trophy className="h-3 w-3" />
                       {wins}W / {losses}L (WR {winrate}%)
@@ -258,9 +253,14 @@ export default function ProfileModal({
               </div>
             </header>
 
-            {/* Modal Sub-Tabs */}
-            <nav className="grid shrink-0 grid-cols-2 gap-1.5 border-b border-white/10 bg-[#0D1320] p-2 sm:px-5">
-              {PROFILE_TABS.map((tab) => {
+            {/* STICKY SUB-MENU NAVIGATION TABS (Avatar / Banner / Showcase / History) */}
+            <nav
+              aria-label="Sub-menu Profil"
+              className={`grid shrink-0 gap-1.5 border-b border-white/10 bg-[#0D1320] p-2 sm:px-5 ${
+                isViewOnly ? 'grid-cols-2' : 'grid-cols-4'
+              }`}
+            >
+              {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
                 return (
@@ -271,74 +271,221 @@ export default function ProfileModal({
                       playCardSelect();
                       setActiveTab(tab.id);
                     }}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-display text-xs font-bold transition ${
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 font-display text-[11px] font-bold transition sm:text-xs ${
                       active
-                        ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
+                        ? 'border-cyan-400/55 bg-cyan-500/15 text-cyan-200'
                         : 'border-white/5 bg-[#111827]/70 text-slate-400 hover:text-white'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{tab.label}</span>
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{tab.label}</span>
                   </button>
                 );
               })}
             </nav>
 
-            {/* Body */}
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
-              {saveFeedback && (
-                <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-950/35 px-3 py-2 font-mono text-xs text-emerald-200">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>{saveFeedback}</span>
+            {/* TAB 1: AVATAR (1:1) */}
+            {activeTab === 'avatar' && !isViewOnly && (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="shrink-0 border-b border-white/10 bg-[#111827]/60 px-4 py-2.5 sm:px-5">
+                  <p className="font-mono text-[10.5px] font-bold text-slate-200">
+                    Pilih Foto Profil (1:1) dari {cosmeticOptions.length} karakter & Alt Skin yang dimiliki:
+                  </p>
                 </div>
-              )}
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">
+                    {cosmeticOptions.map((opt) => {
+                      const selected = currentAvatarRef === opt.refKey;
+                      return (
+                        <button
+                          key={`av-${opt.refKey}`}
+                          type="button"
+                          onClick={() => handleSelectAvatar(opt.refKey)}
+                          className={`cursor-pointer overflow-hidden rounded-xl border p-1.5 text-left transition ${
+                            selected
+                              ? 'border-cyan-400 bg-[#152236] ring-1 ring-cyan-400/40'
+                              : 'border-white/10 bg-[#111827] hover:border-white/25'
+                          }`}
+                        >
+                          <div className="relative aspect-square overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17]">
+                            <CharacterArt
+                              src={opt.portrait}
+                              fallbackSrc={opt.fallbackPortrait}
+                              alt={opt.label}
+                              name={opt.label}
+                              ambientColor={opt.ambientColor}
+                            />
+                            {selected && (
+                              <span className="absolute left-1 top-1 rounded bg-cyan-400 px-1 font-mono text-[7.5px] font-black text-slate-950">
+                                AKTIF
+                              </span>
+                            )}
+                            {opt.isSkin && (
+                              <span className="absolute bottom-1 right-1 rounded bg-rose-500/90 px-1 font-mono text-[7px] font-black text-white">
+                                SKIN
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 truncate font-display text-[11px] font-bold text-white">
+                            {opt.label}
+                          </p>
+                          <p className="truncate font-mono text-[8.5px] text-slate-400">
+                            {opt.subLabel}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
 
-              {activeTab === 'showcase' && (
-                <div className="space-y-5">
-                  {/* 4-Slot Character Showcase */}
-                  <section className="rounded-xl border border-white/10 bg-[#111827] p-4">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">
-                          // PAJANGAN KARAKTER FAVORIT (4 SLOT)
-                        </p>
-                        <h3 className="font-display text-base font-bold text-white">
-                          Character Showcase
-                        </h3>
-                      </div>
-                      {editing && (
-                        <span className="font-mono text-[10.5px] text-cyan-300">
-                          Pilih hingga 4 karakter di bawah ({draftShowcase.length}/4)
-                        </span>
-                      )}
-                    </div>
+            {/* TAB 2: BANNER (16:9) */}
+            {activeTab === 'banner' && !isViewOnly && (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="shrink-0 border-b border-white/10 bg-[#111827]/60 px-4 py-2.5 sm:px-5">
+                  <p className="font-mono text-[10.5px] font-bold text-slate-200">
+                    Pilih Latar Header Profil (16:9) dari Ultimate Cut-in karakter & Alt Skin yang dimiliki:
+                  </p>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3">
+                    {cosmeticOptions.map((opt) => {
+                      const selected = currentBannerRef === opt.refKey;
+                      return (
+                        <button
+                          key={`bn-${opt.refKey}`}
+                          type="button"
+                          onClick={() => handleSelectBanner(opt.refKey)}
+                          className={`cursor-pointer overflow-hidden rounded-xl border p-2 text-left transition ${
+                            selected
+                              ? 'border-amber-400 bg-[#1B1D2C] ring-1 ring-amber-400/40'
+                              : 'border-white/10 bg-[#111827] hover:border-white/25'
+                          }`}
+                        >
+                          <div className="relative aspect-video overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17]">
+                            <CharacterArt
+                              src={opt.ultimateArt}
+                              fallbackSrc={opt.fallbackUltimateArt}
+                              alt={opt.label}
+                              name={opt.label}
+                              ambientColor={opt.ambientColor}
+                              className="h-full w-full object-cover object-center"
+                            />
+                            {selected && (
+                              <span className="absolute left-1.5 top-1.5 rounded bg-amber-400 px-1.5 py-0.5 font-mono text-[8px] font-black text-slate-950">
+                                BANNER AKTIF
+                              </span>
+                            )}
+                            {opt.isSkin && (
+                              <span className="absolute right-1.5 top-1.5 rounded bg-rose-500/90 px-1.5 py-0.5 font-mono text-[7.5px] font-black text-white">
+                                ALT SKIN
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1.5 truncate font-display text-xs font-bold text-white">
+                            {opt.label}
+                          </p>
+                          <p className="truncate font-mono text-[9.5px] text-slate-400">
+                            {opt.subLabel}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
 
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                      {[0, 1, 2, 3].map((slotIdx) => {
-                        const charId = activeShowcaseIds[slotIdx];
-                        const char = charId ? getCharacterById(charId) : null;
-                        if (!char) {
-                          return (
-                            <div
-                              key={slotIdx}
-                              className="flex aspect-[3/4] items-center justify-center rounded-lg border border-dashed border-white/10 bg-[#0A0E17] font-mono text-[11px] text-slate-600"
-                            >
-                              Slot #{slotIdx + 1} Kosong
-                            </div>
-                          );
-                        }
-                        const visuals = resolveCharacterVisuals(char, equippedSkins);
-                        const el = ELEMENTS[char.element];
+            {/* TAB 3: SHOWCASE (4-SLOT PAJANGAN) */}
+            {activeTab === 'showcase' && (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                {/* Sticky 4-Slot Showcase Preview */}
+                <section className="shrink-0 border-b border-white/10 bg-[#111827]/70 p-3 sm:px-5 sm:py-3.5">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                      // PAJANGAN KARAKTER FAVORIT ({currentShowcaseIds.length}/4)
+                    </p>
+                    {!isViewOnly && (
+                      <span className="font-mono text-[10px] text-slate-400">
+                        Ketuk karakter di bawah untuk mengatur slot • Alt Skin tampil otomatis
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 sm:gap-3">
+                    {[0, 1, 2, 3].map((slotIdx) => {
+                      const charId = currentShowcaseIds[slotIdx];
+                      const char = charId ? getCharacterById(charId) : null;
+                      if (!char) {
                         return (
                           <div
-                            key={`${char.id}-${slotIdx}`}
-                            className={`overflow-hidden rounded-lg border p-2 ${
-                              visuals.isAltSkin
-                                ? 'border-amber-400/55 bg-[#161D2E]'
-                                : 'border-white/10 bg-[#0A0E17]'
+                            key={slotIdx}
+                            className="flex aspect-square items-center justify-center rounded-lg border border-dashed border-white/10 bg-[#0A0E17] font-mono text-[10px] text-slate-600"
+                          >
+                            Slot #{slotIdx + 1}
+                          </div>
+                        );
+                      }
+                      const visuals = resolveCharacterVisuals(char, equippedSkins);
+                      const el = ELEMENTS[char.element];
+                      return (
+                        <div
+                          key={`${char.id}-${slotIdx}`}
+                          className={`overflow-hidden rounded-lg border p-1.5 ${
+                            visuals.isAltSkin
+                              ? 'border-amber-400/55 bg-[#161D2E]'
+                              : 'border-white/10 bg-[#0A0E17]'
+                          }`}
+                        >
+                          <div className="relative aspect-square overflow-hidden rounded border border-white/10">
+                            <CharacterArt
+                              src={visuals.portrait}
+                              fallbackSrc={visuals.fallbackPortrait}
+                              alt={char.name}
+                              name={char.name}
+                              ambientColor={char.ambientColor}
+                            />
+                            <span
+                              className={`absolute left-1 top-1 rounded border px-1 font-mono text-[7px] font-bold ${el.badgeClass}`}
+                            >
+                              {char.element}
+                            </span>
+                            {visuals.isAltSkin && (
+                              <span className="absolute bottom-1 left-1 rounded bg-rose-500/90 px-1 font-mono text-[6.5px] font-black text-white">
+                                SKIN
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 truncate text-center font-display text-[10.5px] font-bold text-white sm:text-xs">
+                            {char.name.split(' ')[0]}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Scrollable Showcase Picker (Editable only) */}
+                {!isViewOnly ? (
+                  <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">
+                      {ownedCharObjs.map((char) => {
+                        const slotPos = currentShowcaseIds.indexOf(char.id);
+                        const picked = slotPos !== -1;
+                        const visuals = resolveCharacterVisuals(char, equippedSkins);
+                        return (
+                          <button
+                            key={`sc-${char.id}`}
+                            type="button"
+                            onClick={() => handleToggleShowcaseChar(char.id)}
+                            className={`cursor-pointer overflow-hidden rounded-xl border p-1.5 text-left transition ${
+                              picked
+                                ? 'border-amber-400 bg-[#192135]'
+                                : 'border-white/10 bg-[#111827] hover:border-white/25'
                             }`}
                           >
-                            <div className="relative aspect-square overflow-hidden rounded-md border border-white/10 bg-slate-950">
+                            <div className="relative aspect-square overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17]">
                               <CharacterArt
                                 src={visuals.portrait}
                                 fallbackSrc={visuals.fallbackPortrait}
@@ -346,200 +493,45 @@ export default function ProfileModal({
                                 name={char.name}
                                 ambientColor={char.ambientColor}
                               />
-                              <span
-                                className={`absolute left-1 top-1 rounded border px-1 font-mono text-[8px] font-bold ${el.badgeClass}`}
-                              >
-                                {char.element}
-                              </span>
+                              {picked && (
+                                <span className="absolute right-1 top-1 rounded bg-amber-400 px-1.5 font-mono text-[8px] font-black text-slate-950">
+                                  #{slotPos + 1}
+                                </span>
+                              )}
                               {visuals.isAltSkin && (
-                                <span className="absolute bottom-1 left-1 rounded bg-rose-500/90 px-1 py-0 font-mono text-[7.5px] font-black text-white">
+                                <span className="absolute bottom-1 left-1 rounded bg-rose-500/90 px-1 font-mono text-[6.5px] font-black text-white">
                                   SKIN
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1.5 truncate font-display text-xs font-bold text-white">
+                            <p className="mt-1 truncate text-center font-display text-[10.5px] font-bold text-white">
                               {char.name}
                             </p>
-                            <p className="truncate font-mono text-[9.5px] text-slate-400">
-                              {visuals.skin ? visuals.skin.name : char.title}
-                            </p>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
-                  </section>
+                  </div>
+                ) : (
+                  <div className="flex min-h-0 flex-1 items-center justify-center p-4 text-center font-mono text-xs text-slate-500">
+                    Menampilkan 4 pajangan karakter favorit {profile?.username}.
+                  </div>
+                )}
+              </div>
+            )}
 
-                  {/* Customization Editor (Editable only for own profile) */}
-                  {editing && !isViewOnly && (
-                    <section className="space-y-4 rounded-xl border border-cyan-400/35 bg-[#111827] p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-                        <div>
-                          <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-                            // KUSTOMISASI PROFIL
-                          </p>
-                          <h4 className="font-display text-base font-bold text-white">
-                            Atur Avatar (1:1), Banner (16:9), & 4 Slot Pajangan
-                          </h4>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleSaveProfile}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-cyan-400"
-                        >
-                          <Check className="h-4 w-4" />
-                          Simpan Perubahan
-                        </button>
-                      </div>
-
-                      {/* Avatar Selector */}
-                      <div>
-                        <p className="mb-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-300">
-                          1. Pilih Avatar (1:1) — Karakter & Skin Dimiliki
-                        </p>
-                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
-                          {cosmeticOptions.map((opt) => {
-                            const selected = draftAvatar === opt.refKey;
-                            return (
-                              <button
-                                key={`av-${opt.refKey}`}
-                                type="button"
-                                onClick={() => {
-                                  playCardSelect();
-                                  setDraftAvatar(opt.refKey);
-                                }}
-                                className={`cursor-pointer overflow-hidden rounded-lg border p-1 text-left transition ${
-                                  selected
-                                    ? 'border-cyan-400 bg-cyan-950/40'
-                                    : 'border-white/10 bg-[#0A0E17] hover:border-white/25'
-                                }`}
-                              >
-                                <div className="relative aspect-square overflow-hidden rounded">
-                                  <CharacterArt
-                                    src={opt.portrait}
-                                    fallbackSrc={opt.fallbackPortrait}
-                                    alt={opt.label}
-                                    name={opt.label}
-                                    ambientColor={opt.ambientColor}
-                                  />
-                                  {opt.isSkin && (
-                                    <span className="absolute bottom-0.5 right-0.5 rounded bg-rose-500 px-1 font-mono text-[6.5px] font-black text-white">
-                                      ALT
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="mt-1 truncate text-center font-mono text-[8.5px] text-slate-200">
-                                  {opt.isSkin ? `${opt.label.split(' ')[0]}*` : opt.label.split(' ')[0]}
-                                </p>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Banner Selector */}
-                      <div>
-                        <p className="mb-2 flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-300">
-                          <ImageIcon className="h-3.5 w-3.5 text-amber-300" />
-                          2. Pilih Profile Banner (16:9)
-                        </p>
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-                          {cosmeticOptions.map((opt) => {
-                            const selected = draftBanner === opt.refKey;
-                            return (
-                              <button
-                                key={`bn-${opt.refKey}`}
-                                type="button"
-                                onClick={() => {
-                                  playCardSelect();
-                                  setDraftBanner(opt.refKey);
-                                }}
-                                className={`cursor-pointer overflow-hidden rounded-lg border p-1.5 text-left transition ${
-                                  selected
-                                    ? 'border-amber-400 bg-amber-950/30'
-                                    : 'border-white/10 bg-[#0A0E17] hover:border-white/25'
-                                }`}
-                              >
-                                <div className="relative aspect-video overflow-hidden rounded">
-                                  <CharacterArt
-                                    src={opt.ultimateArt}
-                                    fallbackSrc={opt.fallbackUltimateArt}
-                                    alt={opt.label}
-                                    name={opt.label}
-                                    ambientColor={opt.ambientColor}
-                                    className="h-full w-full object-cover object-center"
-                                  />
-                                  {opt.isSkin && (
-                                    <span className="absolute right-1 top-1 rounded bg-rose-500 px-1 font-mono text-[7px] font-black text-white">
-                                      ALT
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="mt-1 truncate font-display text-[10px] font-bold text-white">
-                                  {opt.label} {opt.isSkin ? `• ${opt.subLabel}` : ''}
-                                </p>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Showcase 4 Slot Picker */}
-                      <div>
-                        <p className="mb-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-300">
-                          3. Pilih 4 Karakter Pajangan Showcase
-                        </p>
-                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                          {ownedCharObjs.map((char) => {
-                            const picked = draftShowcase.includes(char.id);
-                            const visuals = resolveCharacterVisuals(char, equippedSkins);
-                            return (
-                              <button
-                                key={`sc-${char.id}`}
-                                type="button"
-                                onClick={() => handleToggleShowcaseChar(char.id)}
-                                className={`cursor-pointer overflow-hidden rounded-lg border p-1.5 text-left transition ${
-                                  picked
-                                    ? 'border-amber-400 bg-[#192135]'
-                                    : 'border-white/10 bg-[#0A0E17] hover:border-white/25'
-                                }`}
-                              >
-                                <div className="relative aspect-square overflow-hidden rounded">
-                                  <CharacterArt
-                                    src={visuals.portrait}
-                                    fallbackSrc={visuals.fallbackPortrait}
-                                    alt={char.name}
-                                    name={char.name}
-                                    ambientColor={char.ambientColor}
-                                  />
-                                  {picked && (
-                                    <span className="absolute right-0.5 top-0.5 rounded bg-amber-400 px-1 font-mono text-[7.5px] font-black text-slate-950">
-                                      #{draftShowcase.indexOf(char.id) + 1}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="mt-1 truncate text-center font-display text-[10px] font-bold text-white">
-                                  {char.name.split(' ')[0]}
-                                </p>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </section>
-                  )}
-                </div>
-              )}
-
-              {activeTab === 'history' && (
-                <div className="space-y-3">
-                  <div className="inline-flex rounded-lg border border-white/10 bg-[#111827] p-1 font-mono text-xs">
+            {/* TAB 4: HISTORY (MATCH & SUMMON) */}
+            {activeTab === 'history' && (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="shrink-0 border-b border-white/10 bg-[#111827]/60 px-4 py-2.5 sm:px-5">
+                  <div className="inline-flex rounded-lg border border-white/10 bg-[#0A0E17] p-1 font-mono text-xs">
                     <button
                       type="button"
                       onClick={() => {
                         playCardSelect();
                         setHistoryTab('match');
                       }}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-bold transition ${
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-bold transition ${
                         historyTab === 'match'
                           ? 'bg-cyan-500/20 text-cyan-200'
                           : 'text-slate-400 hover:text-white'
@@ -554,7 +546,7 @@ export default function ProfileModal({
                         playCardSelect();
                         setHistoryTab('summon');
                       }}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-bold transition ${
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-bold transition ${
                         historyTab === 'summon'
                           ? 'bg-amber-500/20 text-amber-200'
                           : 'text-slate-400 hover:text-white'
@@ -564,7 +556,9 @@ export default function ProfileModal({
                       Summon History ({summonHistory.length})
                     </button>
                   </div>
+                </div>
 
+                <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                   {historyTab === 'match' ? (
                     matchHistory.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-white/10 bg-[#111827]/60 px-4 py-8 text-center font-mono text-xs text-slate-400">
@@ -693,8 +687,8 @@ export default function ProfileModal({
                     </div>
                   )}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
       </div>

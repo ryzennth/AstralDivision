@@ -58,9 +58,9 @@ export default function ShopScreen({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Boutique Header */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111827] p-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+      {/* Boutique Header (Sticky) */}
+      <section className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111827] p-3.5 sm:p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/15 text-amber-300">
             <ShoppingBag className="h-5 w-5" />
@@ -97,7 +97,7 @@ export default function ShopScreen({
 
       {feedback.text && (
         <div
-          className={`rounded-lg border px-3.5 py-2.5 font-mono text-xs ${
+          className={`shrink-0 rounded-lg border px-3.5 py-2.5 font-mono text-xs ${
             feedback.tone === 'error'
               ? 'border-rose-500/40 bg-rose-950/40 text-rose-200'
               : feedback.tone === 'success'
@@ -109,8 +109,9 @@ export default function ShopScreen({
         </div>
       )}
 
-      {/* Skin Showcase Grid */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Scrollable Skin Showcase Grid */}
+      <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+        <div className="grid gap-4 pb-2 lg:grid-cols-2">
         {SKINS.map((skin) => {
           const baseChar = getCharacterById(skin.characterId);
           const el = ELEMENTS[baseChar?.element || 'ARC'];
@@ -301,6 +302,7 @@ export default function ShopScreen({
             </article>
           );
         })}
+        </div>
       </div>
     </div>
   );

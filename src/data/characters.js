@@ -648,3 +648,17 @@ export function getCharacterObtainLabel(char) {
   if (char.pool === 'limited') return 'Limited Banner';
   return 'Standard Banner';
 }
+
+export const CHARACTER_FACTIONS = [
+  { id: 'all', label: 'All' },
+  { id: 'astral', label: 'Astral Origins' },
+  { id: 'jjk', label: 'Jujutsu Kaisen' },
+  { id: 'dal', label: 'Date A Live' },
+];
+
+export function getCharacterFaction(char) {
+  if (!char) return 'astral';
+  if (char.origin === 'Outer Rift') return 'jjk';
+  if (char.origin === 'Another Dimension') return 'dal';
+  return 'astral';
+}

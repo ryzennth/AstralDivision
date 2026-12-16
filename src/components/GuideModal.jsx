@@ -13,7 +13,9 @@ import {
 } from 'lucide-react';
 import {
   AVAILABLE_CHARACTERS,
+  CHARACTER_FACTIONS,
   ELEMENTS,
+  getCharacterFaction,
   getCharacterObtainLabel,
 } from '../data/characters.js';
 import { CHAOS_CARDS } from '../data/cards.js';
@@ -25,12 +27,6 @@ const GUIDE_TABS = [
   { id: 'basics', label: 'Dasar & Istilah', icon: BookOpen },
   { id: 'characters', label: 'List Karakter', icon: Users },
   { id: 'chaos', label: 'List Chaos Card', icon: Sparkles },
-];
-
-const CHAR_FILTERS = [
-  { id: 'all', label: 'Semua' },
-  { id: 'standard', label: 'S-Standard [OG]' },
-  { id: 'limited', label: 'S-Limited' },
 ];
 
 const GLOSSARY_ITEMS = [
@@ -79,7 +75,7 @@ export default function GuideModal({
   onClose,
 }) {
   const [activeTab, setActiveTab] = useState('basics');
-  const [charFilter, setCharFilter] = useState('all');
+  const [factionFilter, setFactionFilter] = useState('all');
   const [selectedCharId, setSelectedCharId] = useState(
     () => AVAILABLE_CHARACTERS[0]?.id || null
   );
@@ -87,9 +83,8 @@ export default function GuideModal({
   if (!isOpen) return null;
 
   const filteredCharacters = AVAILABLE_CHARACTERS.filter((char) => {
-    if (charFilter === 'standard') return char.pool === 'standard';
-    if (charFilter === 'limited') return char.pool === 'limited';
-    return true;
+    if (factionFilter === 'all') return true;
+    return getCharacterFaction(char) === factionFilter;
   });
 
   const activeDetailChar =
@@ -104,10 +99,10 @@ export default function GuideModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0A0E17] shadow-2xl"
+        className="flex h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0A0E17] shadow-2xl"
       >
         {/* Header */}
-        <header className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#111827] px-4 py-3 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111827] px-4 py-3 sm:px-5">
           <div>
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-400">
               // TACTICAL CODEX & PANDUAN
@@ -131,7 +126,7 @@ export default function GuideModal({
         </header>
 
         {/* 3 Navigation Tabs */}
-        <nav className="grid grid-cols-3 gap-1.5 border-b border-white/10 bg-[#0D1320] p-2 sm:px-5">
+        <nav className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-white/10 bg-[#0D1320] p-2 sm:px-5">
           {GUIDE_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -158,7 +153,11 @@ export default function GuideModal({
         </nav>
 
         {/* Body Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div
+          className={`flex min-h-0 flex-1 flex-col ${
+            activeTab === 'characters' ? 'overflow-hidden p-3 sm:p-5' : 'overflow-y-auto p-4 sm:p-5'
+          }`}
+        >
           {/* TAB 1: DASAR & ISTILAH */}
           {activeTab === 'basics' && (
             <div className="space-y-4">
@@ -235,20 +234,20 @@ export default function GuideModal({
 
           {/* TAB 2: LIST KARAKTER */}
           {activeTab === 'characters' && (
-            <div className="space-y-4">
-              {/* Filter Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+              {/* Sticky Faction Filter Bar */}
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1.5">
-                  {CHAR_FILTERS.map((f) => (
+                  {CHARACTER_FACTIONS.map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       onClick={() => {
                         playCardSelect();
-                        setCharFilter(f.id);
+                        setFactionFilter(f.id);
                       }}
                       className={`cursor-pointer rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-bold transition ${
-                        charFilter === f.id
+                        factionFilter === f.id
                           ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
                           : 'border-white/10 bg-[#111827] text-slate-400 hover:text-white'
                       }`}
@@ -262,8 +261,9 @@ export default function GuideModal({
                 </span>
               </div>
 
-              <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
-                {/* Character Grid */}
+              <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1.15fr_1fr]">
+                {/* Scrollable Character Grid */}
+                <div className="min-h-0 overflow-y-auto pr-1">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {filteredCharacters.map((char) => {
                     const isOwned = ownedCharacters.includes(char.id);
@@ -338,6 +338,7 @@ export default function GuideModal({
                     );
                   })}
                 </div>
+                </div>
 
                 {/* Selected Character Detail Panel */}
                 {activeDetailChar && (() => {
@@ -346,7 +347,7 @@ export default function GuideModal({
                     ownedCharacters.includes(activeDetailChar.id) ? equippedSkins : {}
                   );
                   return (
-                  <div className="rounded-lg border border-white/10 bg-[#111827] p-4">
+                  <div className="min-h-0 overflow-y-auto rounded-lg border border-white/10 bg-[#111827] p-4">
                     <div className="flex items-start gap-3">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17]">
                         <CharacterArt

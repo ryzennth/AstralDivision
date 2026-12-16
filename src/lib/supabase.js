@@ -57,7 +57,7 @@ const PROGRESSION_KEY_PREFIX = 'astral_division_progression_v1_2_';
 const BASE_SELECT_COLUMNS = 'id, username, wins, losses';
 const V12_SELECT_COLUMNS =
   'id, username, wins, losses, astral_shards, astral_prisms, f2p_tickets, paid_tickets, owned_characters, pity_counter, standard_pity_counter, is_guaranteed, event_quests';
-const V14_SELECT_COLUMNS = `${V12_SELECT_COLUMNS}, owned_skins, equipped_skins, profile_avatar, profile_banner, showcase_characters, match_history, summon_history`;
+const V14_SELECT_COLUMNS = `${V12_SELECT_COLUMNS}, owned_skins, equipped_skins, profile_avatar, profile_banner, showcase_characters, team_presets, match_history, summon_history`;
 
 function isMissingColumnError(err) {
   const code = String(err?.code || '');
@@ -120,6 +120,7 @@ function progressionToDbPayload(progression) {
     profile_avatar: norm.profileAvatar,
     profile_banner: norm.profileBanner,
     showcase_characters: norm.showcaseCharacters,
+    team_presets: norm.teamPresets,
     match_history: norm.matchHistory,
     summon_history: norm.summonHistory,
   };
@@ -142,7 +143,10 @@ function buildPlayerObject(row, fallbackProgression = null) {
       row.profile_avatar !== undefined);
 
   const progression = hasRemoteV14
-    ? normalizeProgression(row)
+    ? normalizeProgression({
+        ...row,
+        ...(row.team_presets === undefined ? { teamPresets: baseFallback.teamPresets } : {}),
+      })
     : hasRemoteV12
       ? normalizeProgression({
           ...baseFallback,

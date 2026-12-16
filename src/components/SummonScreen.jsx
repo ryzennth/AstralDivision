@@ -104,9 +104,9 @@ export default function SummonScreen({
   };
 
   const content = (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       {!embedded && (
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111827] p-3.5 sm:p-4">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111827] p-3.5 sm:p-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -162,8 +162,8 @@ export default function SummonScreen({
         </header>
       )}
 
-      {/* 5 Banner Selector Tabs */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {/* 5 Banner Selector Tabs (Sticky) */}
+      <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {BANNERS.map((b) => {
           const selected = b.id === activeBannerId;
           return (
@@ -206,8 +206,9 @@ export default function SummonScreen({
         })}
       </div>
 
-      {/* Main Banner Stage */}
-      <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
+      {/* Main Banner Stage (Scrollable internally) */}
+      <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+      <div className="grid gap-4 pb-2 lg:grid-cols-[1.45fr_1fr]">
         {/* Left: Featured Banner Visual */}
         <div className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#111827] p-4 sm:p-5">
           {featuredChar ? (
@@ -572,6 +573,7 @@ export default function SummonScreen({
           </div>
         </div>
       </div>
+      </div>
 
       {/* Pull Results Overlay */}
       {pullResults && (
@@ -719,8 +721,8 @@ export default function SummonScreen({
   if (embedded) return content;
 
   return (
-    <div className="cyber-duel-bg relative min-h-[100dvh] px-3 py-4 sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-6xl">{content}</div>
+    <div className="cyber-duel-bg relative flex h-[100dvh] flex-col overflow-hidden px-3 py-4 sm:px-6 sm:py-6">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden">{content}</div>
     </div>
   );
 }

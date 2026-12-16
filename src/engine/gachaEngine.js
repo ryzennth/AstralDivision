@@ -259,6 +259,42 @@ export function normalizeSummonHistory(rawHistory) {
   return rawHistory.slice(0, 50);
 }
 
+export function createDefaultTeamPresets(ownedCharacters = STARTER_CHARACTER_IDS) {
+  const ownedSet = new Set(ownedCharacters);
+  const starterIds = STARTER_CHARACTER_IDS.filter((id) => ownedSet.has(id)).slice(0, 4);
+  return [
+    { id: 'preset_1', name: 'Preset 1', ids: starterIds },
+    { id: 'preset_2', name: 'Preset 2', ids: [] },
+    { id: 'preset_3', name: 'Preset 3', ids: [] },
+  ];
+}
+
+export function normalizeTeamPresets(rawPresets, ownedCharacters = STARTER_CHARACTER_IDS) {
+  const defaults = createDefaultTeamPresets(ownedCharacters);
+  if (!Array.isArray(rawPresets) || rawPresets.length === 0) return defaults;
+  const ownedSet = new Set(ownedCharacters);
+
+  return defaults.map((def, idx) => {
+    const incoming = rawPresets[idx];
+    if (!incoming || typeof incoming !== 'object') return def;
+    const rawName = String(incoming.name || def.name).trim().slice(0, 18);
+    const ids = Array.isArray(incoming.ids)
+      ? Array.from(
+          new Set(
+            incoming.ids.filter(
+              (id) => typeof id === 'string' && ownedSet.has(id) && CHARACTER_MAP[id]
+            )
+          )
+        ).slice(0, 4)
+      : def.ids;
+    return {
+      id: def.id,
+      name: rawName || def.name,
+      ids,
+    };
+  });
+}
+
 export function createDefaultProgression() {
   return {
     astralShards: 0,
@@ -275,6 +311,7 @@ export function createDefaultProgression() {
     profileAvatar: STARTER_CHARACTER_IDS[0],
     profileBanner: STARTER_CHARACTER_IDS[0],
     showcaseCharacters: [...STARTER_CHARACTER_IDS],
+    teamPresets: createDefaultTeamPresets([...STARTER_CHARACTER_IDS]),
     matchHistory: [],
     summonHistory: [],
   };
@@ -323,6 +360,10 @@ export function normalizeProgression(raw = {}) {
         : STARTER_CHARACTER_IDS[0],
     showcaseCharacters: normalizeShowcaseCharacters(
       raw.showcaseCharacters ?? raw.showcase_characters,
+      ownedCharacters
+    ),
+    teamPresets: normalizeTeamPresets(
+      raw.teamPresets ?? raw.team_presets,
       ownedCharacters
     ),
     matchHistory: normalizeMatchHistory(raw.matchHistory ?? raw.match_history),
@@ -584,6 +625,58 @@ export function toggleEquipSkin(progression, skinId) {
   }
   next.equippedSkins = updatedEquipped;
   return { ok: true, nextProgression: next, equipped: !isCurrentlyEquipped, skin };
+}
+
+/**
+ * Pasang skin spesifik atau kembalikan ke tampilan Default (skinId = null) untuk 1 karakter.
+ */
+export function selectCharacterSkin(progression, characterId, skinId = null) {
+  const next = normalizeProgression(progression);
+  const updatedEquipped = { ...next.equippedSkins };
+
+  if (!skinId) {
+    delete updatedEquipped[characterId];
+    next.equippedSkins = updatedEquipped;
+    return { ok: true, nextProgression: next, equippedSkinId: null };
+  }
+
+  const skin = getSkinById(skinId);
+  if (!skin || skin.characterId !== characterId) {
+    return { ok: false, error: 'Skin tidak cocok dengan karakter.' };
+  }
+  if (!next.ownedSkins.includes(skin.id)) {
+    return { ok: false, error: 'Kamu belum memiliki skin ini.' };
+  }
+  updatedEquipped[characterId] = skin.id;
+  next.equippedSkins = updatedEquipped;
+  return { ok: true, nextProgression: next, equippedSkinId: skin.id, skin };
+}
+
+/**
+ * Simpan atau ubah nama Team Preset (3 slot).
+ */
+export function saveTeamPresetSlot(progression, presetIndex, { name, ids } = {}) {
+  const next = normalizeProgression(progression);
+  const idx = Math.max(0, Math.min(2, Number(presetIndex) || 0));
+  const ownedSet = new Set(next.ownedCharacters);
+  const current = next.teamPresets[idx] || {
+    id: `preset_${idx + 1}`,
+    name: `Preset ${idx + 1}`,
+    ids: [],
+  };
+  const cleanName =
+    typeof name === 'string' && name.trim()
+      ? name.trim().slice(0, 18)
+      : current.name;
+  const cleanIds = Array.isArray(ids)
+    ? Array.from(new Set(ids.filter((id) => ownedSet.has(id) && CHARACTER_MAP[id]))).slice(0, 4)
+    : current.ids;
+
+  const updatedPresets = next.teamPresets.map((preset, i) =>
+    i === idx ? { ...preset, name: cleanName, ids: cleanIds } : preset
+  );
+  next.teamPresets = updatedPresets;
+  return { ok: true, nextProgression: next, preset: updatedPresets[idx] };
 }
 
 /**

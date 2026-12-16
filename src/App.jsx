@@ -33,6 +33,8 @@ import {
   exchangeTickets,
   grantDummyTopUp,
   performBannerSummon,
+  saveTeamPresetSlot,
+  selectCharacterSkin,
   toggleEquipSkin,
   updatePlayerProfileCustomization,
 } from './engine/gachaEngine.js';
@@ -521,6 +523,20 @@ function App() {
     return res;
   };
 
+  const handleSelectCharacterSkin = (characterId, skinId = null) => {
+    const res = selectCharacterSkin(player, characterId, skinId);
+    if (!res.ok) return res;
+    persistProgression(res.nextProgression);
+    return res;
+  };
+
+  const handleSaveTeamPreset = (presetIndex, payload) => {
+    const res = saveTeamPresetSlot(player, presetIndex, payload);
+    if (!res.ok) return res;
+    persistProgression(res.nextProgression);
+    return res;
+  };
+
   const handleSaveProfileCustomization = (customization) => {
     const res = updatePlayerProfileCustomization(player, customization);
     if (!res.ok) return;
@@ -638,6 +654,8 @@ function App() {
           onOpenProfile={handleOpenOwnProfile}
           onBuySkin={handleBuySkin}
           onToggleEquipSkin={handleToggleEquipSkin}
+          onSelectSkin={handleSelectCharacterSkin}
+          onSavePreset={handleSaveTeamPreset}
           onOpenTopUp={() => {
             setTopUpFeedback('');
             setShowTopUpModal(true);
@@ -748,7 +766,11 @@ function App() {
           playerName={player.username}
           ownedCharacters={player.ownedCharacters}
           equippedSkins={player.equippedSkins}
+          ownedSkins={player.ownedSkins}
+          teamPresets={player.teamPresets}
           initialSelectedIds={soloDraftedIds || activeSquadIds}
+          onSelectSkin={handleSelectCharacterSkin}
+          onSavePreset={handleSaveTeamPreset}
           onOpenGuide={() => setShowGuideModal(true)}
           onBackToMenu={() => setScreen('MENU')}
           onStartDuel={(ids, difficulty = 'normal') => {
@@ -804,7 +826,11 @@ function App() {
           opponentName={pvpRoom.opponentName}
           ownedCharacters={player.ownedCharacters}
           equippedSkins={player.equippedSkins}
+          ownedSkins={player.ownedSkins}
+          teamPresets={player.teamPresets}
           initialSelectedIds={activeSquadIds}
+          onSelectSkin={handleSelectCharacterSkin}
+          onSavePreset={handleSaveTeamPreset}
           onOpenGuide={() => setShowGuideModal(true)}
           pvpLocalReady={pvpDraft.localReady}
           pvpOpponentReady={pvpDraft.opponentReady}

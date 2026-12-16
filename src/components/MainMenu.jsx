@@ -1,22 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight,
-  BookOpen,
-  Bot,
   Check,
-  CheckCircle2,
   Coins,
   Copy,
   FileText,
   Gem,
   Gift,
   Loader2,
-  Lock,
   LogOut,
   Plus,
   RefreshCw,
   ShoppingBag,
-  Skull,
   Sparkles,
   Swords,
   Ticket,
@@ -26,13 +20,15 @@ import {
   Volume2,
   VolumeX,
   X,
+  ArrowRight,
+  BookOpen,
+  Bot,
 } from 'lucide-react';
 import {
   AVAILABLE_CHARACTERS,
   ELEMENTS,
   STARTER_CHARACTER_IDS,
   getCharacterById,
-  getCharacterObtainLabel,
 } from '../data/characters.js';
 import {
   APP_VERSION_LABEL,
@@ -50,6 +46,7 @@ import {
 import { generateRoomCode, normalizeRoomCode } from '../engine/pvpSync.js';
 import SummonScreen from './SummonScreen.jsx';
 import ShopScreen from './ShopScreen.jsx';
+import RosterBuilder from './RosterBuilder.jsx';
 import { EventQuestPanel } from './EventQuestModal.jsx';
 import CharacterArt from './CharacterArt.jsx';
 import {
@@ -85,6 +82,8 @@ export default function MainMenu({
   onOpenProfile,
   onBuySkin,
   onToggleEquipSkin,
+  onSelectSkin,
+  onSavePreset,
   onOpenTopUp,
   onExchangeTicket,
   onSummon,
@@ -176,27 +175,13 @@ export default function MainMenu({
     setRefreshing(false);
   };
 
-  const toggleRosterSlot = (charId) => {
-    if (!ownedCharacters.includes(charId)) return;
-    playCardSelect();
-    if (resolvedActiveSquad.includes(charId)) {
-      if (resolvedActiveSquad.length <= 1) return;
-      onUpdateActiveSquad?.(resolvedActiveSquad.filter((id) => id !== charId));
-    } else if (resolvedActiveSquad.length < 4) {
-      onUpdateActiveSquad?.([...resolvedActiveSquad, charId]);
-    } else {
-      onUpdateActiveSquad?.([...resolvedActiveSquad.slice(1), charId]);
-    }
-  };
-
   const avatarVisual = resolveCosmeticRefVisual(player.profileAvatar, 'portrait');
 
   return (
-    <div className="cyber-duel-bg relative flex min-h-[100dvh] flex-col px-3 py-3 sm:px-6 sm:py-5">
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-between gap-4">
-        <div className="space-y-3 sm:space-y-4">
-          {/* 1. COMPACT TOP BAR (Username, Currencies, Panduan, Controls) */}
-          <header className="rounded-xl border border-white/10 bg-[#111827] p-3 sm:p-4">
+    <div className="cyber-duel-bg relative flex h-[100dvh] flex-col overflow-hidden px-2.5 py-2.5 sm:px-6 sm:py-4">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2 sm:gap-3">
+        {/* 1. LOCKED TOP BAR (Username, Currencies, Friends, Panduan, Patch Notes, Controls) */}
+        <header className="shrink-0 rounded-xl border border-white/10 bg-[#111827] p-2.5 sm:p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               {/* Clickable Profile Block (Avatar + Username + W/L) */}
               <button
@@ -365,7 +350,7 @@ export default function MainMenu({
 
           {/* Live Challenge / Duel Invite Notifications */}
           {duelInviteBanner && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-[#171E2E] px-3.5 py-2.5">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-[#171E2E] px-3.5 py-2">
               <div className="flex items-center gap-2 text-xs">
                 <Swords className="h-4 w-4 shrink-0 text-amber-300" />
                 <p className="font-mono text-slate-200">
@@ -397,7 +382,7 @@ export default function MainMenu({
           )}
 
           {challengeToast && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-cyan-950/35 px-3.5 py-2 font-mono text-xs text-cyan-200">
+            <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-cyan-950/35 px-3.5 py-1.5 font-mono text-xs text-cyan-200">
               <span>{challengeToast}</span>
               <button
                 type="button"
@@ -410,10 +395,10 @@ export default function MainMenu({
             </div>
           )}
 
-          {/* 2. CLEAN 5-TAB NAVIGATION (Arena, Roster, Summon, Shop, Event) */}
+          {/* 2. LOCKED NAVBAR (Mobile: Fixed Bottom Navbar | Desktop: Top Navbar under Header) */}
           <nav
             aria-label="Navigasi Utama"
-            className="grid grid-cols-5 gap-1 rounded-xl border border-white/10 bg-[#111827] p-1.5 sm:gap-1.5"
+            className="order-last grid shrink-0 grid-cols-5 gap-1 rounded-xl border border-white/10 bg-[#111827] p-1 sm:order-none sm:gap-1.5 sm:p-1.5"
           >
             {MENU_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -443,9 +428,10 @@ export default function MainMenu({
             })}
           </nav>
 
-          {/* 3. TAB CONTENT STAGE */}
+          {/* 3. SCROLLABLE VIEWPORT STAGE */}
+          <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {activeTab === 'arena' && (
-            <div className="space-y-4">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5 sm:space-y-4">
               {/* Active Squad Preview Strip */}
               <section className="rounded-xl border border-white/10 bg-[#111827] p-3.5 sm:p-4">
                 <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -647,99 +633,30 @@ export default function MainMenu({
           )}
 
           {activeTab === 'roster' && (
-            <section className="space-y-3 rounded-xl border border-white/10 bg-[#111827] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-                <div>
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-400">
-                    // KOLEKSI & TIM AKTIF
-                  </p>
-                  <h3 className="font-display text-base font-bold text-white sm:text-lg">
-                    Roster Aktif ({ownedCharacters.length}/{AVAILABLE_CHARACTERS.length} Dimiliki)
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Ketuk karakter yang dimiliki untuk mengatur 4 slot tim default Anda.
-                  </p>
-                </div>
+            <RosterBuilder
+              selectedIds={resolvedActiveSquad}
+              ownedCharacters={ownedCharacters}
+              equippedSkins={player.equippedSkins || {}}
+              ownedSkins={player.ownedSkins || []}
+              teamPresets={player.teamPresets || []}
+              compactCards
+              onChangeSelectedIds={(nextIds) => onUpdateActiveSquad?.(nextIds)}
+              onSelectSkin={onSelectSkin}
+              onSavePreset={onSavePreset}
+              onGoToShop={() => setActiveTab('shop')}
+              headerActions={
                 <button
                   type="button"
                   onClick={() => {
                     playCardDrop();
                     onStartSolo(resolvedActiveSquad);
                   }}
-                  className="cursor-pointer rounded-lg bg-cyan-500 px-3.5 py-2 font-display text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-cyan-400"
+                  className="cursor-pointer rounded-md bg-cyan-500 px-3 py-1 font-display text-[11px] font-extrabold uppercase tracking-wider text-slate-950 hover:bg-cyan-400"
                 >
-                  Lanjut ke Duel →
+                  Lanjut Duel →
                 </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-                {AVAILABLE_CHARACTERS.map((char) => {
-                  const isOwned = ownedCharacters.includes(char.id);
-                  const isInActive = resolvedActiveSquad.includes(char.id);
-                  const el = ELEMENTS[char.element];
-                  const visuals = resolveCharacterVisuals(char, player.equippedSkins);
-                  return (
-                    <button
-                      key={char.id}
-                      type="button"
-                      disabled={!isOwned}
-                      onClick={() => toggleRosterSlot(char.id)}
-                      className={`rounded-lg border p-2.5 text-left transition ${
-                        isInActive
-                          ? 'cursor-pointer border-amber-400 bg-[#182032]'
-                          : isOwned
-                            ? 'cursor-pointer border-white/10 bg-[#0A0E17] hover:border-cyan-400/50'
-                            : 'cursor-not-allowed border-white/5 bg-[#0A0E17]/70 opacity-75'
-                      }`}
-                    >
-                      <div className="relative aspect-square w-full overflow-hidden rounded-md border border-white/10">
-                        <CharacterArt
-                          src={visuals.portrait}
-                          fallbackSrc={visuals.fallbackPortrait}
-                          alt={char.name}
-                          name={char.name}
-                          ambientColor={char.ambientColor}
-                          className={`h-full w-full object-cover object-top ${
-                            !isOwned ? 'grayscale brightness-75' : ''
-                          }`}
-                        />
-                        {visuals.isAltSkin && isOwned && (
-                          <span className="absolute bottom-1 left-1 rounded bg-rose-500/90 px-1 py-0 font-mono text-[7.5px] font-black text-white">
-                            SKIN
-                          </span>
-                        )}
-                        <span
-                          className={`absolute left-1 top-1 rounded border px-1 font-mono text-[8px] font-bold ${el.badgeClass}`}
-                        >
-                          {char.element}
-                        </span>
-                        {isInActive && (
-                          <span className="absolute right-1 top-1 inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 font-mono text-[8px] font-black text-slate-950">
-                            <CheckCircle2 className="h-2.5 w-2.5" /> AKTIF
-                          </span>
-                        )}
-                        {!isOwned && (
-                          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 p-1.5 text-center">
-                            <span className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-[#0A0E17] px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-amber-300">
-                              <Lock className="h-2.5 w-2.5" /> TERKUNCI
-                            </span>
-                            <span className="font-mono text-[8px] text-slate-200">
-                              {getCharacterObtainLabel(char)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      <p className="mt-2 truncate font-display text-xs font-bold text-white sm:text-sm">
-                        {char.name}
-                      </p>
-                      <p className="truncate font-mono text-[9.5px] text-slate-400">
-                        {char.maxHp} HP • {char.baseAtk} ATK • {char.speed} SPD
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+              }
+            />
           )}
 
           {activeTab === 'summon' && (
@@ -762,7 +679,7 @@ export default function MainMenu({
           )}
 
           {activeTab === 'event' && (
-            <section className="rounded-xl border border-white/10 bg-[#0A0E17] p-4 sm:p-5">
+            <section className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-white/10 bg-[#0A0E17] p-4 sm:p-5">
               <EventQuestPanel
                 eventQuests={player.eventQuests}
                 ownedCharacters={ownedCharacters}
@@ -771,9 +688,9 @@ export default function MainMenu({
               />
             </section>
           )}
-        </div>
+          </main>
 
-        <footer className="pb-1 text-center font-mono text-[10px] text-slate-500">
+        <footer className="hidden shrink-0 pb-0.5 text-center font-mono text-[10px] text-slate-500 sm:block">
           ASTRAL DIVISION {APP_VERSION_LABEL} • CLEAN TACTICAL INTERFACE
         </footer>
       </div>
