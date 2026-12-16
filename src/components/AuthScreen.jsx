@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LogIn, UserPlus, Sparkles, ShieldAlert, Lock, User } from 'lucide-react';
 import { loginPlayer, registerPlayer } from '../lib/supabase.js';
+import { APP_VERSION_LABEL } from '../engine/gachaEngine.js';
 import { playCardDrop, playCardSelect, playMenuHover } from '../utils/soundFx.js';
 
 export default function AuthScreen({ onAuthenticated }) {
@@ -50,7 +51,7 @@ export default function AuthScreen({ onAuthenticated }) {
               Chaos Card Duel
             </h1>
             <p className="mt-1 font-mono text-[11px] text-slate-400">
-              // TERMINAL AKSES OPERATIF • v1.2 — Exorcist x Sorcerer
+              // TERMINAL AKSES OPERATIF • {APP_VERSION_LABEL}
             </p>
           </div>
 

@@ -265,6 +265,10 @@ export function getEffectiveAtk(unit) {
   if (overclockCount > 0) {
     multiplier += overclockCount * 0.6;
   }
+  const atkUp20Buffs = unit.buffs.filter((b) => b.key === 'atk_up_20');
+  if (atkUp20Buffs.length > 0) {
+    multiplier += atkUp20Buffs.reduce((sum, b) => sum + (b.pct ?? 0.2), 0);
+  }
   const atkDownDebuffs = unit.debuffs.filter((d) => d.key === 'atk_down');
   if (atkDownDebuffs.length > 0) {
     const totalAtkDown = atkDownDebuffs.reduce(
@@ -277,14 +281,18 @@ export function getEffectiveAtk(unit) {
 }
 
 /**
- * Hitung SPD efektif unit termasuk buff kecepatan (mis. Metatron: Artelif).
+ * Hitung SPD efektif unit termasuk buff kecepatan (mis. Metatron: Artelif & Overdrive Relay).
  */
 export function getEffectiveSpeed(unit) {
   if (!unit) return 0;
-  const speedBonus = (unit.buffs || [])
+  const buffs = unit.buffs || [];
+  const pctBonus = buffs
+    .filter((b) => b.key === 'speed_up_pct')
+    .reduce((sum, b) => sum + (b.pct ?? 0.25), 0);
+  const flatBonus = buffs
     .filter((b) => b.key === 'speed_up')
     .reduce((sum, b) => sum + (b.amount ?? 25), 0);
-  return Math.max(1, unit.speed + speedBonus);
+  return Math.max(1, Math.round(unit.speed * (1 + pctBonus) + flatBonus));
 }
 
 /**
@@ -305,15 +313,33 @@ export function getEffectiveApCost(state, side, card) {
 }
 
 function addUltimateGauge(unit, amount) {
-  if (!unit.alive) return;
+  if (!unit.alive || hasDebuff(unit, 'terminalia')) return false;
+  const before = unit.ultimateGauge;
   unit.ultimateGauge = Math.min(100, Math.max(0, unit.ultimateGauge + amount));
+  return unit.ultimateGauge !== before;
+}
+
+function addShield(unit, amount, timedTurns = null, timedLabel = '') {
+  if (!unit?.alive || amount <= 0 || hasDebuff(unit, 'terminalia')) return 0;
+  const gain = Math.round(amount);
+  unit.shield += gain;
+  if (timedTurns && timedTurns > 0) {
+    unit.buffs.push({
+      id: `buf-${uidSuffix()}`,
+      key: 'timed_shield',
+      label: timedLabel || `+${gain} Shield (${timedTurns}R)`,
+      amount: gain,
+      turnsLeft: timedTurns,
+    });
+  }
+  return gain;
 }
 
 /**
- * Berikan heal dengan memperhatikan debuff Parasite Tether.
+ * Berikan heal dengan memperhatikan debuff Terminalia & Parasite Tether.
  */
 function applyHeal(state, targetUnit, rawHeal, events, sourceLabel = '') {
-  if (!targetUnit.alive || rawHeal <= 0) return 0;
+  if (!targetUnit.alive || rawHeal <= 0 || hasDebuff(targetUnit, 'terminalia')) return 0;
   const amount = Math.round(rawHeal);
 
   const tetherDebuff = targetUnit.debuffs.find((d) => d.key === 'parasite_tether');
@@ -396,7 +422,7 @@ function applyDamage(
     label = '',
   } = {}
 ) {
-  if (!targetUnit.alive || rawDamage <= 0) {
+  if (!targetUnit.alive || rawDamage <= 0 || hasDebuff(targetUnit, 'terminalia')) {
     return { hpDamage: 0, shieldAbsorbed: 0, killed: false, redirectDmg: 0, redirectUid: null };
   }
 
@@ -446,7 +472,10 @@ function applyDamage(
   if (allowRedirect && targetUnit.id !== 'arthur') {
     const teamUnits = getAliveUnits(state[targetUnit.side]);
     const arthur = teamUnits.find(
-      (u) => u.id === 'arthur' && Math.abs(u.slot - targetUnit.slot) === 1
+      (u) =>
+        u.id === 'arthur' &&
+        Math.abs(u.slot - targetUnit.slot) === 1 &&
+        !hasDebuff(u, 'terminalia')
     );
     if (arthur) {
       redirectDmg = Math.max(1, Math.round(finalDmg * 0.3));
@@ -473,6 +502,17 @@ function applyDamage(
     const blockableDmg = finalDmg - piercedDmg;
     shieldAbsorbed = Math.min(targetUnit.shield, blockableDmg);
     targetUnit.shield -= shieldAbsorbed;
+    if (shieldAbsorbed > 0 && targetUnit.buffs?.length > 0) {
+      let remAbsorb = shieldAbsorbed;
+      targetUnit.buffs = targetUnit.buffs
+        .map((b) => {
+          if (b.key !== 'timed_shield' || remAbsorb <= 0) return b;
+          const used = Math.min(b.amount || 0, remAbsorb);
+          remAbsorb -= used;
+          return { ...b, amount: (b.amount || 0) - used };
+        })
+        .filter((b) => b.key !== 'timed_shield' || b.amount > 0);
+    }
     remainingDmg = piercedDmg + (blockableDmg - shieldAbsorbed);
   }
 
@@ -531,7 +571,9 @@ function applyDamage(
  * Terapkan debuff dengan cek Gojo Infinity, Mirror Ward, Rihan (50% pantul), & Mahoraga Adaptation.
  */
 function inflictDebuff(state, casterSide, targetUnit, debuffObj, events) {
-  if (!targetUnit.alive) return { applied: false, reflectedTo: null };
+  if (!targetUnit.alive || hasDebuff(targetUnit, 'terminalia')) {
+    return { applied: false, reflectedTo: null };
+  }
 
   // Cek Pasif Gojo Satoru: peluang kebal Debuff dinamis per ronde (R1: 30%, R2: 35%, R3+: 45%)
   if (targetUnit.id === 'gojo') {
@@ -653,7 +695,7 @@ function triggerLauraBuffPassive(state, side, events) {
   const laura = getAliveUnits(sideState).find((u) => u.id === 'laura');
   if (!laura) return;
 
-  const aliveAllies = getAliveUnits(sideState);
+  const aliveAllies = getAliveUnits(sideState).filter((u) => !hasDebuff(u, 'terminalia'));
   if (aliveAllies.length === 0) return;
 
   const lowest = [...aliveAllies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
@@ -667,6 +709,37 @@ function triggerLauraBuffPassive(state, side, events) {
       'buff'
     );
   }
+}
+
+/**
+ * Trigger Pasif Karin (Astral Resonance): tiap kartu aksi dimainkan saat Karin hidup,
+ * memberi +1 Astral Energy (+20% ULT) ke 1 rekan acak yang energinya belum penuh.
+ */
+function triggerKarinActionPassive(state, side, events) {
+  const sideState = state[side];
+  const karin = getAliveUnits(sideState).find(
+    (u) => u.id === 'karin' && !hasDebuff(u, 'terminalia')
+  );
+  if (!karin) return;
+
+  const candidates = getAliveUnits(sideState).filter(
+    (u) => u.ultimateGauge < 100 && !hasDebuff(u, 'terminalia')
+  );
+  if (candidates.length === 0) return;
+
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  addUltimateGauge(chosen, 20);
+  events.push({
+    type: 'buff',
+    targetUid: chosen.uid,
+    label: '+1 Energy (+20% ULT)',
+  });
+  state.logs = appendLog(
+    state.logs,
+    state.turn,
+    `Pasif Karin (Astral Resonance): +1 Astral Energy (+20% ULT) untuk ${chosen.name}!`,
+    'buff'
+  );
 }
 
 /**
@@ -784,9 +857,19 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
       };
     }
 
+    if (requested && hasDebuff(requested, 'terminalia')) {
+      return {
+        ok: false,
+        error: `${requested.name} terkena status Terminalia dan tidak dapat menerima kartu jenis apapun!`,
+        state,
+      };
+    }
+
     const target =
       requested ||
-      getAliveUnits(sideState).find((u) => u.id !== 'gojo') ||
+      getAliveUnits(sideState).find(
+        (u) => u.id !== 'gojo' && !hasDebuff(u, 'terminalia')
+      ) ||
       null;
     if (!target) {
       return {
@@ -816,8 +899,7 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
         break;
 
       case 'shield_25_max_hp': {
-        const shieldGain = Math.round(target.maxHp * 0.25);
-        target.shield += shieldGain;
+        const shieldGain = addShield(target, Math.round(target.maxHp * 0.25));
         events.push({
           type: 'shield',
           targetUid: target.uid,
@@ -894,10 +976,22 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
     }
 
     triggerLauraBuffPassive(next, side, events);
+    triggerKarinActionPassive(next, side, events);
   } else if (card.category === 'DEBUFF') {
+    const requested = targets.targetUid
+      ? oppState.units.find((u) => u.uid === targets.targetUid && u.alive)
+      : null;
+    if (requested && hasDebuff(requested, 'terminalia')) {
+      return {
+        ok: false,
+        error: `${requested.name} terkena status Terminalia dan tidak dapat menerima kartu jenis apapun!`,
+        state,
+      };
+    }
     const target =
-      oppState.units.find((u) => u.uid === targets.targetUid && u.alive) ||
-      getAliveUnits(oppState)[0];
+      requested ||
+      getAliveUnits(oppState).find((u) => !hasDebuff(u, 'terminalia')) ||
+      null;
     if (!target) {
       return { ok: false, error: 'Tidak ada target lawan valid.', state };
     }
@@ -1041,20 +1135,44 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
       default:
         break;
     }
+
+    triggerKarinActionPassive(next, side, events);
   } else if (card.category === 'CHAOS') {
     let chaosHeadline = card.name;
     let chaosDetail = '';
+    const NEGATIVE_CHAOS_EFFECTS = new Set([
+      'swap_hp_percent',
+      'random_unit_45_true_dmg',
+      'steal_2_ap_reroll_hand',
+      'swap_hands',
+      'shuffle_positions_and_hp_pool',
+    ]);
+    const hanDefender = getAliveUnits(oppState).find(
+      (u) => u.id === 'han' && !hasDebuff(u, 'terminalia')
+    );
+    const hanReversed = Boolean(
+      hanDefender &&
+        NEGATIVE_CHAOS_EFFECTS.has(card.effectKey) &&
+        Math.random() < 0.5
+    );
+    let hanReflectTargetUid = null;
 
     switch (card.effectKey) {
       case 'swap_hp_percent': {
-        const aliveAllies = getAliveUnits(sideState);
-        const aliveEnemies = getAliveUnits(oppState);
-        const ally =
-          aliveAllies.find((u) => u.uid === targets.allyUid) ||
-          [...aliveAllies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-        const enemy =
-          aliveEnemies.find((u) => u.uid === targets.enemyUid) ||
-          [...aliveEnemies].sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp)[0];
+        const aliveAllies = getAliveUnits(sideState).filter(
+          (u) => !hasDebuff(u, 'terminalia')
+        );
+        const aliveEnemies = getAliveUnits(oppState).filter(
+          (u) => !hasDebuff(u, 'terminalia')
+        );
+        const ally = hanReversed
+          ? [...aliveAllies].sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp)[0]
+          : aliveAllies.find((u) => u.uid === targets.allyUid) ||
+            [...aliveAllies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        const enemy = hanReversed
+          ? [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
+          : aliveEnemies.find((u) => u.uid === targets.enemyUid) ||
+            [...aliveEnemies].sort((a, b) => b.hp / b.maxHp - a.hp / a.maxHp)[0];
 
         if (ally && enemy) {
           const allyPct = ally.hp / ally.maxHp;
@@ -1063,15 +1181,22 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
           enemy.hp = Math.max(1, Math.min(enemy.maxHp, Math.round(allyPct * enemy.maxHp)));
           events.push({ type: 'chaos', targetUid: ally.uid, label: 'HP Swapped!' });
           events.push({ type: 'chaos', targetUid: enemy.uid, label: 'HP Swapped!' });
-          chaosDetail = `${ally.name} (${Math.round(allyPct * 100)}%) ⇄ ${enemy.name} (${Math.round(enemyPct * 100)}%) bertukar persentase HP!`;
+          hanReflectTargetUid = ally.uid;
+          chaosDetail = hanReversed
+            ? `Han membalikkan Soul Swap! ${enemy.name} (${Math.round(enemyPct * 100)}%) ⇄ ${ally.name} (${Math.round(allyPct * 100)}%) berbalik menguntungkan tim Han!`
+            : `${ally.name} (${Math.round(allyPct * 100)}%) ⇄ ${enemy.name} (${Math.round(enemyPct * 100)}%) bertukar persentase HP!`;
         }
         break;
       }
 
       case 'random_unit_45_true_dmg': {
-        const allAlive = [...getAliveUnits(next.player), ...getAliveUnits(next.ai)];
-        if (allAlive.length > 0) {
-          const victim = allAlive[Math.floor(Math.random() * allAlive.length)];
+        const pool = (
+          hanReversed
+            ? getAliveUnits(sideState)
+            : [...getAliveUnits(next.player), ...getAliveUnits(next.ai)]
+        ).filter((u) => !hasDebuff(u, 'terminalia'));
+        if (pool.length > 0) {
+          const victim = pool[Math.floor(Math.random() * pool.length)];
           const trueDmg = Math.round(victim.maxHp * 0.45);
           applyDamage(next, victim, trueDmg, {
             bypassShield: true,
@@ -1081,22 +1206,49 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
             events,
             label: 'Purgatory 45% True Dmg',
           });
-          chaosDetail = `Kutukan Roulette menghantam ${victim.name} (${victim.side === 'player' ? 'Timmu' : 'Lawan'}) sebesar ${trueDmg} True Damage!`;
+          hanReflectTargetUid = victim.uid;
+          chaosDetail = hanReversed
+            ? `Han membalikkan Purgatory Roulette! Kutukan 45% True Damage (${trueDmg}) menghantam ${victim.name} di kubu ${sideLabel}!`
+            : `Kutukan Roulette menghantam ${victim.name} (${victim.side === 'player' ? 'Timmu' : 'Lawan'}) sebesar ${trueDmg} True Damage!`;
         }
         break;
       }
 
       case 'swap_hands': {
-        const tempHand = [...sideState.hand];
-        sideState.hand = [...oppState.hand];
-        oppState.hand = tempHand;
-        chaosDetail = `${sideLabel} menukar seluruh kartu tangan dengan lawan sekarang juga!`;
+        if (hanReversed) {
+          if (sideState.hand.length > 0 && oppState.hand.length < MAX_HAND_SIZE) {
+            const stolenIdx = Math.floor(Math.random() * sideState.hand.length);
+            const [stolenCard] = sideState.hand.splice(stolenIdx, 1);
+            oppState.hand.push(stolenCard);
+            chaosDetail = `Han membalikkan Uno Reverse! Penukaran digagalkan & tim Han merebut 1 kartu ("${stolenCard.name}") dari tangan ${sideLabel}!`;
+          } else {
+            const drawRes = drawFromSharedDeck(next.deck, next.discardPile, 1);
+            next.deck = drawRes.deck;
+            next.discardPile = drawRes.discardPile;
+            if (oppState.hand.length < MAX_HAND_SIZE) {
+              oppState.hand.push(...drawRes.drawn);
+            }
+            chaosDetail = `Han membalikkan Uno Reverse! Tangan tim Han terlindungi & menarik 1 kartu tambahan!`;
+          }
+          hanReflectTargetUid = getAliveUnits(sideState)[0]?.uid ?? null;
+        } else {
+          const tempHand = [...sideState.hand];
+          sideState.hand = [...oppState.hand];
+          oppState.hand = tempHand;
+          chaosDetail = `${sideLabel} menukar seluruh kartu tangan dengan lawan sekarang juga!`;
+        }
         break;
       }
 
       case 'steal_2_ap_reroll_hand': {
-        sideState.bonusApNextTurn += 2;
-        oppState.apPenaltyNextTurn += 2;
+        if (hanReversed) {
+          oppState.bonusApNextTurn += 2;
+          sideState.apPenaltyNextTurn += 2;
+          hanReflectTargetUid = getAliveUnits(sideState)[0]?.uid ?? null;
+        } else {
+          sideState.bonusApNextTurn += 2;
+          oppState.apPenaltyNextTurn += 2;
+        }
         const rerollCount = sideState.hand.length;
         next.discardPile.push(...sideState.hand);
         sideState.hand = [];
@@ -1106,7 +1258,9 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
           next.discardPile = res.discardPile;
           sideState.hand = res.drawn;
         }
-        chaosDetail = `${sideLabel} mencuri 2 AP untuk giliran berikutnya & mengacak ulang ${rerollCount} kartu di tangan!`;
+        chaosDetail = hanReversed
+          ? `Han membalikkan Tax Fraud! Tim ${sideLabel} justru kehilangan 2 AP & tim Han mendapat +2 AP di giliran berikutnya!`
+          : `${sideLabel} mencuri 2 AP untuk giliran berikutnya & mengacak ulang ${rerollCount} kartu di tangan!`;
         break;
       }
 
@@ -1136,10 +1290,30 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
           }
         };
 
-        redistributeSide(next.player);
-        redistributeSide(next.ai);
-        chaosDetail =
-          'Realitas papan terpelintir! Posisi slot & total HP seluruh unit di kedua kubu diacak ulang!';
+        if (hanReversed) {
+          redistributeSide(sideState);
+          getAliveUnits(sideState)
+            .filter((u) => !hasDebuff(u, 'terminalia'))
+            .forEach((u) => {
+              const backlash = Math.max(1, Math.round(u.maxHp * 0.12));
+              applyDamage(next, u, backlash, {
+                bypassShield: true,
+                ignoreDamageReduction: true,
+                isSingleTarget: false,
+                allowRedirect: false,
+                events,
+                label: 'Sky Sundered',
+              });
+            });
+          hanReflectTargetUid = getAliveUnits(sideState)[0]?.uid ?? null;
+          chaosDetail =
+            `Han membalikkan Limbo Shuffle! Tim Han kebal, sementara tim ${sideLabel} teracak & terkena 12% Max HP Chaos Backlash!`;
+        } else {
+          redistributeSide(next.player);
+          redistributeSide(next.ai);
+          chaosDetail =
+            'Realitas papan terpelintir! Posisi slot & total HP seluruh unit di kedua kubu diacak ulang!';
+        }
         break;
       }
 
@@ -1182,6 +1356,22 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
 
       default:
         break;
+    }
+
+    if (hanReversed) {
+      chaosHeadline = `${card.name} (DIBALIKKAN HAN!)`;
+      events.push({
+        type: 'reflect',
+        fromUid: hanDefender.uid,
+        toUid: hanReflectTargetUid || hanDefender.uid,
+        label: 'Sky Sundered!',
+      });
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `[PASIF HAN] The Swordbearer Who Sunders the Sky membalikkan ${card.name} kembali ke tim ${sideLabel}!`,
+        'chaos'
+      );
     }
 
     next.logs = appendLog(next.logs, next.turn, `[CHAOS] ${chaosHeadline}: ${chaosDetail}`, 'chaos');
@@ -1234,6 +1424,9 @@ export function activateUltimate(state, casterUid, targetUid = null) {
   if (caster.ultimateGauge < 100) {
     return { ok: false, error: 'Ultimate Gauge belum 100%.', state };
   }
+  if (hasDebuff(caster, 'terminalia')) {
+    return { ok: false, error: 'Unit terkena status Terminalia dan tidak dapat menggunakan Ultimate!', state };
+  }
   if (hasDebuff(caster, 'spatial_lockdown')) {
     return { ok: false, error: 'Unit sedang terkena Spatial Lockdown!', state };
   }
@@ -1242,10 +1435,25 @@ export function activateUltimate(state, casterUid, targetUid = null) {
   const oppSide = getOpponentSide(side);
   const sideState = next[side];
   const oppState = next[oppSide];
-  const aliveEnemies = getAliveUnits(oppState);
+  const allAliveEnemies = getAliveUnits(oppState);
+  const isHanUlt = caster.ultimate.effectKey === 'terminalia';
+  const explicitTarget = targetUid
+    ? allAliveEnemies.find((u) => u.uid === targetUid)
+    : null;
+  if (explicitTarget && !isHanUlt && hasDebuff(explicitTarget, 'terminalia')) {
+    return {
+      ok: false,
+      error: `${explicitTarget.name} terkena status Terminalia dan tidak dapat menerima serangan/kartu apapun!`,
+      state,
+    };
+  }
+  const aliveEnemies = isHanUlt
+    ? allAliveEnemies
+    : allAliveEnemies.filter((u) => !hasDebuff(u, 'terminalia'));
   const aliveAllies = getAliveUnits(sideState);
   const events = [];
 
+  const hadAtkUp20 = caster.buffs.some((b) => b.key === 'atk_up_20');
   caster.ultimateGauge = 0;
   const atk = getEffectiveAtk(caster);
 
@@ -1772,8 +1980,174 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       break;
     }
 
+    case 'terminalia': {
+      // Han: Terminalia (abaikan semua efek/pasif/imunitas, terapkan stasis 1 Ronde)
+      const target =
+        aliveEnemies.find((u) => u.uid === targetUid) ||
+        aliveEnemies.find((u) => !hasDebuff(u, 'terminalia')) ||
+        [...aliveEnemies].sort(
+          (a, b) =>
+            b.ultimateGauge - a.ultimateGauge ||
+            getEffectiveAtk(b) - getEffectiveAtk(a)
+        )[0];
+
+      if (target) {
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
+        const termDebuff = {
+          id: `deb-${uidSuffix()}`,
+          key: 'terminalia',
+          label: 'Terminalia (1R)',
+          turnsLeft: 1,
+          potency: 1,
+        };
+        if (existingIdx !== -1) {
+          target.debuffs[existingIdx] = termDebuff;
+        } else {
+          target.debuffs.push(termDebuff);
+        }
+        events.push({
+          type: 'debuff',
+          targetUid: target.uid,
+          label: 'TERMINALIA (1R)',
+        });
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `[ULTIMATE] Han menebas langit dengan Terminalia ke ${target.name} (abaikan pasif/imunitas — tak bisa menyerang, Ult, atau menerima kartu apapun selama 1 ronde)!`,
+          'ultimate'
+        );
+      }
+      break;
+    }
+
+    case 'covenant_of_purity': {
+      // Aileen: Covenant of Purity (cleanse semua debuff tim, heal 650 HP, +300 Shield 2 ronde)
+      let affectCount = 0;
+      aliveAllies.forEach((ally) => {
+        if (hasDebuff(ally, 'terminalia')) return;
+        affectCount += 1;
+        ally.debuffs = [];
+        applyHeal(next, ally, 650, events, 'Covenant of Purity');
+        const gained = addShield(ally, 300, 2, 'Covenant Shield (2R)');
+        if (gained > 0) {
+          events.push({
+            type: 'shield',
+            targetUid: ally.uid,
+            amount: gained,
+            label: `+${gained} Shield (2R)`,
+          });
+        }
+      });
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `[ULTIMATE] Aileen mengaktifkan Covenant of Purity pada ${affectCount} rekan (Cleanse semua Debuff, +650 HP & +300 Shield selama 2 ronde)!`,
+        'ultimate'
+      );
+      break;
+    }
+
+    case 'overdrive_relay': {
+      // Karin: Overdrive Relay (+25% SPD 2 ronde, +2 Astral Energy [+40% ULT], +20% ATK aksi berikutnya)
+      aliveAllies.forEach((ally) => {
+        if (hasDebuff(ally, 'terminalia')) return;
+        const existingSpdPct = ally.buffs.find((b) => b.key === 'speed_up_pct');
+        if (existingSpdPct) {
+          existingSpdPct.turnsLeft = 2;
+          existingSpdPct.pct = 0.25;
+          existingSpdPct.label = '+25% SPD';
+        } else {
+          ally.buffs.push({
+            id: `buf-${uidSuffix()}`,
+            key: 'speed_up_pct',
+            label: '+25% SPD',
+            pct: 0.25,
+            turnsLeft: 2,
+          });
+        }
+
+        const existingAtk20 = ally.buffs.find((b) => b.key === 'atk_up_20');
+        if (existingAtk20) {
+          existingAtk20.turnsLeft = 2;
+          existingAtk20.pct = 0.2;
+        } else {
+          ally.buffs.push({
+            id: `buf-${uidSuffix()}`,
+            key: 'atk_up_20',
+            label: '+20% ATK (Next)',
+            pct: 0.2,
+            turnsLeft: 2,
+            consumeOnAttack: true,
+          });
+        }
+
+        addUltimateGauge(ally, 40); // +2 Astral Energy (+40% Ultimate Gauge)
+        events.push({
+          type: 'buff',
+          targetUid: ally.uid,
+          label: '+25% SPD • +2 Energy',
+        });
+      });
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `[ULTIMATE] Karin mengaktifkan Overdrive Relay (+25% SPD 2 ronde, +2 Astral Energy [+40% ULT], & +20% ATK aksi berikutnya untuk seluruh tim)!`,
+        'ultimate'
+      );
+      break;
+    }
+
+    case 'cataclysmic_cleave': {
+      // Ryan: Cataclysmic Cleave (185% ATK tembus 50% Shield target utama + 85% ATK splash ke sebelahnya)
+      const target =
+        aliveEnemies.find((u) => u.uid === targetUid) ||
+        [...aliveEnemies].sort((a, b) => b.shield - a.shield || b.hp - a.hp)[0];
+
+      if (target) {
+        const mainMult = target.shield > 0 || target.maxHp > caster.maxHp ? 1.25 : 1;
+        const mainDmg = Math.round(atk * 1.85 * mainMult);
+        const adjacentEnemies = getAliveUnits(oppState).filter(
+          (u) =>
+            u.uid !== target.uid &&
+            Math.abs(u.slot - target.slot) === 1 &&
+            !hasDebuff(u, 'terminalia')
+        );
+
+        applyDamage(next, target, mainDmg, {
+          attackerUnit: caster,
+          shieldPierceRatio: 0.5,
+          isSingleTarget: true,
+          events,
+          label: 'Cataclysmic Cleave',
+        });
+
+        adjacentEnemies.forEach((adj) => {
+          const adjMult = adj.shield > 0 || adj.maxHp > caster.maxHp ? 1.25 : 1;
+          const splashDmg = Math.round(atk * 0.85 * adjMult);
+          applyDamage(next, adj, splashDmg, {
+            attackerUnit: caster,
+            isSingleTarget: false,
+            events,
+            label: 'Cataclysmic Splash',
+          });
+        });
+
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `[ULTIMATE] Ryan menghantam ${target.name} dengan Cataclysmic Cleave (185% ATK, tembus 50% Shield)${adjacentEnemies.length > 0 ? ` & 85% ATK splash ke ${adjacentEnemies.map((u) => u.name).join(' & ')}` : ''}!`,
+          'ultimate'
+        );
+      }
+      break;
+    }
+
     default:
       break;
+  }
+
+  if (hadAtkUp20 && caster.alive && caster.ultimate.effectKey !== 'overdrive_relay') {
+    caster.buffs = caster.buffs.filter((b) => b.key !== 'atk_up_20');
   }
 
   const outcome = checkMatchOutcome(next);
@@ -1817,10 +2191,12 @@ export function resolveSingleClashActor(state, actorUid) {
     return { state: next, skipped: true, events };
   }
 
+  const terminaliaDebuff = actor.debuffs.find((d) => d.key === 'terminalia');
   const bindingDebuff = actor.debuffs.find((d) => d.key === 'mugen_binding');
   const lockdownDebuff = actor.debuffs.find((d) => d.key === 'spatial_lockdown');
-  const fullSkipReason =
-    lockdownDebuff && (lockdownDebuff.potency ?? 1) >= 1
+  const fullSkipReason = terminaliaDebuff
+    ? 'Terminalia'
+    : lockdownDebuff && (lockdownDebuff.potency ?? 1) >= 1
       ? 'Spatial Lockdown'
       : bindingDebuff && (bindingDebuff.potency ?? 1) >= 1
         ? 'Mugen Binding'
@@ -1848,7 +2224,9 @@ export function resolveSingleClashActor(state, actorUid) {
   const hasOverclock = hasBuff(actor, 'overclock');
 
   for (let s = 0; s < strikes; s += 1) {
-    const aliveEnemies = getAliveUnits(next[oppSide]);
+    const aliveEnemies = getAliveUnits(next[oppSide]).filter(
+      (e) => !hasDebuff(e, 'terminalia')
+    );
     if (aliveEnemies.length === 0 || !actor.alive) break;
 
     // Cek Taunt Beacon terlebih dahulu
@@ -1860,6 +2238,9 @@ export function resolveSingleClashActor(state, actorUid) {
     let rawDmg = Math.round(getEffectiveAtk(actor) * reducedBindMult);
     if (actor.id === 'kaito' && target.hp / target.maxHp < 0.5) {
       rawDmg = Math.round(rawDmg * 1.35);
+    }
+    if (actor.id === 'ryan' && (target.shield > 0 || target.maxHp > actor.maxHp)) {
+      rawDmg = Math.round(rawDmg * 1.25);
     }
 
     const hitRes = applyDamage(next, target, rawDmg, {
@@ -1906,6 +2287,11 @@ export function resolveSingleClashActor(state, actorUid) {
         );
       }
     }
+  }
+
+  // Konsumsi buff sekali pakai aksi berikutnya (mis. Overdrive Relay +20% ATK)
+  if (actor.alive) {
+    actor.buffs = actor.buffs.filter((b) => !b.consumeOnAttack);
   }
 
   // Recoil SHOE Overclock (10% Max HP setelah menyerang)
@@ -1974,14 +2360,45 @@ export function resolveEndTurnPhase(state) {
 
     unit.infinityDebuffBlockedThisTurn = false;
 
-    // Kurangi durasi Buff & Debuff
-    unit.buffs = unit.buffs
-      .map((b) => ({ ...b, turnsLeft: b.turnsLeft - 1 }))
-      .filter((b) => b.turnsLeft > 0);
+    // Kurangi durasi Buff & Debuff (lepas sisa timed_shield jika kedaluwarsa)
+    const nextBuffs = [];
+    for (const b of unit.buffs) {
+      const nextTurns = b.turnsLeft - 1;
+      if (nextTurns > 0) {
+        nextBuffs.push({ ...b, turnsLeft: nextTurns });
+      } else if (b.key === 'timed_shield' && (b.amount || 0) > 0 && unit.shield > 0) {
+        unit.shield = Math.max(0, unit.shield - b.amount);
+      }
+    }
+    unit.buffs = nextBuffs;
 
     unit.debuffs = unit.debuffs
       .map((d) => ({ ...d, turnsLeft: d.turnsLeft - 1 }))
       .filter((d) => d.turnsLeft > 0);
+  }
+
+  // Trigger Pasif Aileen (Benediction of Dawn) di setiap akhir ronde
+  for (const sideKey of ['player', 'ai']) {
+    const sideAlive = getAliveUnits(next[sideKey]);
+    const aileen = sideAlive.find(
+      (u) => u.id === 'aileen' && !hasDebuff(u, 'terminalia')
+    );
+    if (!aileen) continue;
+    const healCandidates = sideAlive.filter((u) => !hasDebuff(u, 'terminalia'));
+    if (healCandidates.length === 0) continue;
+    const lowestAlly = [...healCandidates].sort(
+      (a, b) => a.hp / a.maxHp - b.hp / b.maxHp
+    )[0];
+    const healAmt = Math.round(aileen.maxHp * 0.12);
+    const actual = applyHeal(next, lowestAlly, healAmt, events, 'Benediction of Dawn');
+    if (actual > 0) {
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `Pasif Aileen (Benediction of Dawn): memulihkan +${actual} HP ke ${lowestAlly.name}!`,
+        'buff'
+      );
+    }
   }
 
   const outcome = checkMatchOutcome(next);
@@ -2121,49 +2538,72 @@ export function planAiAction(state) {
   const playerUnits = getAliveUnits(state.player);
   if (aiUnits.length === 0 || playerUnits.length === 0) return null;
 
-  // 1. Prioritas: Ultimate yang sudah 100% dan tidak tersegel
+  // 1. Prioritas: Ultimate yang sudah 100% dan tidak tersegel / Terminalia
   const readyUlt = aiUnits.find(
-    (u) => u.ultimateGauge >= 100 && !hasDebuff(u, 'spatial_lockdown')
+    (u) =>
+      u.ultimateGauge >= 100 &&
+      !hasDebuff(u, 'spatial_lockdown') &&
+      !hasDebuff(u, 'terminalia')
   );
+  const targetablePlayers = playerUnits.filter((u) => !hasDebuff(u, 'terminalia'));
   if (readyUlt) {
     let targetUid = null;
     if (readyUlt.ultimate.targetType === 'single_enemy') {
+      const ultPool =
+        readyUlt.ultimate.effectKey === 'terminalia'
+          ? targetablePlayers.length > 0
+            ? targetablePlayers
+            : playerUnits
+          : targetablePlayers;
       const sorted =
-        readyUlt.ultimate.effectKey === 'sword_of_extermination'
-          ? [...playerUnits].sort(
+        readyUlt.ultimate.effectKey === 'terminalia'
+          ? [...ultPool].sort(
               (a, b) =>
-                b.shield - a.shield ||
-                b.buffs.length + b.debuffs.length - (a.buffs.length + a.debuffs.length) ||
-                b.hp - a.hp
+                b.ultimateGauge - a.ultimateGauge ||
+                getEffectiveAtk(b) - getEffectiveAtk(a)
             )
-          : readyUlt.ultimate.effectKey === 'zaphkiel_yud_bet'
-            ? [...playerUnits].sort(
-                (a, b) => b.ultimateGauge - a.ultimateGauge || a.hp - b.hp
+          : readyUlt.ultimate.effectKey === 'sword_of_extermination'
+            ? [...ultPool].sort(
+                (a, b) =>
+                  b.shield - a.shield ||
+                  b.buffs.length + b.debuffs.length - (a.buffs.length + a.debuffs.length) ||
+                  b.hp - a.hp
               )
-            : readyUlt.ultimate.effectKey === 'halvanhelev_last_sword'
-              ? [...playerUnits].sort((a, b) => {
-                  const aAdj = playerUnits.filter(
-                    (u) => u.uid !== a.uid && Math.abs(u.slot - a.slot) === 1
-                  ).length;
-                  const bAdj = playerUnits.filter(
-                    (u) => u.uid !== b.uid && Math.abs(u.slot - b.slot) === 1
-                  ).length;
-                  if (bAdj !== aAdj) return bAdj - aAdj;
-                  return b.shield - a.shield || a.hp - b.hp;
-                })
-              : [...playerUnits].sort((a, b) => a.hp - b.hp);
+            : readyUlt.ultimate.effectKey === 'zaphkiel_yud_bet'
+              ? [...ultPool].sort(
+                  (a, b) => b.ultimateGauge - a.ultimateGauge || a.hp - b.hp
+                )
+              : readyUlt.ultimate.effectKey === 'halvanhelev_last_sword' ||
+                  readyUlt.ultimate.effectKey === 'cataclysmic_cleave'
+                ? [...ultPool].sort((a, b) => {
+                    const aAdj = ultPool.filter(
+                      (u) => u.uid !== a.uid && Math.abs(u.slot - a.slot) === 1
+                    ).length;
+                    const bAdj = ultPool.filter(
+                      (u) => u.uid !== b.uid && Math.abs(u.slot - b.slot) === 1
+                    ).length;
+                    if (bAdj !== aAdj) return bAdj - aAdj;
+                    return b.shield - a.shield || a.hp - b.hp;
+                  })
+                : [...ultPool].sort((a, b) => a.hp - b.hp);
       targetUid = sorted[0]?.uid ?? null;
     } else if (readyUlt.ultimate.targetType === 'two_enemies') {
-      const sorted = [...playerUnits].sort(
+      const sorted = [...targetablePlayers].sort(
         (a, b) => getEffectiveAtk(b) - getEffectiveAtk(a)
       );
       targetUid = sorted[0]?.uid ?? null;
     }
-    return {
-      type: 'ULTIMATE',
-      casterUid: readyUlt.uid,
-      targetUid,
-    };
+    if (
+      (readyUlt.ultimate.targetType !== 'single_enemy' &&
+        readyUlt.ultimate.targetType !== 'two_enemies') ||
+      targetUid
+    ) {
+      return {
+        type: 'ULTIMATE',
+        casterUid: readyUlt.uid,
+        targetUid,
+      };
+    }
   }
 
   // 2. Pilih kartu yang mampu dibayar AP AI
@@ -2172,10 +2612,12 @@ export function planAiAction(state) {
   );
   if (playableCards.length === 0) return null;
 
-  const buffableAiUnits = aiUnits.filter((u) => u.id !== 'gojo');
-  const lowestAi = [...aiUnits].sort(
-    (a, b) => a.hp / a.maxHp - b.hp / b.maxHp
-  )[0];
+  const buffableAiUnits = aiUnits.filter(
+    (u) => u.id !== 'gojo' && !hasDebuff(u, 'terminalia')
+  );
+  const lowestAi = [...aiUnits]
+    .filter((u) => !hasDebuff(u, 'terminalia'))
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
   const lowestBuffableAi = [...buffableAiUnits].sort(
     (a, b) => a.hp / a.maxHp - b.hp / b.maxHp
   )[0];
@@ -2186,13 +2628,13 @@ export function planAiAction(state) {
     .filter((u) => u.ultimateGauge < 100)
     .sort((a, b) => b.ultimateGauge - a.ultimateGauge)[0];
 
-  const highestPlayerThreat = [...playerUnits].sort(
+  const highestPlayerThreat = [...targetablePlayers].sort(
     (a, b) => getEffectiveAtk(b) - getEffectiveAtk(a)
   )[0];
-  const highestHpPctPlayer = [...playerUnits].sort(
+  const highestHpPctPlayer = [...targetablePlayers].sort(
     (a, b) => b.hp / b.maxHp - a.hp / a.maxHp
   )[0];
-  const buffedPlayer = playerUnits.find(
+  const buffedPlayer = targetablePlayers.find(
     (u) => u.buffs.length > 0 || u.shield > 0 || u.ultimateGauge >= 60
   );
 
@@ -2233,6 +2675,7 @@ export function planAiAction(state) {
         targets = { targetUid: highestAtkBuffableAi.uid };
       }
     } else if (card.category === 'DEBUFF') {
+      if (targetablePlayers.length === 0) continue;
       if (card.effectKey === 'strip_buffs_shield_ult_30') {
         if (!buffedPlayer) {
           score = 22;
@@ -2248,7 +2691,7 @@ export function planAiAction(state) {
         score = 68;
         targets = { targetUid: highestHpPctPlayer.uid };
       } else if (card.effectKey === 'force_ally_focus_target') {
-        const fragilePlayer = [...playerUnits].sort((a, b) => a.hp - b.hp)[0];
+        const fragilePlayer = [...targetablePlayers].sort((a, b) => a.hp - b.hp)[0];
         score = 66;
         targets = { targetUid: fragilePlayer.uid };
       } else {
@@ -2257,6 +2700,7 @@ export function planAiAction(state) {
       }
     } else if (card.category === 'CHAOS') {
       if (card.effectKey === 'swap_hp_percent') {
+        if (!lowestAi || !highestHpPctPlayer) continue;
         const aiPct = lowestAi.hp / lowestAi.maxHp;
         const playerPct = highestHpPctPlayer.hp / highestHpPctPlayer.maxHp;
         if (playerPct - aiPct < 0.15) continue; // Hanya swap kalau menguntungkan AI

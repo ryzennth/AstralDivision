@@ -27,6 +27,7 @@ import {
   playCardSelect,
   playCardDrop,
 } from '../utils/soundFx.js';
+import CharacterArt from './CharacterArt.jsx';
 
 export default function SquadDraft({
   mode = 'solo',
@@ -382,8 +383,10 @@ export default function SquadDraft({
           {visibleRoster.map((char) => {
             const isOwned = ownedCharacters.includes(char.id);
             const isSelected = selectedIds.includes(char.id);
-            const isAnotherDim =
-              char.origin === 'Outer Rift' || char.origin === 'Another Dimension';
+            const isLimitedBannerChar =
+              char.pool === 'limited' ||
+              char.origin === 'Outer Rift' ||
+              char.origin === 'Another Dimension';
             const el = ELEMENTS[char.element];
             const obtainLabel = getCharacterObtainLabel(char);
             const disabled =
@@ -405,24 +408,26 @@ export default function SquadDraft({
                       ? 'cursor-not-allowed border-white/5 bg-[#0A0E17]/80 opacity-75'
                       : disabled
                         ? 'cursor-not-allowed border-white/10 bg-[#111827] opacity-45'
-                        : isAnotherDim
+                        : isLimitedBannerChar
                           ? 'cursor-pointer border-amber-400/35 bg-[#111827] hover:border-amber-400/70'
                           : 'cursor-pointer border-white/10 bg-[#111827] hover:border-cyan-400/50'
                 }`}
               >
                 <div className="relative flex h-full w-full flex-col justify-between gap-2 sm:gap-2.5">
-                  {isAnotherDim && (
+                  {isLimitedBannerChar && (
                     <div className="flex items-center justify-between rounded border border-amber-400/35 bg-amber-500/10 px-2 py-0.5">
                       <span className="truncate font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-amber-300 sm:text-[9.5px]">
-                        // {char.origin?.toUpperCase()} • S-LIMITED
+                        // {(char.origin || 'ASTRAL DIVISION').toUpperCase()} • S-LIMITED
                       </span>
                     </div>
                   )}
                   {/* 1:1 Portrait Artwork with Dark Vignette */}
                   <div className="relative aspect-square w-full overflow-hidden rounded-xs border border-white/10 bg-slate-950">
-                    <img
+                    <CharacterArt
                       src={char.portrait}
                       alt={char.name}
+                      name={char.name}
+                      ambientColor={char.ambientColor}
                       className={`h-full w-full object-cover object-top ${
                         !isOwned ? 'grayscale contrast-75 brightness-75' : ''
                       }`}

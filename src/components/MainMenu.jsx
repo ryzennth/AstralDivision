@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   Bot,
   Check,
   CheckCircle2,
-  Clock,
   Coins,
   Copy,
   Gem,
@@ -34,10 +33,9 @@ import {
 } from '../data/characters.js';
 import {
   APP_VERSION_LABEL,
+  BANNER_DURATION_BADGE,
   EVENT_QUESTS_CONFIG,
-  EVENT_TITLE,
   areAllEventQuestsComplete,
-  getEventCountdown,
 } from '../engine/gachaEngine.js';
 import {
   isSoundMuted,
@@ -49,6 +47,7 @@ import {
 import { generateRoomCode, normalizeRoomCode } from '../engine/pvpSync.js';
 import SummonScreen from './SummonScreen.jsx';
 import { EventQuestPanel } from './EventQuestModal.jsx';
+import CharacterArt from './CharacterArt.jsx';
 
 const MENU_TABS = [
   { id: 'arena', label: 'Arena', icon: Swords },
@@ -81,12 +80,6 @@ export default function MainMenu({
   const [copied, setCopied] = useState(false);
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [refreshing, setRefreshing] = useState(false);
-  const [countdown, setCountdown] = useState(() => getEventCountdown());
-
-  useEffect(() => {
-    const id = setInterval(() => setCountdown(getEventCountdown()), 60000);
-    return () => clearInterval(id);
-  }, []);
 
   const ownedCharacters = player.ownedCharacters || STARTER_CHARACTER_IDS;
   const resolvedActiveSquad = (() => {
@@ -279,8 +272,8 @@ export default function MainMenu({
               </div>
 
               <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-amber-300">
-                <Clock className="h-3 w-3" />
-                {EVENT_TITLE}: {countdown.ended ? 'Berakhir' : `${countdown.days}H ${countdown.hours}J`}
+                <Sparkles className="h-3 w-3" />
+                {BANNER_DURATION_BADGE}
               </span>
             </div>
           </header>
@@ -353,10 +346,11 @@ export default function MainMenu({
                         className="overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17] p-1.5"
                       >
                         <div className="relative aspect-square overflow-hidden rounded">
-                          <img
+                          <CharacterArt
                             src={char.portrait}
                             alt={char.name}
-                            className="h-full w-full object-cover object-top"
+                            name={char.name}
+                            ambientColor={char.ambientColor}
                           />
                           <span
                             className={`absolute left-1 top-1 rounded border px-1 font-mono text-[7.5px] font-bold ${el.badgeClass}`}
@@ -559,9 +553,11 @@ export default function MainMenu({
                       }`}
                     >
                       <div className="relative aspect-square w-full overflow-hidden rounded-md border border-white/10">
-                        <img
+                        <CharacterArt
                           src={char.portrait}
                           alt={char.name}
+                          name={char.name}
+                          ambientColor={char.ambientColor}
                           className={`h-full w-full object-cover object-top ${
                             !isOwned ? 'grayscale brightness-75' : ''
                           }`}

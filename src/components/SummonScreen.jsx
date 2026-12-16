@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ArrowLeft,
-  Clock,
   Coins,
   Gem,
   Plus,
@@ -16,6 +15,7 @@ import {
   getCharacterById,
 } from '../data/characters.js';
 import {
+  BANNER_DURATION_BADGE,
   BANNERS,
   DUPLICATE_S_SHARD_BONUS,
   EVENT_TITLE,
@@ -25,7 +25,6 @@ import {
   TICKET_COST_PRISMS,
   TICKET_COST_SHARDS,
   getBannerById,
-  getEventCountdown,
 } from '../engine/gachaEngine.js';
 import {
   playCardDrop,
@@ -33,6 +32,7 @@ import {
   playMenuHover,
   playUltimate,
 } from '../utils/soundFx.js';
+import CharacterArt from './CharacterArt.jsx';
 
 export default function SummonScreen({
   player,
@@ -43,21 +43,22 @@ export default function SummonScreen({
   onBackToMenu,
 }) {
   const [activeBannerId, setActiveBannerId] = useState(BANNERS[0].id);
+  const [previewCharId, setPreviewCharId] = useState(null);
   const [ticketType, setTicketType] = useState('f2p');
-  const [countdown, setCountdown] = useState(() => getEventCountdown());
   const [pullResults, setPullResults] = useState(null);
   const [errorBanner, setErrorBanner] = useState('');
   const [infoBanner, setInfoBanner] = useState('');
 
-  useEffect(() => {
-    const timer = setInterval(() => setCountdown(getEventCountdown()), 60000);
-    return () => clearInterval(timer);
-  }, []);
-
   const banner = getBannerById(activeBannerId);
-  const featuredChar = banner.featuredId
-    ? getCharacterById(banner.featuredId)
-    : null;
+  const multiFeaturedChars = Array.isArray(banner.featuredIds)
+    ? banner.featuredIds.map((id) => getCharacterById(id)).filter(Boolean)
+    : [];
+  const featuredChar =
+    multiFeaturedChars.length > 0
+      ? multiFeaturedChars.find((c) => c.id === previewCharId) || multiFeaturedChars[0]
+      : banner.featuredId
+        ? getCharacterById(banner.featuredId)
+        : null;
 
   const isLimited = banner.type === 'limited';
   const currentPity = isLimited
@@ -127,10 +128,8 @@ export default function SummonScreen({
                   Astral Resonance Summon
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                  <Clock className="h-3 w-3" />
-                  {countdown.ended
-                    ? 'Event Berakhir'
-                    : `Sisa ${countdown.days} Hari ${countdown.hours} Jam`}
+                  <Sparkles className="h-3 w-3" />
+                  {BANNER_DURATION_BADGE}
                 </span>
               </div>
             </div>
@@ -163,8 +162,8 @@ export default function SummonScreen({
         </header>
       )}
 
-      {/* 3 Banner Selector Tabs */}
-      <div className="grid grid-cols-3 gap-2">
+      {/* 5 Banner Selector Tabs */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {BANNERS.map((b) => {
           const selected = b.id === activeBannerId;
           return (
@@ -175,6 +174,7 @@ export default function SummonScreen({
               onClick={() => {
                 playCardSelect();
                 setActiveBannerId(b.id);
+                setPreviewCharId(b.featuredIds?.[0] || b.featuredId || null);
                 setErrorBanner('');
                 setInfoBanner('');
               }}
@@ -192,13 +192,11 @@ export default function SummonScreen({
                     b.type === 'limited' ? 'text-amber-300' : 'text-cyan-300'
                   }`}
                 >
-                  {b.type === 'limited' ? 'LIMITED BANNER' : 'STANDARD BANNER'}
+                  {b.type === 'limited' ? 'LIMITED' : 'STANDARD'}
                 </span>
-                {selected && (
-                  <span className="hidden font-mono text-[9px] text-slate-400 sm:inline">
-                    {countdown.days}H {countdown.hours}J
-                  </span>
-                )}
+                <span className="hidden truncate font-mono text-[8px] text-slate-400 sm:inline">
+                  {b.type === 'limited' ? 'PERMANENT' : 'OG POOL'}
+                </span>
               </div>
               <span className="mt-0.5 block truncate font-display text-xs font-bold sm:text-sm">
                 {b.shortTitle}
@@ -215,9 +213,11 @@ export default function SummonScreen({
           {featuredChar ? (
             <>
               <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17]">
-                <img
+                <CharacterArt
                   src={featuredChar.ultimateArt}
                   alt={featuredChar.name}
+                  name={featuredChar.name}
+                  ambientColor={featuredChar.ambientColor}
                   className="h-full w-full object-cover object-center"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0A0E17] via-black/35 to-transparent" />
@@ -225,8 +225,11 @@ export default function SummonScreen({
                   <span className="rounded bg-amber-400 px-2 py-0.5 font-mono text-[10px] font-black text-slate-950">
                     S-LIMITED RATE UP
                   </span>
+                  <span className="rounded border border-amber-400/40 bg-[#0A0E17]/85 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                    {banner.durationBadge || BANNER_DURATION_BADGE}
+                  </span>
                   <span className="rounded border border-white/20 bg-[#0A0E17]/85 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200">
-                    OUTER RIFT
+                    {(featuredChar.origin || 'ASTRAL DIVISION').toUpperCase()}
                   </span>
                   {(player.ownedCharacters || []).includes(featuredChar.id) && (
                     <span className="rounded border border-emerald-400/50 bg-emerald-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
@@ -243,6 +246,47 @@ export default function SummonScreen({
                   </h2>
                 </div>
               </div>
+
+              {multiFeaturedChars.length > 1 && (
+                <div className="mt-3 grid grid-cols-4 gap-2">
+                  {multiFeaturedChars.map((spirit) => {
+                    const activeSpirit = spirit.id === featuredChar.id;
+                    const spiritOwned = (player.ownedCharacters || []).includes(spirit.id);
+                    return (
+                      <button
+                        key={spirit.id}
+                        type="button"
+                        onClick={() => {
+                          playCardSelect();
+                          setPreviewCharId(spirit.id);
+                        }}
+                        className={`cursor-pointer overflow-hidden rounded-lg border p-1.5 text-left transition ${
+                          activeSpirit
+                            ? 'border-amber-400 bg-[#182032]'
+                            : 'border-white/10 bg-[#0A0E17] hover:border-white/25'
+                        }`}
+                      >
+                        <div className="relative aspect-square overflow-hidden rounded">
+                          <CharacterArt
+                            src={spirit.portrait}
+                            alt={spirit.name}
+                            name={spirit.name}
+                            ambientColor={spirit.ambientColor}
+                          />
+                          {spiritOwned && (
+                            <span className="absolute bottom-0.5 left-0.5 rounded bg-emerald-500/90 px-1 font-mono text-[7px] font-black text-slate-950">
+                              OWNED
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 truncate text-center font-display text-[10px] font-bold text-white">
+                          {spirit.name.split(' ')[0]}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="mt-4 space-y-2.5">
                 <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
@@ -263,6 +307,10 @@ export default function SummonScreen({
                   </div>
                 </div>
                 <p className="rounded-lg border border-white/10 bg-[#0A0E17] px-3 py-2 text-xs text-slate-300">
+                  <span className="font-mono font-bold text-cyan-300">PASIF:</span>{' '}
+                  {featuredChar.passiveDesc}
+                </p>
+                <p className="rounded-lg border border-white/10 bg-[#0A0E17] px-3 py-2 text-xs text-slate-300">
                   <span className="font-mono font-bold text-amber-300">
                     ULT — {featuredChar.ultimate.name}:
                   </span>{' '}
@@ -274,7 +322,7 @@ export default function SummonScreen({
             <>
               <div>
                 <span className="rounded border border-cyan-400/40 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-                  PERMANENT STANDARD POOL
+                  {banner.durationBadge || 'PERMANENT STANDARD POOL'}
                 </span>
                 <h2 className="mt-1.5 font-display text-2xl font-bold text-white sm:text-3xl">
                   {banner.name}
@@ -284,7 +332,7 @@ export default function SummonScreen({
                 </p>
               </div>
 
-              <div className="mt-4 grid grid-cols-4 gap-2">
+              <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {STANDARD_S_POOL.map((char) => {
                   const owned = (player.ownedCharacters || []).includes(char.id);
                   const el = ELEMENTS[char.element];
@@ -294,10 +342,11 @@ export default function SummonScreen({
                       className="overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17] p-1.5"
                     >
                       <div className="relative aspect-square overflow-hidden rounded">
-                        <img
+                        <CharacterArt
                           src={char.portrait}
                           alt={char.name}
-                          className="h-full w-full object-cover object-top"
+                          name={char.name}
+                          ambientColor={char.ambientColor}
                         />
                         <span
                           className={`absolute right-1 top-1 rounded border px-1 font-mono text-[8px] font-bold ${el.badgeClass}`}
@@ -589,10 +638,11 @@ export default function SummonScreen({
                     {isS && char ? (
                       <>
                         <div className="relative aspect-square overflow-hidden rounded border border-amber-400/40">
-                          <img
+                          <CharacterArt
                             src={char.portrait}
                             alt={char.name}
-                            className="h-full w-full object-cover object-top"
+                            name={char.name}
+                            ambientColor={char.ambientColor}
                           />
                           <span className="absolute left-1 top-1 rounded bg-amber-400 px-1.5 py-0 font-mono text-[9px] font-black text-slate-950">
                             S-RANK

@@ -21,9 +21,11 @@ import {
   RefreshCw,
   ArrowDownWideNarrow,
   HelpCircle,
+  Ban,
 } from 'lucide-react';
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
 import { CARD_CATEGORIES } from '../data/cards.js';
+import CharacterArt from './CharacterArt.jsx';
 import FloatingCombatText from './FloatingCombatText.jsx';
 import UltimateCutIn, { ULTIMATE_CUTIN_DURATION_MS } from './UltimateCutIn.jsx';
 import ActionCard, { FannedCardBody } from './ActionCard.jsx';
@@ -48,6 +50,7 @@ import {
   executeHostAuthoritativeAction,
   getEffectiveApCost,
   getEffectiveAtk,
+  getEffectiveSpeed,
   hasDebuff,
   playCard,
   activateUltimate,
@@ -111,6 +114,26 @@ const STATUS_META = {
     icon: ArrowDownWideNarrow,
     cls: 'border-orange-400/50 bg-orange-500/20 text-orange-200',
   },
+  terminalia: {
+    label: 'Terminalia',
+    icon: Ban,
+    cls: 'border-amber-300/75 bg-amber-950/75 text-amber-200',
+  },
+  speed_up_pct: {
+    label: '+25% SPD',
+    icon: Zap,
+    cls: 'border-cyan-400/55 bg-cyan-500/20 text-cyan-200',
+  },
+  atk_up_20: {
+    label: '+20% ATK',
+    icon: Flame,
+    cls: 'border-amber-400/55 bg-amber-500/20 text-amber-200',
+  },
+  timed_shield: {
+    label: 'Covenant SHD',
+    icon: Shield,
+    cls: 'border-sky-400/55 bg-sky-500/20 text-sky-200',
+  },
 };
 
 function TacticalUnitCard({
@@ -135,13 +158,15 @@ function TacticalUnitCard({
   const shieldPct = Math.max(0, Math.min(100, (unit.shield / unit.maxHp) * 100));
   const effectiveAtk = getEffectiveAtk(unit);
   const isSealed = hasDebuff(unit, 'spatial_lockdown');
+  const isTerminalia = hasDebuff(unit, 'terminalia');
   const ultReady =
     isPlayerSide &&
     unit.alive &&
     unit.ultimateGauge >= 100 &&
     !isSealed &&
+    !isTerminalia &&
     canUseUltimate;
-  const isUltFull = unit.alive && unit.ultimateGauge >= 100 && !isSealed;
+  const isUltFull = unit.alive && unit.ultimateGauge >= 100 && !isSealed && !isTerminalia;
   const isAnotherDimension =
     unit.origin === 'Outer Rift' || unit.origin === 'Another Dimension';
 
@@ -228,14 +253,21 @@ function TacticalUnitCard({
 
           {/* 1:1 Portrait */}
           <div className="relative aspect-square w-full max-h-[52px] shrink-0 self-center overflow-hidden rounded-xs border border-white/15 bg-slate-950 sm:h-11 sm:w-11 sm:max-h-none lg:h-full lg:w-auto lg:max-h-[112px] lg:max-w-[92px]">
-            {portraitSrc && (
-              <img
-                src={portraitSrc}
-                alt={unit.name}
-                className="h-full w-full object-cover object-top"
-              />
-            )}
+            <CharacterArt
+              src={portraitSrc}
+              alt={unit.name}
+              name={unit.name}
+              ambientColor={unit.ambientColor}
+              className="h-full w-full object-cover object-top"
+            />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+            {isTerminalia && unit.alive && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/65">
+                <span className="rounded border border-amber-300/70 bg-amber-950/90 px-1 py-0.5 font-mono text-[6.5px] font-black tracking-wider text-amber-200 lg:text-[8px]">
+                  TERMINALIA
+                </span>
+              </div>
+            )}
             <span
               className={`pointer-events-none absolute top-0.5 ${
                 isPlayerSide ? 'left-0.5' : 'right-0.5'
@@ -408,16 +440,20 @@ function TacticalUnitCard({
                   className={`w-full shrink-0 touch-manipulation rounded px-1.5 py-0.5 font-display text-[8px] font-extrabold uppercase tracking-wider transition sm:w-auto lg:px-2 lg:text-[10px] ${
                     ultReady
                       ? 'cursor-pointer bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95'
-                      : isSealed
-                        ? 'cursor-not-allowed border border-purple-500/40 bg-purple-950/40 text-purple-300/80'
-                        : 'cursor-not-allowed border border-white/10 bg-[#0A0E17] text-slate-400'
+                      : isTerminalia
+                        ? 'cursor-not-allowed border border-amber-400/50 bg-amber-950/50 text-amber-200/85'
+                        : isSealed
+                          ? 'cursor-not-allowed border border-purple-500/40 bg-purple-950/40 text-purple-300/80'
+                          : 'cursor-not-allowed border border-white/10 bg-[#0A0E17] text-slate-400'
                   }`}
                 >
-                  {isSealed
-                    ? 'SEAL'
-                    : ultReady
-                      ? '⚡ ULT'
-                      : `${unit.ultimateGauge}%`}
+                  {isTerminalia
+                    ? 'TERM'
+                    : isSealed
+                      ? 'SEAL'
+                      : ultReady
+                        ? '⚡ ULT'
+                        : `${unit.ultimateGauge}%`}
                 </button>
               ) : (
                 <span
@@ -1358,9 +1394,10 @@ export default function DuelTable({
       matchRecordedRef.current = true;
       const isDraw = gameState.winner === 'draw';
       const didWin = !isDraw && gameState.winner === mySide;
-      const usedOgChar = view.bottomTeam.some(
-        (u) => getCharacterById(u.id)?.pool === 'standard'
-      );
+      const usedOgChar = view.bottomTeam.some((u) => {
+        const tmpl = getCharacterById(u.id);
+        return tmpl?.pool === 'standard' || tmpl?.origin === 'Astral Division';
+      });
       recordPlayerMatchResult(playerProfile.id, {
         didWin,
         isDraw,
@@ -1499,9 +1536,11 @@ export default function DuelTable({
       if (!clashRes.skipped) {
         playHit();
         setLungingUid(actorUid);
-        setClashLabel(`${actorBefore.name} (SPD ${actorBefore.speed}) menyerang!`);
+        setClashLabel(`${actorBefore.name} (SPD ${getEffectiveSpeed(actorBefore)}) menyerang!`);
       } else {
-        setClashLabel(`${actorBefore.name} terhenti oleh segel!`);
+        setClashLabel(
+          `${actorBefore.name} terhenti oleh ${hasDebuff(actorBefore, 'terminalia') ? 'Terminalia' : 'segel'}!`
+        );
       }
 
       setGameState(working);
@@ -1908,11 +1947,13 @@ export default function DuelTable({
             className="order-4 grid shrink-0 grid-cols-4 gap-1.5 lg:order-none lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-2"
           >
             {view.bottomTeam.map((unit) => {
+              const isTerminalia = hasDebuff(unit, 'terminalia');
               const targetableForBuff =
-                !isPlayerBusy && isBuffActive && unit.id !== 'gojo';
+                !isPlayerBusy && isBuffActive && unit.id !== 'gojo' && !isTerminalia;
               const targetableForSwap =
                 !isPlayerBusy &&
-                Boolean(pendingSoulSwap && !pendingSoulSwap.allyUid);
+                Boolean(pendingSoulSwap && !pendingSoulSwap.allyUid) &&
+                !isTerminalia;
 
               return (
                 <TacticalUnitCard
@@ -2364,10 +2405,17 @@ export default function DuelTable({
             className="order-2 grid shrink-0 grid-cols-4 gap-1.5 lg:order-none lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-2"
           >
             {view.topTeam.map((unit) => {
-              const targetableForDebuff = !isPlayerBusy && isDebuffActive;
-              const targetableForUlt = !isPlayerBusy && Boolean(pendingUltimateCaster);
+              const isTerminalia = hasDebuff(unit, 'terminalia');
+              const targetableForDebuff =
+                !isPlayerBusy && isDebuffActive && !isTerminalia;
+              const targetableForUlt =
+                !isPlayerBusy &&
+                Boolean(pendingUltimateCaster) &&
+                (!isTerminalia || pendingUltimateCaster?.ultimate?.effectKey === 'terminalia');
               const targetableForSwap =
-                !isPlayerBusy && Boolean(pendingSoulSwap?.allyUid);
+                !isPlayerBusy &&
+                Boolean(pendingSoulSwap?.allyUid) &&
+                !isTerminalia;
 
               return (
                 <TacticalUnitCard

@@ -5,7 +5,8 @@ import {
   getCharacterById,
 } from '../data/characters.js';
 
-export const APP_VERSION_LABEL = 'v1.2 — Exorcist x Sorcerer';
+export const APP_VERSION_LABEL = 'v1.3';
+export const BANNER_DURATION_BADGE = 'PERMANENT // PRE-RELEASE';
 export const EVENT_TITLE = 'Exorcist x Sorcerer';
 export const EVENT_DURATION_DAYS = 40;
 export const EVENT_START_ISO = '2026-12-16T00:00:00+07:00';
@@ -61,37 +62,65 @@ export const TOPUP_PACKAGES = [
 
 export const BANNERS = [
   {
+    id: 'limited_han',
+    name: 'Limited Banner — Han',
+    shortTitle: 'Han',
+    subtitle: 'Eternal Guardian • Astral Division Limited',
+    type: 'limited',
+    featuredId: 'han',
+    durationBadge: BANNER_DURATION_BADGE,
+    accentHex: '#6366f1',
+    secondaryHex: '#f59e0b',
+    desc: 'Rate-Up S-Limited Han (Eternal Guardian). Pity 90 & status Rate Off/On dibagikan ke seluruh Limited Banner.',
+  },
+  {
+    id: 'limited_dal',
+    name: 'Limited Banner — Date A Live',
+    shortTitle: 'Date A Live',
+    subtitle: 'Another Dimension • 4 Spirits Limited',
+    type: 'limited',
+    featuredId: 'kurumi',
+    featuredIds: ['kurumi', 'mio', 'origami', 'tohka'],
+    durationBadge: BANNER_DURATION_BADGE,
+    accentHex: '#a855f7',
+    secondaryHex: '#f43f5e',
+    desc: 'Rate-Up S-Limited Spirit (Kurumi, Mio, Origami, atau Tohka). Pity 90 & status Rate Off/On dibagikan ke seluruh Limited Banner.',
+  },
+  {
     id: 'limited_sukuna',
-    name: 'Limited Banner I — Ryomen Sukuna',
+    name: 'Limited Banner — Ryomen Sukuna',
     shortTitle: 'Sukuna',
     subtitle: 'King of Curses • Outer Rift Limited',
     type: 'limited',
     featuredId: 'sukuna',
+    durationBadge: BANNER_DURATION_BADGE,
     accentHex: '#dc2626',
     secondaryHex: '#f43f5e',
-    desc: 'Rate-Up S-Limited Ryomen Sukuna. Pity 90 dibagikan dengan Banner Gojo Satoru. 50/50 Rate Off mengaktifkan Rate On untuk S-Rank berikutnya.',
+    desc: 'Rate-Up S-Limited Ryomen Sukuna. Pity 90 & status Rate Off/On dibagikan ke seluruh Limited Banner.',
   },
   {
     id: 'limited_gojo',
-    name: 'Limited Banner II — Gojo Satoru',
+    name: 'Limited Banner — Gojo Satoru',
     shortTitle: 'Gojo Satoru',
     subtitle: 'The Honored Anomaly • Outer Rift Limited',
     type: 'limited',
     featuredId: 'gojo',
-    accentHex: '#6366f1',
+    durationBadge: BANNER_DURATION_BADGE,
+    accentHex: '#3b82f6',
     secondaryHex: '#38bdf8',
-    desc: 'Rate-Up S-Limited Gojo Satoru. Pity 90 dibagikan dengan Banner Ryomen Sukuna. 50/50 Rate Off mengaktifkan Rate On untuk S-Rank berikutnya.',
+    desc: 'Rate-Up S-Limited Gojo Satoru. Pity 90 & status Rate Off/On dibagikan ke seluruh Limited Banner.',
   },
   {
     id: 'standard_astral',
     name: 'Standard Banner — Astral Division',
     shortTitle: 'Standard OG',
-    subtitle: '8 Karakter S-Standard Astral Division',
+    subtitle: '11 Karakter S-Standard Astral Division',
     type: 'standard',
     featuredId: null,
+    durationBadge: 'PERMANENT STANDARD POOL',
     accentHex: '#eab308',
     secondaryHex: '#38bdf8',
-    desc: 'Pool permanen berisi seluruh 8 Karakter OG Astral Division (Riku, Hannah, Rihan, Arthur, Laura, Kaito, Reina, Damian). Jaminan S-Rank pada Pity 90.',
+    desc: 'Pool permanen berisi 11 Karakter OG Astral Division (Riku, Hannah, Rihan, Arthur, Laura, Kaito, Reina, Damian, Aileen, Karin, Ryan). Jaminan S-Rank pada Pity 90.',
   },
 ];
 
@@ -267,6 +296,15 @@ export function grantDummyTopUp(progression, packageId) {
   return { ok: true, nextProgression: next, package: pkg };
 }
 
+function pickFeaturedFromBanner(banner) {
+  if (Array.isArray(banner.featuredIds) && banner.featuredIds.length > 0) {
+    const id =
+      banner.featuredIds[Math.floor(Math.random() * banner.featuredIds.length)];
+    return getCharacterById(id);
+  }
+  return getCharacterById(banner.featuredId);
+}
+
 /**
  * Eksekusi gacha pull (1x atau 10x) dengan F2P Ticket (1.6%) atau Paid Ticket (6.6%),
  * Hard Pity 90, 50/50 Rate Off -> Rate On, serta konversi duplikat +320 Astral Shard.
@@ -323,14 +361,14 @@ export function performBannerSummon(
 
       if (banner.type === 'limited') {
         if (guaranteed) {
-          pulledChar = getCharacterById(banner.featuredId);
+          pulledChar = pickFeaturedFromBanner(banner);
           wasGuaranteed = true;
           isRateOff = false;
           guaranteed = false;
         } else {
           const won5050 = Math.random() < 0.5;
           if (won5050) {
-            pulledChar = getCharacterById(banner.featuredId);
+            pulledChar = pickFeaturedFromBanner(banner);
             isRateOff = false;
           } else {
             pulledChar =

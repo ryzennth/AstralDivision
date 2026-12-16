@@ -18,6 +18,7 @@ import {
 } from '../data/characters.js';
 import { CHAOS_CARDS } from '../data/cards.js';
 import { playCardSelect, playMenuHover } from '../utils/soundFx.js';
+import CharacterArt from './CharacterArt.jsx';
 
 const GUIDE_TABS = [
   { id: 'basics', label: 'Dasar & Istilah', icon: BookOpen },
@@ -28,7 +29,7 @@ const GUIDE_TABS = [
 const CHAR_FILTERS = [
   { id: 'all', label: 'Semua' },
   { id: 'standard', label: 'S-Standard [OG]' },
-  { id: 'limited', label: 'S-Limited [Outer Rift]' },
+  { id: 'limited', label: 'S-Limited' },
 ];
 
 const GLOSSARY_ITEMS = [
@@ -54,7 +55,7 @@ const GLOSSARY_ITEMS = [
     title: 'Buff & Debuff',
     tag: 'Status Taktis',
     tone: 'text-amber-300 border-amber-500/30 bg-amber-500/10',
-    desc: 'Buff memperkuat sekutu (Overclock +60% ATK, Double Strike 2x Clash, Mirror Ward pantul debuff). Debuff melemahkan lawan (Mugen Binding skip Clash, Armor Fracture +40% damage, Spirit Sickness racun 15% Max HP, Parasite Tether curi heal, Spatial Lockdown segel aksi & Ultimate).',
+    desc: 'Buff memperkuat sekutu (Overclock +60% ATK, Double Strike 2x Clash, Mirror Ward pantul debuff, Overdrive Relay +25% SPD). Debuff melemahkan lawan (Mugen Binding skip Clash, Armor Fracture +40% damage, Spirit Sickness racun 15% Max HP, Parasite Tether curi heal, Spatial Lockdown segel aksi & Ultimate, Terminalia isolasi penuh 1 ronde).',
   },
   {
     title: 'Chaos Card & Aturan Ronde',
@@ -66,7 +67,7 @@ const GLOSSARY_ITEMS = [
     title: 'Gacha Pity 90, Rate Off/On & Tiket',
     tag: 'Ekonomi & Summon',
     tone: 'text-amber-300 border-amber-500/30 bg-amber-500/10',
-    desc: 'Hard Pity menjamin S-Rank pada tarikan ke-90 (pity Limited dibagikan antara banner Sukuna & Gojo). Jika mendapat S-Rank Non-Featured di banner Limited (50/50 Rate Off), status menjadi Rate On sehingga S-Rank Limited berikutnya dijamin Featured. F2P Ticket (160 Shard) memiliki base rate 1.6%, sedangkan Paid Ticket (160 Prism) mendapat +5% rate menjadi 6.6%. Duplikat S-Rank dikonversi menjadi +320 Astral Shard.',
+    desc: 'Hard Pity menjamin S-Rank pada tarikan ke-90 (pity Limited dibagikan ke seluruh Limited Banner: Han, Date A Live, Sukuna & Gojo). Jika mendapat S-Rank Non-Featured di banner Limited (50/50 Rate Off), status menjadi Rate On sehingga S-Rank Limited berikutnya dijamin Featured. F2P Ticket (160 Shard) memiliki base rate 1.6%, sedangkan Paid Ticket (160 Prism) mendapat +5% rate menjadi 6.6%. Duplikat S-Rank dikonversi menjadi +320 Astral Shard.',
   },
 ];
 
@@ -282,9 +283,11 @@ export default function GuideModal({
                         }`}
                       >
                         <div className="relative aspect-square w-full overflow-hidden rounded-md border border-white/10 bg-[#0A0E17]">
-                          <img
+                          <CharacterArt
                             src={char.portrait}
                             alt={char.name}
+                            name={char.name}
+                            ambientColor={char.ambientColor}
                             className={`h-full w-full object-cover object-top ${
                               !isOwned ? 'opacity-80 grayscale-[35%]' : ''
                             }`}
@@ -336,11 +339,15 @@ export default function GuideModal({
                 {activeDetailChar && (
                   <div className="rounded-lg border border-white/10 bg-[#111827] p-4">
                     <div className="flex items-start gap-3">
-                      <img
-                        src={activeDetailChar.portrait}
-                        alt={activeDetailChar.name}
-                        className="h-20 w-20 shrink-0 rounded-lg border border-white/10 object-cover object-top"
-                      />
+                      <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17]">
+                        <CharacterArt
+                          src={activeDetailChar.portrait}
+                          alt={activeDetailChar.name}
+                          name={activeDetailChar.name}
+                          ambientColor={activeDetailChar.ambientColor}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
@@ -351,7 +358,7 @@ export default function GuideModal({
                             }`}
                           >
                             {activeDetailChar.pool === 'limited'
-                              ? 'S-Limited • Outer Rift'
+                              ? `S-Limited • ${activeDetailChar.origin || 'Exclusive'}`
                               : 'S-Standard • OG'}
                           </span>
                           <span

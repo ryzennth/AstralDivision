@@ -35,7 +35,7 @@ export const ELEMENTS = {
 export const STARTER_CHARACTER_IDS = ['riku-mugen', 'hannah', 'rihan', 'arthur'];
 
 /**
- * Database 15 Karakter Utama (8 Astral Division + 3 Outer Rift + 4 Another Dimension [Upcoming]).
+ * Database 19 Karakter Utama (12 Astral Division + 3 Outer Rift + 4 Another Dimension).
  * Pemain & Enemy masing-masing membawa 4 unit ke arena.
  */
 export const CHARACTERS = [
@@ -273,6 +273,133 @@ export const CHARACTERS = [
     },
   },
   // ==========================================
+  // NEW ASTRAL DIVISION ROSTER (PATCH v1.3)
+  // ==========================================
+  {
+    id: 'han',
+    name: 'Han',
+    title: 'Eternal Guardian',
+    rarity: 'S',
+    pool: 'limited',
+    origin: 'Astral Division',
+    obtainMethod: 'limited_banner',
+    isAvailable: true,
+    portrait: '/portraits/han.jpg',
+    ultimateArt: '/ultimates/han_ult.webp',
+    element: 'ARC',
+    ambientColor: {
+      name: 'Skybreaker Violet',
+      hex: '#6366f1',
+      secondaryHex: '#f59e0b',
+      glowClass: 'shadow-indigo-500/60 text-indigo-300',
+    },
+    maxHp: 2200,
+    baseAtk: 300,
+    speed: 100,
+    passiveKey: 'swordbearer_sunder_sky',
+    passiveDesc:
+      'The Swordbearer Who Sunders the Sky: Ketika lawan mengaktifkan Chaos Card berefek negatif, Han memiliki 50% peluang untuk membalikkan efek negatif tersebut agar mengenai tim lawan sebagai gantinya.',
+    ultimate: {
+      name: 'Terminalia',
+      effectKey: 'terminalia',
+      targetType: 'single_enemy',
+      desc: 'Mengabaikan seluruh efek/pasif/imunitas pada 1 musuh yang ditargetkan dan memberi status Terminalia (1 Ronde): target tidak dapat menyerang, tidak dapat menggunakan Ultimate, dan tidak dapat menerima kartu jenis apapun (serangan, debuff, buff, heal, maupun shield).',
+    },
+  },
+  {
+    id: 'aileen',
+    name: 'Aileen',
+    title: 'Astral Sanctuary',
+    rarity: 'S',
+    pool: 'standard',
+    origin: 'Astral Division',
+    obtainMethod: 'standard_banner',
+    isAvailable: true,
+    portrait: '/portraits/aileen.jpg',
+    ultimateArt: '/ultimates/aileen_ult.webp',
+    element: 'PUR',
+    ambientColor: {
+      name: 'Dawn Sanctuary',
+      hex: '#f59e0b',
+      secondaryHex: '#fde047',
+      glowClass: 'shadow-amber-400/60 text-amber-300',
+    },
+    maxHp: 2850,
+    baseAtk: 190,
+    speed: 115,
+    passiveKey: 'benediction_of_dawn',
+    passiveDesc:
+      'Benediction of Dawn: Di setiap akhir ronde, memulihkan HP rekan satu tim dengan persentase HP terendah sebesar 12% dari Max HP Aileen.',
+    ultimate: {
+      name: 'Covenant of Purity',
+      effectKey: 'covenant_of_purity',
+      targetType: 'all_allies',
+      desc: 'Menghapus seluruh debuff pada semua rekan tim, memulihkan 650 HP ke seluruh rekan tim, dan memberikan Shield 300 selama 2 ronde.',
+    },
+  },
+  {
+    id: 'karin',
+    name: 'Karin',
+    title: 'Chrono Weaver',
+    rarity: 'S',
+    pool: 'standard',
+    origin: 'Astral Division',
+    obtainMethod: 'standard_banner',
+    isAvailable: true,
+    portrait: '/portraits/karin.jpg',
+    ultimateArt: '/ultimates/karin_ult.webp',
+    element: 'TEC',
+    ambientColor: {
+      name: 'Chrono Cyan',
+      hex: '#22d3ee',
+      secondaryHex: '#818cf8',
+      glowClass: 'shadow-cyan-400/60 text-cyan-300',
+    },
+    maxHp: 2350,
+    baseAtk: 245,
+    speed: 140,
+    passiveKey: 'astral_resonance',
+    passiveDesc:
+      'Astral Resonance: Setiap kali kartu aksi digunakan saat Karin bertarung, memberikan +1 Astral Energy (+20% Ultimate Gauge) ke 1 rekan tim acak yang energinya belum penuh.',
+    ultimate: {
+      name: 'Overdrive Relay',
+      effectKey: 'overdrive_relay',
+      targetType: 'all_allies',
+      desc: 'Meningkatkan SPD seluruh tim +25% selama 2 ronde, menambah +2 Astral Energy (+40% Ultimate Gauge) ke seluruh rekan tim, dan memberikan buff +20% ATK pada aksi berikutnya.',
+    },
+  },
+  {
+    id: 'ryan',
+    name: 'Ryan',
+    title: 'Rift Breaker',
+    rarity: 'S',
+    pool: 'standard',
+    origin: 'Astral Division',
+    obtainMethod: 'standard_banner',
+    isAvailable: true,
+    portrait: '/portraits/ryan.jpg',
+    ultimateArt: '/ultimates/ryan_ult.webp',
+    element: 'ABY',
+    ambientColor: {
+      name: 'Rift Breaker Crimson',
+      hex: '#e11d48',
+      secondaryHex: '#f59e0b',
+      glowClass: 'shadow-rose-500/60 text-rose-400',
+    },
+    maxHp: 2700,
+    baseAtk: 295,
+    speed: 112,
+    passiveKey: 'vanguards_resolve',
+    passiveDesc:
+      "Vanguard's Resolve: Kartu serangan Ryan memberikan +25% bonus damage jika target memiliki Shield atau memiliki Max HP lebih tinggi dari Ryan.",
+    ultimate: {
+      name: 'Cataclysmic Cleave',
+      effectKey: 'cataclysmic_cleave',
+      targetType: 'single_enemy',
+      desc: 'Menyerang 1 target utama sebesar 185% ATK (mengabaikan 50% Shield target) serta memberikan 85% ATK splash damage ke musuh yang bersebelahan.',
+    },
+  },
+  // ==========================================
   // OUTER RIFT ANOMALIES (EXORCIST x SORCERER)
   // ==========================================
   {
@@ -376,7 +503,7 @@ export const CHARACTERS = [
     pool: 'limited',
     origin: 'Another Dimension',
     obtainMethod: 'limited_banner',
-    isAvailable: false,
+    isAvailable: true,
     portrait: '/portraits/kurumi.jpeg',
     ultimateArt: '/ultimates/kurumi_ult.webp',
     element: 'ABY',
@@ -407,7 +534,7 @@ export const CHARACTERS = [
     pool: 'limited',
     origin: 'Another Dimension',
     obtainMethod: 'limited_banner',
-    isAvailable: false,
+    isAvailable: true,
     portrait: '/portraits/mio.jpeg',
     ultimateArt: '/ultimates/mio_ult.webp',
     element: 'ARC',
@@ -438,7 +565,7 @@ export const CHARACTERS = [
     pool: 'limited',
     origin: 'Another Dimension',
     obtainMethod: 'limited_banner',
-    isAvailable: false,
+    isAvailable: true,
     portrait: '/portraits/origami.jpeg',
     ultimateArt: '/ultimates/origami_ult.webp',
     element: 'PUR',
@@ -469,7 +596,7 @@ export const CHARACTERS = [
     pool: 'limited',
     origin: 'Another Dimension',
     obtainMethod: 'limited_banner',
-    isAvailable: false,
+    isAvailable: true,
     portrait: '/portraits/tohka.jpeg',
     ultimateArt: '/ultimates/tohka_ult.webp',
     element: 'ARC',
