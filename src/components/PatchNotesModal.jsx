@@ -2,10 +2,10 @@ import { FileText, Sparkles, X } from 'lucide-react';
 import { playCardSelect, playMenuHover } from '../utils/soundFx.js';
 
 const TAG_STYLES = {
-  NEW: 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
-  BALANCE: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
-  SYSTEM: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
-  'UI/UX': 'border-purple-400/50 bg-purple-500/15 text-purple-200',
+  NEW: 'border-[#0184FF]/45 bg-[#0184FF]/15 text-[#60B0FF]',
+  BALANCE: 'border-[#F59E0B]/45 bg-[#F59E0B]/15 text-[#F59E0B]',
+  SYSTEM: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
+  'UI/UX': 'border-sky-400/45 bg-sky-500/15 text-sky-200',
 };
 
 const PATCH_NOTES = [
@@ -90,7 +90,7 @@ const PATCH_NOTES = [
       },
       {
         tag: 'UI/UX',
-        text: 'Perombakan Clean Tactical UI (#0A0E17 / #111827), penambahan Menu Panduan & Codex (3 tab), serta sistem Fanned Card Hand & Drag-to-Table di arena duel.',
+        text: 'Perombakan Clean Tactical UI, penambahan Menu Panduan & Codex (3 tab), serta sistem Fanned Card Hand & Drag-to-Table di arena duel.',
       },
     ],
   },
@@ -125,20 +125,19 @@ export default function PatchNotesModal({ isOpen, onClose }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0A0E17] shadow-2xl"
+        className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#182030] shadow-2xl"
       >
-        {/* Header */}
-        <header className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#111827] px-4 py-3 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#111622] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/15 text-amber-300">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]">
               <FileText className="h-4 w-4" />
             </div>
             <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
-                // ARCHIVE PEMBARUAN SISTEM
+              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#F59E0B]">
+                Archive Pembaruan
               </p>
               <h2 className="font-display text-lg font-bold text-white">
-                Patch Notes • Astral Division
+                Patch Notes · Astral Division
               </h2>
             </div>
           </div>
@@ -150,31 +149,30 @@ export default function PatchNotesModal({ isOpen, onClose }) {
               playCardSelect();
               onClose();
             }}
-            className="cursor-pointer rounded-lg border border-white/10 bg-[#0A0E17] p-2 text-slate-300 transition hover:border-white/25 hover:text-white"
+            className="cursor-pointer rounded-xl border border-white/[0.08] bg-[#090C12] p-2 text-slate-300 transition hover:text-white"
             aria-label="Tutup Patch Notes"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        {/* Timeline Content */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#090C12] p-4 sm:p-5">
           {PATCH_NOTES.map((patch, idx) => (
             <article
               key={patch.version}
-              className={`rounded-xl border p-4 ${
+              className={`rounded-2xl border p-4 ${
                 idx === 0
-                  ? 'border-amber-400/40 bg-[#111827]'
-                  : 'border-white/10 bg-[#111827]/75'
+                  ? 'border-[#F59E0B]/40 bg-[#111622]'
+                  : 'border-white/[0.08] bg-[#111622]'
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded px-2 py-0.5 font-mono text-xs font-black ${
+                    className={`rounded-md px-2 py-0.5 font-mono text-xs font-black ${
                       idx === 0
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'border border-white/15 bg-[#0A0E17] text-cyan-300'
+                        ? 'bg-[#F59E0B] text-slate-950'
+                        : 'border border-white/[0.1] bg-[#090C12] text-[#60B0FF]'
                     }`}
                   >
                     {patch.version}
@@ -184,7 +182,7 @@ export default function PatchNotesModal({ isOpen, onClose }) {
                   </h3>
                 </div>
                 {patch.badge && (
-                  <span className="inline-flex items-center gap-1 rounded border border-cyan-400/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[9.5px] font-bold text-cyan-200">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-[#0184FF]/40 bg-[#0184FF]/15 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#60B0FF]">
                     <Sparkles className="h-3 w-3" />
                     {patch.badge}
                   </span>
@@ -199,7 +197,7 @@ export default function PatchNotesModal({ isOpen, onClose }) {
                 {patch.items.map((item, itemIdx) => (
                   <li
                     key={`${patch.version}-${itemIdx}`}
-                    className="flex items-start gap-2 rounded-lg border border-white/5 bg-[#0A0E17] p-2.5 text-xs leading-relaxed text-slate-200"
+                    className="flex items-start gap-2 rounded-xl border border-white/[0.06] bg-[#090C12] p-2.5 text-xs leading-relaxed text-slate-200"
                   >
                     <span
                       className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-extrabold ${

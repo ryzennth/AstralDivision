@@ -5,29 +5,29 @@ export const CARD_CATEGORIES = {
   BUFF: {
     id: 'BUFF',
     name: 'Buff',
-    theme: 'Biru / Emas',
+    theme: 'Astral Blue',
     targetSide: 'ally',
     accentClass:
-      'border-sky-400/50 bg-gradient-to-br from-sky-950/90 via-slate-900 to-amber-950/40 text-sky-200',
-    badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/40',
+      'border-[#0184FF]/45 bg-[#111622] text-sky-200',
+    badgeClass: 'bg-[#0184FF]/15 text-[#60B0FF] border-[#0184FF]/35',
   },
   DEBUFF: {
     id: 'DEBUFF',
     name: 'Debuff',
-    theme: 'Merah / Ungu',
+    theme: 'Crimson',
     targetSide: 'enemy',
     accentClass:
-      'border-rose-500/50 bg-gradient-to-br from-rose-950/90 via-slate-900 to-purple-950/50 text-rose-200',
-    badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-400/40',
+      'border-rose-500/45 bg-[#111622] text-rose-200',
+    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
   },
   CHAOS: {
     id: 'CHAOS',
-    name: 'Absurd Chaotic Effect',
-    theme: 'Pelangi / Glitch',
+    name: 'Chaos',
+    theme: 'S-Rank Anomaly',
     targetSide: 'board',
     accentClass:
-      'border-fuchsia-400/60 bg-gradient-to-br from-fuchsia-950/80 via-slate-950 to-cyan-950/70 text-fuchsia-100',
-    badgeClass: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/40',
+      'border-[#F59E0B]/55 bg-[#111622] text-amber-100',
+    badgeClass: 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/40',
   },
 };
 

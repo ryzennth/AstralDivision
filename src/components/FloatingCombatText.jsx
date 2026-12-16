@@ -14,16 +14,16 @@ export default function FloatingCombatText({ popups = [] }) {
 
         const toneCls =
           popup.tone === 'heal'
-            ? 'border-emerald-300/80 bg-emerald-950/95 text-emerald-300 shadow-emerald-500/40'
+            ? 'border-emerald-400/70 bg-[#111622]/95 text-emerald-300 shadow-black/70'
             : popup.tone === 'shield'
-              ? 'border-sky-300/80 bg-sky-950/95 text-sky-200 shadow-sky-500/40'
+              ? 'border-[#0184FF]/70 bg-[#111622]/95 text-[#60B0FF] shadow-black/70'
               : popup.tone === 'passive'
-                ? 'border-fuchsia-300/85 bg-[#1b0b2e]/95 text-fuchsia-200 shadow-fuchsia-500/50'
+                ? 'border-purple-400/70 bg-[#182030]/95 text-purple-200 shadow-black/70'
                 : popup.tone === 'chaos'
-                  ? 'border-amber-300/85 bg-fuchsia-950/95 text-amber-200 shadow-fuchsia-500/50'
+                  ? 'border-[#F59E0B]/80 bg-[#182030]/95 text-[#FBBF24] shadow-black/70'
                   : popup.tone === 'buff'
-                    ? 'border-amber-300/80 bg-amber-950/95 text-amber-200 shadow-amber-500/40'
-                    : 'border-rose-400/90 bg-rose-950/95 text-rose-200 shadow-rose-600/50';
+                    ? 'border-[#0184FF]/70 bg-[#182030]/95 text-[#60B0FF] shadow-black/70'
+                    : 'border-rose-400/80 bg-[#182030]/95 text-rose-200 shadow-black/70';
 
         return (
           <div

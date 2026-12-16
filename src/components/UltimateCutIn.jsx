@@ -12,6 +12,7 @@ export const ULTIMATE_CUTIN_DURATION_MS = 2600;
  */
 export default function UltimateCutIn({ character, actorLabel = '' }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [useDefaultArt, setUseDefaultArt] = useState(false);
   const [isVisible, setIsVisible] = useState(Boolean(character));
 
   useEffect(() => {
@@ -45,7 +46,6 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
   const secondary = ambient.secondaryHex || ambient.hex;
   const primaryArtSrc = character.ultimateArt || resolvedDefault.ultimateArt || null;
   const defaultArtSrc = resolvedDefault.fallbackUltimateArt || fallbackMeta?.ultimateArt || null;
-  const [useDefaultArt, setUseDefaultArt] = useState(false);
   const ultimateArtSrc = useDefaultArt ? defaultArtSrc : primaryArtSrc;
   const ultimateInfo = character.ultimate || fallbackMeta?.ultimate || {};
   const ultimateName = ultimateInfo.name || 'ASTRAL BURST';

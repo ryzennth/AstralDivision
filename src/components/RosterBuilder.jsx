@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BookmarkCheck,
   Check,
-  CheckCircle2,
   Edit3,
   GripVertical,
   Lock,
@@ -58,7 +57,7 @@ export default function RosterBuilder({
   const [renameInput, setRenameInput] = useState('');
   const [presetFeedback, setPresetFeedback] = useState('');
 
-  // Skin picker popover/modal
+  // Skin picker modal
   const [skinPickerChar, setSkinPickerChar] = useState(null);
 
   // Pointer drag state (collection -> slot, slot -> slot swap, slot -> outside unequip)
@@ -68,7 +67,6 @@ export default function RosterBuilder({
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
 
-  // Keep slots synced when external selectedIds changes (e.g. Random Squad / Reset)
   useEffect(() => {
     const incoming = (selectedIds || []).filter(Boolean);
     const currentCompact = slotsRef.current.filter(Boolean);
@@ -178,7 +176,6 @@ export default function RosterBuilder({
           commitSlots(curr);
         }
       } else if (source === 'slot' && fromSlotIdx !== null) {
-        // Seret keluar dari slot untuk melepas karakter
         curr[fromSlotIdx] = null;
         playCardSelect();
         commitSlots(curr);
@@ -273,12 +270,12 @@ export default function RosterBuilder({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
       {/* STICKY TOP CONTROL PANEL: Team Presets + 4 Formation Slots + Faction Filter */}
-      <div className="shrink-0 space-y-2 rounded-xl border border-white/10 bg-[#111827] p-2.5 sm:p-3.5">
-        {/* Row 1: Team Presets (3 Slots) + Optional Header Actions */}
+      <section className="shrink-0 space-y-2.5 rounded-2xl border border-white/[0.08] bg-[#111622] p-3 sm:p-4">
+        {/* Row 1: Team Presets + Save + Optional Action */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-0.5 hidden font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:inline">
-              Preset:
+              Preset
             </span>
             {[0, 1, 2].map((idx) => {
               const preset = teamPresets[idx] || {
@@ -297,7 +294,7 @@ export default function RosterBuilder({
                       e.preventDefault();
                       handleConfirmRename(idx);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md border border-cyan-400 bg-[#0A0E17] px-1.5 py-0.5"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#0184FF] bg-[#090C12] px-2 py-0.5"
                   >
                     <input
                       type="text"
@@ -321,21 +318,21 @@ export default function RosterBuilder({
               return (
                 <div
                   key={preset.id}
-                  className={`inline-flex items-center rounded-md border transition ${
+                  className={`inline-flex items-center rounded-lg border transition ${
                     isSelected
-                      ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
-                      : 'border-white/10 bg-[#0A0E17] text-slate-300 hover:border-white/25'
+                      ? 'border-[#0184FF]/60 bg-[#182030] text-white'
+                      : 'border-white/[0.08] bg-[#090C12] text-slate-400 hover:border-white/20 hover:text-slate-200'
                   }`}
                 >
                   <button
                     type="button"
                     disabled={selectionLocked}
                     onClick={() => handleSelectPreset(idx)}
-                    className="cursor-pointer px-2 py-1 font-mono text-[10.5px] font-bold"
+                    className="cursor-pointer px-2.5 py-1 font-mono text-[10.5px] font-bold tabular-nums"
                   >
                     {preset.name}
                     <span className="ml-1 text-[9px] text-slate-400">
-                      ({preset.ids?.length || 0}/4)
+                      {preset.ids?.length || 0}/4
                     </span>
                   </button>
                   <button
@@ -347,7 +344,7 @@ export default function RosterBuilder({
                       setRenameInput(preset.name);
                     }}
                     title="Ubah Nama Preset"
-                    className="cursor-pointer border-l border-white/10 px-1.5 py-1 text-slate-400 hover:text-white"
+                    className="cursor-pointer border-l border-white/[0.08] px-1.5 py-1 text-slate-500 hover:text-white"
                   >
                     <Edit3 className="h-2.5 w-2.5" />
                   </button>
@@ -359,10 +356,10 @@ export default function RosterBuilder({
               type="button"
               disabled={selectionLocked || slots.filter(Boolean).length === 0}
               onClick={handleSaveCurrentToPreset}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10.5px] font-bold text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-45"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#0184FF]/40 bg-[#0184FF]/15 px-2.5 py-1 font-mono text-[10.5px] font-bold text-[#60B0FF] transition hover:bg-[#0184FF]/25 disabled:opacity-45"
             >
               <Save className="h-3 w-3" />
-              <span>Simpan ke Preset</span>
+              <span>Simpan</span>
             </button>
           </div>
 
@@ -377,18 +374,22 @@ export default function RosterBuilder({
         )}
 
         {/* Row 2: 4 Formation Slots (Sticky + Pointer Drag & Drop) */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between font-mono text-[9.5px] text-slate-400">
-            <span>
-              FORMASI AKTIF ({slots.filter(Boolean).length}/4) • Seret kartu masuk / antar slot untuk tukar posisi
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-slate-400">
+            <span className="tabular-nums">
+              Formasi Aktif · {slots.filter(Boolean).length}/4
             </span>
             {pointerDrag?.isDragging &&
-              pointerDrag.source === 'slot' &&
-              hoveredSlotIdx === null && (
-                <span className="font-bold text-rose-300">
-                  Lepas di luar slot untuk mengeluarkan
-                </span>
-              )}
+            pointerDrag.source === 'slot' &&
+            hoveredSlotIdx === null ? (
+              <span className="font-bold text-rose-300">
+                Lepas di luar slot untuk keluarkan
+              </span>
+            ) : (
+              <span className="hidden text-slate-500 sm:inline">
+                Seret atau ketuk untuk atur posisi tim
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
@@ -408,21 +409,21 @@ export default function RosterBuilder({
                       ? (e) => startPointerDrag(e, { source: 'slot', charId, fromSlotIdx: slotIdx })
                       : undefined
                   }
-                  className={`relative flex items-center gap-1.5 rounded-lg border p-1.5 transition sm:p-2 ${
+                  className={`relative flex items-center gap-1.5 rounded-xl border p-1.5 transition sm:p-2 ${
                     char ? 'touch-none select-none' : ''
                   } ${
                     isDropHighlight
-                      ? 'border-cyan-300 bg-cyan-950/45 ring-2 ring-cyan-400/55 scale-[1.01]'
+                      ? 'border-[#0184FF] bg-[#182030] ring-2 ring-[#0184FF]/45 scale-[1.01]'
                       : char
                         ? selectionLocked
-                          ? 'border-emerald-400/50 bg-[#0A0E17]'
-                          : 'cursor-grab border-amber-400/55 bg-[#0A0E17] hover:border-amber-300 active:cursor-grabbing'
-                        : 'border-dashed border-white/15 bg-[#0A0E17]/60'
+                          ? 'border-emerald-400/50 bg-[#090C12]'
+                          : 'cursor-grab border-white/[0.14] bg-[#090C12] hover:border-[#0184FF]/60 active:cursor-grabbing'
+                        : 'border-dashed border-white/[0.1] bg-[#090C12]/60'
                   }`}
                 >
                   {char && visuals ? (
                     <>
-                      <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded border border-white/15 sm:h-12 sm:w-12">
+                      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-white/[0.1] sm:h-11 sm:w-11">
                         <CharacterArt
                           src={visuals.portrait}
                           fallbackSrc={visuals.fallbackPortrait}
@@ -431,15 +432,15 @@ export default function RosterBuilder({
                           ambientColor={char.ambientColor}
                         />
                         {visuals.isAltSkin && (
-                          <span className="absolute bottom-0 left-0 rounded-tr bg-rose-500/90 px-1 font-mono text-[6.5px] font-black text-white">
-                            SKIN
+                          <span className="absolute bottom-0 right-0 rounded-tl bg-[#F59E0B] px-1 font-mono text-[6.5px] font-black text-slate-950">
+                            ALT
                           </span>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1">
-                          <span className="font-mono text-[8.5px] font-bold text-amber-300">
-                            #{slotIdx + 1}
+                          <span className="font-mono text-[9px] font-bold tabular-nums text-[#F59E0B]">
+                            0{slotIdx + 1}
                           </span>
                           <span
                             className={`hidden rounded border px-1 font-mono text-[7px] font-bold sm:inline ${el.badgeClass}`}
@@ -448,7 +449,7 @@ export default function RosterBuilder({
                           </span>
                         </div>
                         <p className="truncate font-display text-[10.5px] font-bold text-white sm:text-xs">
-                          {char.name}
+                          {char.name.split(' ')[0]}
                         </p>
                       </div>
                       {!selectionLocked && (
@@ -460,19 +461,19 @@ export default function RosterBuilder({
                             handleUnequipSlot(slotIdx);
                           }}
                           title="Keluarkan dari Slot"
-                          className="shrink-0 cursor-pointer rounded border border-white/10 bg-[#111827] p-0.5 text-slate-400 hover:border-rose-500/40 hover:text-rose-300 sm:p-1"
+                          className="shrink-0 cursor-pointer rounded-md border border-white/[0.08] bg-[#111622] p-0.5 text-slate-400 hover:border-rose-500/40 hover:text-rose-300 sm:p-1"
                         >
                           <X className="h-3 w-3" />
                         </button>
                       )}
                     </>
                   ) : (
-                    <div className="flex h-10 w-full flex-col items-center justify-center text-center sm:h-12">
-                      <span className="font-mono text-[9px] font-bold text-slate-500">
-                        SLOT #{slotIdx + 1}
+                    <div className="flex h-9 w-full flex-col items-center justify-center text-center sm:h-11">
+                      <span className="font-mono text-[9px] font-bold tabular-nums text-slate-500">
+                        SLOT 0{slotIdx + 1}
                       </span>
                       <span className="hidden font-mono text-[8px] text-slate-600 sm:inline">
-                        {isDropHighlight ? 'Lepas di sini' : 'Seret / Ketuk'}
+                        {isDropHighlight ? 'Lepas di sini' : 'Kosong'}
                       </span>
                     </div>
                   )}
@@ -483,7 +484,7 @@ export default function RosterBuilder({
         </div>
 
         {/* Row 3: Faction / Series Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-2">
           <div className="flex flex-wrap gap-1.5">
             {CHARACTER_FACTIONS.map((fac) => {
               const active = factionFilter === fac.id;
@@ -495,10 +496,10 @@ export default function RosterBuilder({
                     playCardSelect();
                     setFactionFilter(fac.id);
                   }}
-                  className={`cursor-pointer rounded-md border px-2.5 py-1 font-mono text-[10px] font-bold transition sm:text-[11px] ${
+                  className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition sm:text-[10.5px] ${
                     active
-                      ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
-                      : 'border-white/10 bg-[#0A0E17] text-slate-400 hover:border-white/25 hover:text-white'
+                      ? 'border-[#0184FF]/60 bg-[#0184FF]/15 text-white'
+                      : 'border-white/[0.08] bg-[#090C12] text-slate-400 hover:border-white/20 hover:text-slate-200'
                   }`}
                 >
                   {fac.label}
@@ -506,16 +507,16 @@ export default function RosterBuilder({
               );
             })}
           </div>
-          <span className="font-mono text-[10px] text-slate-400">
+          <span className="font-mono text-[10px] font-semibold tabular-nums text-slate-400">
             {visibleRoster.length} Karakter
           </span>
         </div>
-      </div>
+      </section>
 
       {/* SCROLLABLE COLLECTION GRID */}
       <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
         <div
-          className={`grid gap-2 pb-2 sm:gap-3 ${
+          className={`grid gap-2.5 pb-2 sm:gap-3 ${
             compactCards
               ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
               : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
@@ -530,6 +531,7 @@ export default function RosterBuilder({
             const hasSkins = charSkins.length > 0;
             const visuals = resolveCharacterVisuals(char, isOwned ? equippedSkins : {});
             const obtainLabel = getCharacterObtainLabel(char);
+            const isLimited = char.pool === 'limited';
 
             return (
               <div
@@ -547,30 +549,36 @@ export default function RosterBuilder({
                     : undefined
                 }
                 onClick={() => handleToggleCollectionChar(char.id)}
-                className={`relative flex flex-col justify-between rounded-xl border p-2.5 text-left transition ${
+                className={`relative flex flex-col justify-between rounded-2xl border p-2.5 text-left transition ${
                   isEquippedInTeam
-                    ? 'cursor-pointer border-amber-400 bg-[#171F31]'
+                    ? 'cursor-pointer border-[#0184FF] bg-[#182030]'
                     : !isOwned
-                      ? 'cursor-not-allowed border-white/5 bg-[#0A0E17]/75 opacity-75'
+                      ? 'cursor-not-allowed border-white/[0.06] bg-[#090C12]/80 opacity-75'
                       : selectionLocked
-                        ? 'cursor-not-allowed border-white/10 bg-[#111827] opacity-55'
-                        : 'cursor-pointer border-white/10 bg-[#111827] hover:border-cyan-400/50'
+                        ? 'cursor-not-allowed border-white/[0.08] bg-[#111622] opacity-55'
+                        : isLimited
+                          ? 'cursor-pointer border-[#F59E0B]/30 bg-[#111622] hover:border-[#F59E0B]/65'
+                          : 'cursor-pointer border-white/[0.08] bg-[#111622] hover:border-[#0184FF]/55'
                 }`}
               >
                 <div className="space-y-2">
-                  {/* Top Bar: Element / Origin / Skin Wardrobe / Drag Handle */}
+                  {/* Top Bar: Element, S-Rarity, Skin Button & Drag Handle (Never covers portrait face) */}
                   <div className="flex items-center justify-between gap-1">
                     <div className="flex min-w-0 items-center gap-1">
                       <span
-                        className={`shrink-0 rounded border px-1 py-0 font-mono text-[8.5px] font-bold ${el.badgeClass}`}
+                        className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[8.5px] font-bold leading-none ${el.badgeClass}`}
                       >
                         {char.element}
                       </span>
-                      {char.pool === 'limited' && (
-                        <span className="truncate rounded border border-amber-400/35 bg-amber-500/10 px-1 py-0 font-mono text-[8px] font-bold text-amber-300">
-                          S-LTD
-                        </span>
-                      )}
+                      <span
+                        className={`truncate rounded px-1.5 py-0.5 font-mono text-[8px] font-bold leading-none ${
+                          isLimited
+                            ? 'border border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]'
+                            : 'border border-white/[0.08] bg-[#090C12] text-slate-300'
+                        }`}
+                      >
+                        {isLimited ? 'S-LTD' : 'S-STD'}
+                      </span>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
@@ -584,10 +592,10 @@ export default function RosterBuilder({
                             setSkinPickerChar(char);
                           }}
                           title="Pilih / Ganti Skin"
-                          className={`inline-flex cursor-pointer items-center gap-0.5 rounded border px-1.5 py-0.5 font-mono text-[8.5px] font-bold transition ${
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[8.5px] font-bold transition ${
                             visuals.isAltSkin
-                              ? 'border-rose-400/60 bg-rose-500/20 text-rose-200'
-                              : 'border-white/15 bg-[#0A0E17] text-slate-300 hover:border-cyan-400/60 hover:text-cyan-200'
+                              ? 'border-[#F59E0B]/55 bg-[#F59E0B]/20 text-[#FBBF24]'
+                              : 'border-white/[0.08] bg-[#090C12] text-slate-300 hover:border-[#0184FF]/50 hover:text-white'
                           }`}
                         >
                           <Shirt className="h-3 w-3" />
@@ -601,7 +609,7 @@ export default function RosterBuilder({
                           }
                           onClick={(e) => e.stopPropagation()}
                           title="Seret ke Formasi"
-                          className="touch-none inline-flex cursor-grab items-center rounded border border-white/10 bg-[#0A0E17] p-0.5 text-slate-400 hover:border-cyan-400/50 hover:text-cyan-200 active:cursor-grabbing"
+                          className="touch-none inline-flex cursor-grab items-center rounded-md border border-white/[0.08] bg-[#090C12] p-0.5 text-slate-400 hover:border-[#0184FF]/50 hover:text-white active:cursor-grabbing"
                         >
                           <GripVertical className="h-3.5 w-3.5" />
                         </span>
@@ -610,7 +618,7 @@ export default function RosterBuilder({
                   </div>
 
                   {/* 1:1 Portrait */}
-                  <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17]">
+                  <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#090C12]">
                     <CharacterArt
                       src={visuals.portrait}
                       fallbackSrc={visuals.fallbackPortrait}
@@ -621,23 +629,23 @@ export default function RosterBuilder({
                         !isOwned ? 'grayscale brightness-75' : ''
                       }`}
                     />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090C12]/95 via-[#090C12]/15 to-transparent" />
 
                     {isEquippedInTeam && (
-                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded bg-amber-400 px-1.5 py-0.5 font-mono text-[8px] font-black text-slate-950">
-                        <CheckCircle2 className="h-2.5 w-2.5" /> SLOT #{assignedSlotIdx + 1}
+                      <span className="absolute left-1.5 top-1.5 rounded-md bg-[#0184FF] px-1.5 py-0.5 font-mono text-[8.5px] font-extrabold tabular-nums text-white">
+                        SLOT 0{assignedSlotIdx + 1}
                       </span>
                     )}
 
                     {visuals.isAltSkin && isOwned && (
-                      <span className="absolute right-1.5 top-1.5 rounded bg-rose-500/90 px-1.5 py-0.5 font-mono text-[7.5px] font-black text-white">
-                        ALT SKIN
+                      <span className="absolute right-1.5 top-1.5 rounded-md bg-[#F59E0B] px-1.5 py-0.5 font-mono text-[7.5px] font-black text-slate-950">
+                        ALT
                       </span>
                     )}
 
                     {!isOwned && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 p-1.5 text-center">
-                        <span className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-[#0A0E17]/95 px-2 py-0.5 font-mono text-[8.5px] font-bold text-amber-300">
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#090C12]/65 p-2 text-center">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[#F59E0B]/40 bg-[#111622] px-2 py-0.5 font-mono text-[8.5px] font-bold text-[#F59E0B]">
                           <Lock className="h-2.5 w-2.5" /> TERKUNCI
                         </span>
                         <span className="font-mono text-[8px] text-slate-200">
@@ -657,29 +665,33 @@ export default function RosterBuilder({
                   </div>
 
                   {/* Stats Strip */}
-                  <div className="grid grid-cols-3 gap-1 rounded border border-white/10 bg-[#0A0E17] p-1 text-center font-mono text-[9.5px]">
+                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/[0.08] bg-[#090C12] p-1.5 text-center font-mono text-[10px] tabular-nums">
                     <div>
-                      <span className="block text-[7.5px] text-slate-500">HP</span>
+                      <span className="block text-[7.5px] tracking-wider text-slate-500">HP</span>
                       <span className="font-bold text-emerald-300">{char.maxHp}</span>
                     </div>
                     <div>
-                      <span className="block text-[7.5px] text-slate-500">ATK</span>
-                      <span className="font-bold text-amber-300">{char.baseAtk}</span>
+                      <span className="block text-[7.5px] tracking-wider text-slate-500">ATK</span>
+                      <span className="font-bold text-[#F59E0B]">{char.baseAtk}</span>
                     </div>
                     <div>
-                      <span className="block text-[7.5px] text-slate-500">SPD</span>
-                      <span className="font-bold text-cyan-300">{char.speed}</span>
+                      <span className="block text-[7.5px] tracking-wider text-slate-500">SPD</span>
+                      <span className="font-bold text-[#60B0FF]">{char.speed}</span>
                     </div>
                   </div>
 
                   {!compactCards && (
-                    <div className="space-y-1 text-[10px] leading-snug text-slate-300">
+                    <div className="space-y-1 text-[10.5px] leading-snug text-slate-300">
                       <p className="line-clamp-2">
-                        <span className="font-mono font-bold text-cyan-300">PASIF:</span>{' '}
+                        <span className="font-mono text-[9.5px] font-bold uppercase text-[#60B0FF]">
+                          Pasif:{' '}
+                        </span>
                         {char.passiveDesc}
                       </p>
-                      <p className="line-clamp-2">
-                        <span className="font-mono font-bold text-amber-300">ULT:</span>{' '}
+                      <p className="line-clamp-1">
+                        <span className="font-mono text-[9.5px] font-bold uppercase text-[#F59E0B]">
+                          Ult:{' '}
+                        </span>
                         {char.ultimate.name}
                       </p>
                     </div>
@@ -694,12 +706,12 @@ export default function RosterBuilder({
       {/* Floating Drag Ghost */}
       {pointerDrag?.isDragging && draggingChar && draggingVisuals && (
         <div
-          className="pointer-events-none fixed left-0 top-0 z-[70] flex w-36 items-center gap-2 rounded-lg border-2 border-cyan-400 bg-[#0A0E17]/95 p-1.5 shadow-2xl"
+          className="pointer-events-none fixed left-0 top-0 z-[70] flex w-40 items-center gap-2 rounded-xl border-2 border-[#0184FF] bg-[#182030] p-1.5 shadow-2xl"
           style={{
-            transform: `translate3d(${pointerDrag.x - 72}px, ${pointerDrag.y - 28}px, 0)`,
+            transform: `translate3d(${pointerDrag.x - 80}px, ${pointerDrag.y - 28}px, 0)`,
           }}
         >
-          <div className="h-10 w-10 shrink-0 overflow-hidden rounded border border-white/15">
+          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-white/[0.12]">
             <CharacterArt
               src={draggingVisuals.portrait}
               fallbackSrc={draggingVisuals.fallbackPortrait}
@@ -712,8 +724,8 @@ export default function RosterBuilder({
             <p className="truncate font-display text-xs font-bold text-white">
               {draggingChar.name}
             </p>
-            <p className="font-mono text-[8.5px] text-cyan-300">
-              {hoveredSlotIdx !== null ? `Masuk Slot #${hoveredSlotIdx + 1}` : 'Seret ke Slot'}
+            <p className="font-mono text-[9px] text-[#60B0FF]">
+              {hoveredSlotIdx !== null ? `Masuk Slot 0${hoveredSlotIdx + 1}` : 'Seret ke Slot'}
             </p>
           </div>
         </div>
@@ -727,14 +739,14 @@ export default function RosterBuilder({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md overflow-hidden rounded-xl border border-white/15 bg-[#0A0E17] shadow-2xl"
+            className="w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.08] bg-[#182030] shadow-2xl"
           >
-            <header className="flex items-center justify-between border-b border-white/10 bg-[#111827] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Shirt className="h-4 w-4 text-cyan-300" />
+            <header className="flex items-center justify-between border-b border-white/[0.08] bg-[#111622] px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <Shirt className="h-4 w-4 text-[#0184FF]" />
                 <div>
-                  <p className="font-mono text-[9.5px] font-bold uppercase tracking-widest text-cyan-400">
-                    // WARDROBE SKIN SELECTOR
+                  <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                    Wardrobe Skin
                   </p>
                   <h3 className="font-display text-base font-bold text-white">
                     {skinPickerChar.name}
@@ -744,7 +756,7 @@ export default function RosterBuilder({
               <button
                 type="button"
                 onClick={() => setSkinPickerChar(null)}
-                className="cursor-pointer rounded-lg border border-white/10 bg-[#0A0E17] p-1.5 text-slate-300 hover:text-white"
+                className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#090C12] p-1.5 text-slate-300 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -758,12 +770,12 @@ export default function RosterBuilder({
                   <div
                     className={`flex items-center justify-between gap-3 rounded-xl border p-2.5 ${
                       isDefaultActive
-                        ? 'border-cyan-400 bg-[#152033]'
-                        : 'border-white/10 bg-[#111827]'
+                        ? 'border-[#0184FF]/60 bg-[#111622]'
+                        : 'border-white/[0.08] bg-[#090C12]'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/10">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-white/[0.08]">
                         <CharacterArt
                           src={skinPickerChar.portrait}
                           alt={skinPickerChar.name}
@@ -787,10 +799,10 @@ export default function RosterBuilder({
                         playCardSelect();
                         onSelectSkin?.(skinPickerChar.id, null);
                       }}
-                      className={`shrink-0 rounded-lg px-3 py-1.5 font-display text-xs font-extrabold uppercase ${
+                      className={`shrink-0 rounded-lg px-3 py-1.5 font-display text-xs font-bold uppercase ${
                         isDefaultActive
-                          ? 'bg-cyan-500/20 text-cyan-200 cursor-default'
-                          : 'cursor-pointer bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+                          ? 'cursor-default bg-[#0184FF]/20 text-[#60B0FF]'
+                          : 'cursor-pointer bg-[#0184FF] text-white hover:bg-[#1a92ff]'
                       }`}
                     >
                       {isDefaultActive ? 'Dipakai' : 'Pasang'}
@@ -808,12 +820,12 @@ export default function RosterBuilder({
                     key={skin.id}
                     className={`flex items-center justify-between gap-3 rounded-xl border p-2.5 ${
                       isSkinActive
-                        ? 'border-amber-400 bg-[#1B1D2C]'
-                        : 'border-white/10 bg-[#111827]'
+                        ? 'border-[#F59E0B]/60 bg-[#111622]'
+                        : 'border-white/[0.08] bg-[#090C12]'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-amber-400/35">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#F59E0B]/30">
                         <CharacterArt
                           src={skin.portraitUrl}
                           fallbackSrc={skinPickerChar.portrait}
@@ -823,7 +835,7 @@ export default function RosterBuilder({
                         />
                       </div>
                       <div className="min-w-0">
-                        <span className="inline-block rounded bg-rose-500/20 px-1.5 py-0 font-mono text-[8px] font-bold text-rose-200">
+                        <span className="inline-block rounded bg-[#F59E0B]/15 px-1.5 py-0 font-mono text-[8px] font-bold uppercase text-[#F59E0B]">
                           {skin.edition}
                         </span>
                         <p className="truncate font-display text-sm font-bold text-white">
@@ -840,10 +852,10 @@ export default function RosterBuilder({
                           playCardDrop();
                           onSelectSkin?.(skinPickerChar.id, skin.id);
                         }}
-                        className={`shrink-0 rounded-lg px-3 py-1.5 font-display text-xs font-extrabold uppercase ${
+                        className={`shrink-0 rounded-lg px-3 py-1.5 font-display text-xs font-bold uppercase ${
                           isSkinActive
-                            ? 'bg-amber-400/25 text-amber-200 cursor-default'
-                            : 'cursor-pointer bg-amber-400 text-slate-950 hover:bg-amber-300'
+                            ? 'cursor-default bg-[#F59E0B]/20 text-[#F59E0B]'
+                            : 'cursor-pointer bg-[#F59E0B] text-slate-950 hover:bg-amber-400'
                         }`}
                       >
                         {isSkinActive ? 'Dipakai' : 'Pasang'}
@@ -856,14 +868,14 @@ export default function RosterBuilder({
                           setSkinPickerChar(null);
                           onGoToShop();
                         }}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1.5 font-mono text-[10px] font-bold text-amber-200 hover:bg-amber-500/25"
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2.5 py-1.5 font-mono text-[10px] font-bold text-[#F59E0B] hover:bg-[#F59E0B]/25"
                       >
                         <Sparkles className="h-3 w-3" />
                         Ke Shop
                       </button>
                     ) : (
-                      <span className="shrink-0 rounded border border-white/10 bg-[#0A0E17] px-2 py-1 font-mono text-[9.5px] text-slate-400">
-                        Belum Dimiliki
+                      <span className="shrink-0 rounded-md border border-white/[0.08] bg-[#111622] px-2 py-1 font-mono text-[9.5px] text-slate-400">
+                        Terkunci
                       </span>
                     )}
                   </div>

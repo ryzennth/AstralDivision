@@ -659,6 +659,10 @@ function App() {
             setScreen('SOLO_DRAFT');
           }}
           onOpenGuide={() => setShowGuideModal(true)}
+          onOpenQuest={() => {
+            setQuestFeedback('');
+            setShowQuestModal(true);
+          }}
           onOpenFriends={() => setShowFriendsModal(true)}
           onOpenPatchNotes={handleOpenPatchNotes}
           onOpenProfile={handleOpenOwnProfile}

@@ -27,22 +27,22 @@ export function FannedCardBody({
 
   return (
     <div
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-lg border bg-[#111827] p-1.5 text-left transition-colors sm:p-2 ${
+      className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-xl border bg-[#111622] p-1.5 text-left transition-colors sm:p-2 ${
         isChaos
-          ? 'border-amber-400/70'
+          ? 'border-[#F59E0B]/65'
           : card.category === 'BUFF'
-            ? 'border-cyan-400/45'
-            : 'border-rose-400/45'
+            ? 'border-[#0184FF]/45'
+            : 'border-rose-500/45'
       } ${
         isSelected || isPreview || isFloatingGhost
-          ? 'ring-1 ring-amber-400/75 shadow-2xl shadow-black/80'
+          ? 'bg-[#182030] ring-1 ring-[#F59E0B]/80 shadow-2xl shadow-black/80'
           : 'shadow-lg shadow-black/60'
       }`}
     >
       {isChaos && (
         <div
           className={`holo-foil-sheen pointer-events-none absolute -inset-4 z-0 transition-opacity duration-300 ${
-            isSelected || isPreview ? 'opacity-80' : 'opacity-25'
+            isSelected || isPreview ? 'opacity-65' : 'opacity-20'
           }`}
         />
       )}
@@ -58,11 +58,11 @@ export function FannedCardBody({
           </span>
         </span>
         <span
-          className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0 font-display text-[9px] font-bold sm:px-1.5 sm:text-[10.5px] ${
+          className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0 font-mono text-[9px] font-bold tabular-nums sm:px-1.5 sm:text-[10.5px] ${
             isDiscounted
               ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
               : canAfford
-                ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40'
+                ? 'bg-[#0184FF]/20 text-[#60B0FF] ring-1 ring-[#0184FF]/45'
                 : 'bg-rose-950/80 text-rose-400 ring-1 ring-rose-500/40'
           }`}
         >
@@ -75,7 +75,7 @@ export function FannedCardBody({
       <h4
         className={`relative z-10 mt-0.5 font-display text-[9.5px] font-bold leading-tight sm:text-[11px] ${
           isPreview ? '' : 'line-clamp-2'
-        } ${isChaos ? 'text-amber-200' : 'text-white'}`}
+        } ${isChaos ? 'text-[#FBBF24]' : 'text-white'}`}
       >
         {card.name}
       </h4>
@@ -90,17 +90,17 @@ export function FannedCardBody({
       </p>
 
       {/* Footer Target Scope */}
-      <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-0.5 font-mono text-[6.5px] uppercase tracking-wider text-slate-400 sm:text-[8px]">
+      <div className="relative z-10 flex items-center justify-between border-t border-white/[0.08] pt-0.5 font-mono text-[6.5px] uppercase tracking-wider text-slate-400 sm:text-[8px]">
         <span className="truncate">
           {card.category === 'BUFF'
-            ? 'TARGET: ALLY'
+            ? 'Ally'
             : card.category === 'DEBUFF'
-              ? 'TARGET: ENEMY'
+              ? 'Enemy'
               : card.effectKey === 'swap_hp_percent'
-                ? 'CHAOS SWAP'
-                : 'DROP: TABLE'}
+                ? 'Chaos Swap'
+                : 'Drop: Table'}
         </span>
-        {isSelected && <span className="font-bold text-amber-300">HOLD</span>}
+        {isSelected && <span className="font-bold text-[#F59E0B]">HOLD</span>}
       </div>
     </div>
   );
@@ -166,12 +166,12 @@ export default function ActionCard({
 
       {/* Detail Tooltip Floating saat Hover / Sentuh */}
       {isPreview && (
-        <div className="pointer-events-none absolute -top-2 left-1/2 z-50 hidden w-52 -translate-x-1/2 -translate-y-full rounded-lg border border-cyan-400/45 bg-[#0A0E17]/95 p-2.5 text-left shadow-xl sm:block">
+        <div className="pointer-events-none absolute -top-2 left-1/2 z-50 hidden w-56 -translate-x-1/2 -translate-y-full rounded-xl border border-white/[0.12] bg-[#182030]/95 p-3 text-left shadow-2xl sm:block">
           <div className="flex items-center justify-between gap-2">
             <span className="font-display text-xs font-bold text-white">
               {card.name}
             </span>
-            <span className="font-mono text-[10px] font-bold text-amber-300">
+            <span className="font-mono text-[10px] font-bold tabular-nums text-[#60B0FF]">
               {effectiveApCost} AP
             </span>
           </div>
