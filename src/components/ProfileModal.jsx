@@ -23,6 +23,7 @@ import {
   resolveCosmeticRefVisual,
 } from '../data/skins.js';
 import { playCardDrop, playCardSelect, playMenuHover } from '../utils/soundFx.js';
+import { fetchSummonHistory } from '../lib/supabase.js';
 import CharacterArt from './CharacterArt.jsx';
 
 const EDIT_PROFILE_TABS = [
@@ -49,13 +50,30 @@ export default function ProfileModal({
   const [activeTab, setActiveTab] = useState('showcase');
   const [historyTab, setHistoryTab] = useState('match');
   const [saveFeedback, setSaveFeedback] = useState('');
+  const [remoteSummonHistory, setRemoteSummonHistory] = useState(null);
+  const [loadingSummonHistory, setLoadingSummonHistory] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setActiveTab('showcase');
     setHistoryTab('match');
     setSaveFeedback('');
+    setRemoteSummonHistory(null);
   }, [isOpen, profile?.username]);
+
+  useEffect(() => {
+    if (!isOpen || !profile?.username || activeTab !== 'history') return;
+    let active = true;
+    setLoadingSummonHistory(true);
+    fetchSummonHistory(profile.username, profile?.summonHistory || []).then((res) => {
+      if (!active) return;
+      setRemoteSummonHistory(res.history || []);
+      setLoadingSummonHistory(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, profile?.username, activeTab, profile?.summonHistory]);
 
   if (!isOpen) return null;
 
@@ -157,7 +175,10 @@ export default function ProfileModal({
 
   const tabs = isViewOnly ? VIEW_PROFILE_TABS : EDIT_PROFILE_TABS;
   const matchHistory = Array.isArray(profile?.matchHistory) ? profile.matchHistory : [];
-  const summonHistory = Array.isArray(profile?.summonHistory) ? profile.summonHistory : [];
+  const localSummonHistory = Array.isArray(profile?.summonHistory) ? profile.summonHistory : [];
+  const summonHistory = Array.isArray(remoteSummonHistory)
+    ? remoteSummonHistory
+    : localSummonHistory;
 
   return (
     <div
@@ -633,6 +654,11 @@ export default function ProfileModal({
                         })}
                       </div>
                     )
+                  ) : loadingSummonHistory && summonHistory.length === 0 ? (
+                    <div className="flex items-center justify-center gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-4 py-8 font-mono text-xs text-[#9499A6]">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8FB9]" />
+                      Memuat riwayat Summon...
+                    </div>
                   ) : summonHistory.length === 0 ? (
                     <div className="rounded-[4px] border border-dashed border-white/[0.08] bg-[#1A1C21] px-4 py-8 text-center font-mono text-xs text-[#9499A6]">
                       Belum ada riwayat Summon.
@@ -641,6 +667,10 @@ export default function ProfileModal({
                     <div className="space-y-1.5">
                       {summonHistory.map((item) => {
                         const isS = item.rarity === 'S';
+                        const charName = item.characterName || item.character_name || item.name;
+                        const bannerName = item.bannerName || item.banner_name || 'Banner';
+                        const pityCount = Number(item.pityCount ?? item.pity_count ?? 0);
+                        const createdAt = item.createdAt || item.created_at || item.pulledAt;
                         return (
                           <div
                             key={item.id}
@@ -650,7 +680,7 @@ export default function ProfileModal({
                                 : 'border-white/[0.08] bg-[#1A1C21]'
                             }`}
                           >
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span
                                 className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                                   isS
@@ -663,7 +693,7 @@ export default function ProfileModal({
                                 {item.rarity}-RANK
                               </span>
                               <span className="font-display text-xs font-bold text-[#ECEEF2] sm:text-sm">
-                                {item.name}
+                                {charName}
                               </span>
                               {item.isNew && (
                                 <span className="rounded-[2px] bg-[#6BA384]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#6BA384]">
@@ -676,9 +706,24 @@ export default function ProfileModal({
                                 </span>
                               )}
                             </div>
-                            <span className="font-mono text-[10px] text-[#9499A6]">
-                              {item.bannerName} · {item.ticketType === 'paid' ? 'Paid' : 'F2P'}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tabular-nums text-[#9499A6]">
+                              <span>{bannerName}</span>
+                              {pityCount > 0 && (
+                                <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[#C8A97E]">
+                                  Pity #{pityCount}
+                                </span>
+                              )}
+                              {createdAt && (
+                                <span className="text-[#9499A6]/80">
+                                  {new Date(createdAt).toLocaleString('id-ID', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         );
                       })}

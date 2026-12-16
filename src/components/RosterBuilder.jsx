@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BookmarkCheck,
   Check,
@@ -149,6 +150,7 @@ export default function RosterBuilder({
       if (hasDragged) return;
       hasDragged = true;
       suppressNextClickRef.current = true;
+      document.body.classList.add('roster-no-select');
       clearBrowserSelection();
       setPointerDrag({
         isDragging: true,
@@ -264,11 +266,16 @@ export default function RosterBuilder({
       }
     };
 
+    const preventNativeSelect = (selEv) => {
+      selEv.preventDefault();
+    };
+
     const onUp = (ev) => finish(ev, false);
     const onCancel = (ev) => finish(ev, true);
     window.addEventListener('pointermove', onMoveHandler);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('selectstart', preventNativeSelect);
     window.addEventListener('touchmove', blockTouchScrollWhileDragging, { passive: false });
 
     function onMoveHandler(ev) {
@@ -280,9 +287,11 @@ export default function RosterBuilder({
         window.clearTimeout(holdTimer);
         holdTimer = null;
       }
+      document.body.classList.remove('roster-no-select');
       window.removeEventListener('pointermove', onMoveHandler);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('selectstart', preventNativeSelect);
       window.removeEventListener('touchmove', blockTouchScrollWhileDragging);
     };
   };
@@ -510,6 +519,9 @@ export default function RosterBuilder({
                       : undefined
                   }
                   onDragStart={(e) => e.preventDefault()}
+                  onContextMenu={(e) => {
+                    if (char && !selectionLocked) e.preventDefault();
+                  }}
                   className={`relative flex items-center gap-1.5 rounded-[4px] border p-1.5 transition sm:p-2 ${
                     char ? 'touch-none select-none' : ''
                   } ${
@@ -656,8 +668,11 @@ export default function RosterBuilder({
                     : undefined
                 }
                 onDragStart={(e) => e.preventDefault()}
+                onContextMenu={(e) => {
+                  if (isOwned && !selectionLocked) e.preventDefault();
+                }}
                 onClick={() => handleToggleCollectionChar(char.id)}
-                className={`relative flex flex-col justify-between rounded-[4px] border p-2 text-left transition ${
+                className={`roster-no-select select-none relative flex flex-col justify-between rounded-[4px] border p-2 text-left transition ${
                   isEquippedInTeam
                     ? 'cursor-pointer border-[#5B8FB9] bg-[#23262E]'
                     : !isOwned
@@ -816,33 +831,38 @@ export default function RosterBuilder({
         </div>
       </div>
 
-      {/* Floating Drag Ghost */}
-      {pointerDrag?.isDragging && draggingChar && draggingVisuals && (
-        <div
-          className="roster-no-select select-none pointer-events-none fixed left-0 top-0 z-50 flex w-40 items-center gap-2 rounded-[4px] border border-[#5B8FB9] bg-[#23262E] p-1.5 shadow-2xl will-change-transform"
-          style={{
-            transform: `translate3d(${pointerDrag.x - 80}px, ${pointerDrag.y - 28}px, 0)`,
-          }}
-        >
-          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[2px] border border-white/[0.1]">
-            <CharacterArt
-              src={draggingVisuals.portrait}
-              fallbackSrc={draggingVisuals.fallbackPortrait}
-              alt={draggingChar.name}
-              name={draggingChar.name}
-              ambientColor={draggingChar.ambientColor}
-            />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-display text-xs font-bold text-[#ECEEF2]">
-              {draggingChar.name}
-            </p>
-            <p className="font-mono text-[9px] text-[#5B8FB9]">
-              {hoveredSlotIdx !== null ? `Masuk Slot 0${hoveredSlotIdx + 1}` : 'Seret ke Slot'}
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Floating Drag Ghost (Portal ke document.body agar tidak terpotong overflow-y-auto) */}
+      {pointerDrag?.isDragging &&
+        draggingChar &&
+        draggingVisuals &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="roster-no-select select-none pointer-events-none fixed left-0 top-0 z-50 flex w-40 items-center gap-2 rounded-[4px] border border-[#5B8FB9] bg-[#23262E] p-1.5 shadow-2xl will-change-transform"
+            style={{
+              transform: `translate3d(${pointerDrag.x - 80}px, ${pointerDrag.y - 28}px, 0)`,
+            }}
+          >
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[2px] border border-white/[0.1]">
+              <CharacterArt
+                src={draggingVisuals.portrait}
+                fallbackSrc={draggingVisuals.fallbackPortrait}
+                alt={draggingChar.name}
+                name={draggingChar.name}
+                ambientColor={draggingChar.ambientColor}
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate font-display text-xs font-bold text-[#ECEEF2]">
+                {draggingChar.name}
+              </p>
+              <p className="font-mono text-[9px] text-[#5B8FB9]">
+                {hoveredSlotIdx !== null ? `Masuk Slot 0${hoveredSlotIdx + 1}` : 'Seret ke Slot'}
+              </p>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Quick Inline Skin Selector Modal */}
       {skinPickerChar && (

@@ -42,7 +42,7 @@
 }
 
 .roster-no-select,
-.roster-no-select * {
+.roster-no-select *:not(input):not(textarea) {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -50,6 +50,7 @@
 
 .roster-no-select img {
   -webkit-user-drag: none;
+  user-drag: none;
 }
 
 /* Soft Matte Tactical Minimalist Backdrop (#121316) */

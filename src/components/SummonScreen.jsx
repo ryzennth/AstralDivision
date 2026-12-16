@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Coins,
   Gem,
+  History,
+  Loader2,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -32,6 +34,7 @@ import {
   playMenuHover,
   playUltimate,
 } from '../utils/soundFx.js';
+import { fetchSummonHistory } from '../lib/supabase.js';
 import CharacterArt from './CharacterArt.jsx';
 
 export default function SummonScreen({
@@ -46,8 +49,26 @@ export default function SummonScreen({
   const [previewCharId, setPreviewCharId] = useState(null);
   const [ticketType, setTicketType] = useState('f2p');
   const [pullResults, setPullResults] = useState(null);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [historyRows, setHistoryRows] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [errorBanner, setErrorBanner] = useState('');
   const [infoBanner, setInfoBanner] = useState('');
+
+  useEffect(() => {
+    if (!showHistoryModal || !player?.username) return;
+    let active = true;
+    setHistoryRows(Array.isArray(player?.summonHistory) ? player.summonHistory : []);
+    setLoadingHistory(true);
+    fetchSummonHistory(player.username, player?.summonHistory || []).then((res) => {
+      if (!active) return;
+      setHistoryRows(res.history || []);
+      setLoadingHistory(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [showHistoryModal, player?.username, player?.summonHistory]);
 
   const banner = getBannerById(activeBannerId);
   const multiFeaturedChars = Array.isArray(banner.featuredIds)
@@ -381,13 +402,26 @@ export default function SummonScreen({
             <div className="space-y-3.5">
               {/* Pity & Rate-On Box */}
               <div className="rounded-[4px] border border-white/[0.08] bg-[#121316] p-3.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
                     {isLimited ? 'Shared Limited Pity' : 'Standard Pity'}
                   </span>
-                  <span className="font-display text-base font-bold tabular-nums text-[#C8A97E]">
-                    {currentPity} / {HARD_PITY}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playCardSelect();
+                        setShowHistoryModal(true);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2 py-0.5 font-mono text-[10px] font-bold text-[#9499A6] hover:border-[#5B8FB9]/60 hover:text-[#ECEEF2]"
+                    >
+                      <History className="h-3 w-3 text-[#5B8FB9]" />
+                      History
+                    </button>
+                    <span className="font-display text-base font-bold tabular-nums text-[#C8A97E]">
+                      {currentPity} / {HARD_PITY}
+                    </span>
+                  </div>
                 </div>
                 <div className="mt-2 h-2 w-full overflow-hidden rounded-[2px] bg-[#23262E]">
                   <div
@@ -712,6 +746,114 @@ export default function SummonScreen({
               >
                 Tutup
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Summon History Modal */}
+      {showHistoryModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-3 py-5 backdrop-blur-xs"
+          onClick={() => setShowHistoryModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[84dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#23262E] shadow-2xl"
+          >
+            <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#1A1C21] px-4 py-3">
+              <div>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
+                  Resonance Log · Terbaru ke Terlama
+                </p>
+                <h2 className="font-display text-base font-bold text-[#ECEEF2] sm:text-lg">
+                  Riwayat Summon ({historyRows.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playCardSelect();
+                  setShowHistoryModal(false);
+                }}
+                className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-1.5 text-[#9499A6] hover:text-[#ECEEF2]"
+                aria-label="Tutup History Summon"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-y-auto bg-[#121316] p-3 sm:p-4">
+              {loadingHistory && historyRows.length === 0 ? (
+                <div className="flex items-center justify-center gap-2 py-8 font-mono text-xs text-[#9499A6]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#5B8FB9]" />
+                  Mengambil riwayat dari Supabase...
+                </div>
+              ) : historyRows.length === 0 ? (
+                <div className="rounded-[4px] border border-dashed border-white/[0.08] bg-[#1A1C21] px-4 py-8 text-center font-mono text-xs text-[#9499A6]">
+                  Belum ada riwayat Summon tercatat.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {historyRows.map((item) => {
+                    const isS = item.rarity === 'S';
+                    const charName = item.characterName || item.character_name || item.name;
+                    const bannerName = item.bannerName || item.banner_name || 'Banner';
+                    const pityCount = Number(item.pityCount ?? item.pity_count ?? 0);
+                    const createdAt = item.createdAt || item.created_at || item.pulledAt;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-[4px] border px-3 py-2 ${
+                          isS
+                            ? 'border-[#C8A97E]/55 bg-[#23262E]'
+                            : 'border-white/[0.08] bg-[#1A1C21]'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                              isS
+                                ? 'bg-[#C8A97E] text-[#121316]'
+                                : item.rarity === 'A'
+                                  ? 'bg-[#5B8FB9]/20 text-[#5B8FB9]'
+                                  : 'bg-[#121316] text-[#9499A6]'
+                            }`}
+                          >
+                            {item.rarity}-RANK
+                          </span>
+                          <span className="font-display text-xs font-bold text-[#ECEEF2] sm:text-sm">
+                            {charName}
+                          </span>
+                          {item.isNew && (
+                            <span className="rounded-[2px] bg-[#6BA384]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#6BA384]">
+                              NEW
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tabular-nums text-[#9499A6]">
+                          <span>{bannerName}</span>
+                          {pityCount > 0 && (
+                            <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[#C8A97E]">
+                              Pity #{pityCount}
+                            </span>
+                          )}
+                          {createdAt && (
+                            <span>
+                              {new Date(createdAt).toLocaleString('id-ID', {
+                                day: '2-digit',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

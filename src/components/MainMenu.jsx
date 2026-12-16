@@ -188,7 +188,11 @@ export default function MainMenu({
   const avatarVisual = resolveCosmeticRefVisual(player.profileAvatar, 'portrait');
 
   return (
-    <div className="cyber-duel-bg relative flex h-[100dvh] flex-col overflow-hidden text-[#ECEEF2]">
+    <div
+      className={`cyber-duel-bg relative flex h-[100dvh] flex-col overflow-hidden text-[#ECEEF2] ${
+        activeTab === 'roster' ? 'roster-no-select select-none' : ''
+      }`}
+    >
       {/* 1. LOCKED TOP BAR */}
       <header className="shrink-0 border-b border-white/[0.08] bg-[#1A1C21] px-3 py-2 sm:px-5 sm:py-2.5">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2">

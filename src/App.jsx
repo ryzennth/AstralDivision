@@ -21,6 +21,7 @@ import {
   getOutgoingRequests,
   getStoredPlayerSession,
   getUnreadCount,
+  insertSummonHistoryRecords,
   savePlayerProgression,
   sendDuelInvite,
   subscribeToDuelInvites,
@@ -504,9 +505,12 @@ function App() {
   };
 
   const handleBannerSummon = (bannerId, ticketType, count) => {
-    const res = performBannerSummon(player, bannerId, ticketType, count);
+    const res = performBannerSummon(player, bannerId, ticketType, count, player?.username);
     if (!res.ok) return res;
     persistProgression(res.nextProgression);
+    if (player?.username && Array.isArray(res.summonEntries) && res.summonEntries.length > 0) {
+      insertSummonHistoryRecords(player.username, res.summonEntries);
+    }
     return res;
   };
 

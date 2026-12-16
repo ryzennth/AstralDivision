@@ -254,9 +254,64 @@ export function normalizeMatchHistory(rawHistory) {
   return rawHistory.slice(0, 20);
 }
 
+export function normalizeSummonHistoryEntry(raw = {}, idx = 0) {
+  if (!raw || typeof raw !== 'object') return null;
+  const createdAt =
+    raw.createdAt ||
+    raw.created_at ||
+    raw.pulledAt ||
+    raw.pulled_at ||
+    new Date(0).toISOString();
+  const rarity = ['S', 'A', 'B'].includes(raw.rarity) ? raw.rarity : 'B';
+  const charId =
+    raw.characterId ||
+    raw.character_id ||
+    raw.charId ||
+    (rarity === 'A' ? 'astral-resonance-core' : rarity === 'B' ? 'cursed-seal-fragment' : null);
+  const charName =
+    raw.characterName ||
+    raw.character_name ||
+    raw.name ||
+    (rarity === 'A' ? 'Astral Resonance Core' : 'Cursed Seal Fragment');
+  const bannerName = raw.bannerName || raw.banner_name || 'Standard Banner';
+  const pityCount = Math.max(0, Number(raw.pityCount ?? raw.pity_count ?? 0));
+  const id =
+    raw.id ||
+    `pull-${createdAt}-${charId || charName}-${pityCount}-${idx}`;
+
+  return {
+    id,
+    username: raw.username || '',
+    bannerName,
+    banner_name: bannerName,
+    characterId: charId,
+    character_id: charId,
+    characterName: charName,
+    character_name: charName,
+    name: charName,
+    rarity,
+    pityCount,
+    pity_count: pityCount,
+    ticketType: raw.ticketType || raw.ticket_type || 'f2p',
+    isNew: Boolean(raw.isNew ?? raw.is_new),
+    isDuplicate: Boolean(raw.isDuplicate ?? raw.is_duplicate),
+    createdAt,
+    created_at: createdAt,
+    pulledAt: createdAt,
+  };
+}
+
 export function normalizeSummonHistory(rawHistory) {
   if (!Array.isArray(rawHistory)) return [];
-  return rawHistory.slice(0, 50);
+  const normalized = rawHistory
+    .map((item, idx) => normalizeSummonHistoryEntry(item, idx))
+    .filter(Boolean);
+  normalized.sort((a, b) => {
+    const ta = Date.parse(a.createdAt || 0) || 0;
+    const tb = Date.parse(b.createdAt || 0) || 0;
+    return tb - ta;
+  });
+  return normalized.slice(0, 100);
 }
 
 export function createDefaultTeamPresets(ownedCharacters = STARTER_CHARACTER_IDS) {
@@ -437,7 +492,8 @@ export function performBannerSummon(
   progression,
   bannerId,
   ticketType = 'f2p',
-  count = 1
+  count = 1,
+  username = ''
 ) {
   const banner = getBannerById(bannerId);
   const pullCount = count === 10 ? 10 : 1;
@@ -524,6 +580,7 @@ export function performBannerSummon(
         isRateOff,
         wasGuaranteed,
         pityTriggered: hitPity,
+        pityCount: attemptPity,
         pullNumberInBatch: i + 1,
       });
     } else {
@@ -540,6 +597,7 @@ export function performBannerSummon(
         isRateOff: false,
         wasGuaranteed: false,
         pityTriggered: false,
+        pityCount: attemptPity,
         pullNumberInBatch: i + 1,
       });
     }
@@ -553,24 +611,42 @@ export function performBannerSummon(
     next.standardPityCounter = currentPity;
   }
 
-  const nowIso = new Date().toISOString();
-  const newSummonEntries = results.map((r) => ({
-    id: r.id,
-    rarity: r.rarity,
-    charId: r.character?.id || null,
-    name: r.character?.name || r.itemName,
-    bannerName: banner.shortTitle || banner.name,
-    ticketType,
-    isNew: r.isNew,
-    isDuplicate: r.isDuplicate,
-    pulledAt: nowIso,
-  }));
-  next.summonHistory = [...newSummonEntries, ...(next.summonHistory || [])].slice(0, 50);
+  const baseMs = Date.now();
+  const cleanUsername = String(username || progression?.username || '').trim();
+  const resolvedBannerName = banner.name || banner.shortTitle || 'Standard Banner';
+  const newSummonEntries = results.map((r, idx) => {
+    const createdAt = new Date(baseMs + idx).toISOString();
+    const characterId =
+      r.character?.id ||
+      (r.rarity === 'A' ? 'astral-resonance-core' : 'cursed-seal-fragment');
+    const characterName = r.character?.name || r.itemName;
+    return normalizeSummonHistoryEntry(
+      {
+        id: r.id,
+        username: cleanUsername,
+        bannerName: resolvedBannerName,
+        characterId,
+        characterName,
+        rarity: r.rarity,
+        pityCount: r.pityCount,
+        ticketType,
+        isNew: r.isNew,
+        isDuplicate: r.isDuplicate,
+        createdAt,
+      },
+      idx
+    );
+  });
+  next.summonHistory = normalizeSummonHistory([
+    ...newSummonEntries.slice().reverse(),
+    ...(next.summonHistory || []),
+  ]);
 
   return {
     ok: true,
     nextProgression: next,
     results,
+    summonEntries: newSummonEntries.slice().reverse(),
     totalDuplicateShards,
     banner,
     ticketType,

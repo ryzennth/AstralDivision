@@ -3,6 +3,7 @@ import {
   applyMatchRewardsToProgression,
   createDefaultProgression,
   normalizeProgression,
+  normalizeSummonHistory,
 } from '../engine/gachaEngine.js';
 
 function sanitizeEnvValue(value) {
@@ -53,6 +54,7 @@ export const supabase = createClient(
 
 const SESSION_STORAGE_KEY = 'astral_division_player_v1';
 const PROGRESSION_KEY_PREFIX = 'astral_division_progression_v1_2_';
+const SUMMON_HISTORY_KEY_PREFIX = 'astral_division_summon_history_v1_';
 
 const BASE_SELECT_COLUMNS = 'id, username, wins, losses';
 const V12_SELECT_COLUMNS =
@@ -146,6 +148,12 @@ function buildPlayerObject(row, fallbackProgression = null) {
     ? normalizeProgression({
         ...row,
         ...(row.team_presets === undefined ? { teamPresets: baseFallback.teamPresets } : {}),
+        ...(row.summon_history === undefined ||
+        (Array.isArray(row.summon_history) &&
+          row.summon_history.length === 0 &&
+          baseFallback.summonHistory.length > 0)
+          ? { summonHistory: baseFallback.summonHistory }
+          : {}),
       })
     : hasRemoteV12
       ? normalizeProgression({
@@ -1236,4 +1244,143 @@ export function subscribeToFriendMessages(username, onMessageEvent) {
   return () => {
     supabase.removeChannel(channel);
   };
+}
+
+// ==========================================
+// RIWAYAT SUMMON (SUMMON HISTORY TABLE)
+// ==========================================
+
+function getLocalSummonHistory(username) {
+  if (typeof window === 'undefined' || !username) return [];
+  try {
+    const key = `${SUMMON_HISTORY_KEY_PREFIX}${String(username).trim().toLowerCase()}`;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    return normalizeSummonHistory(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalSummonHistory(username, entries) {
+  if (typeof window === 'undefined' || !username) return [];
+  const normalized = normalizeSummonHistory(entries);
+  try {
+    const key = `${SUMMON_HISTORY_KEY_PREFIX}${String(username).trim().toLowerCase()}`;
+    window.localStorage.setItem(key, JSON.stringify(normalized));
+  } catch {
+    // Abaikan quota storage error
+  }
+  return normalized;
+}
+
+export function appendLocalSummonHistory(username, newEntries = []) {
+  const existing = getLocalSummonHistory(username);
+  return saveLocalSummonHistory(username, [...(newEntries || []), ...existing]);
+}
+
+/**
+ * Mencatat hasil 1x / 10x Summon ke localStorage + tabel public.summon_history di Supabase.
+ */
+export async function insertSummonHistoryRecords(username, entries = []) {
+  const cleanUsername = String(username || '').trim();
+  const normalizedEntries = normalizeSummonHistory(entries);
+  if (!cleanUsername || normalizedEntries.length === 0) {
+    return { ok: false, error: 'Data summon tidak lengkap.' };
+  }
+
+  appendLocalSummonHistory(cleanUsername, normalizedEntries);
+
+  if (!isSupabaseConfigured) {
+    return { ok: false, error: supabaseConfigError, localOnly: true };
+  }
+
+  const fullRows = normalizedEntries.map((entry) => ({
+    username: cleanUsername,
+    banner_name: entry.bannerName || entry.banner_name || 'Standard Banner',
+    character_id: entry.characterId || entry.character_id || null,
+    character_name: entry.characterName || entry.character_name || entry.name || 'Unknown',
+    rarity: entry.rarity || 'B',
+    pity_count: Number(entry.pityCount ?? entry.pity_count ?? 0),
+    ticket_type: entry.ticketType || entry.ticket_type || 'f2p',
+    is_new: Boolean(entry.isNew ?? entry.is_new),
+    is_duplicate: Boolean(entry.isDuplicate ?? entry.is_duplicate),
+    created_at: entry.createdAt || entry.created_at || new Date().toISOString(),
+  }));
+
+  let { data, error } = await supabase
+    .from('summon_history')
+    .insert(fullRows)
+    .select('*');
+
+  if (error && isMissingColumnError(error)) {
+    const coreRows = fullRows.map((r) => ({
+      username: r.username,
+      banner_name: r.banner_name,
+      character_id: r.character_id,
+      character_name: r.character_name,
+      rarity: r.rarity,
+      pity_count: r.pity_count,
+      created_at: r.created_at,
+    }));
+    const retryRes = await supabase
+      .from('summon_history')
+      .insert(coreRows)
+      .select('*');
+    data = retryRes.data;
+    error = retryRes.error;
+  }
+
+  if (error) {
+    console.error('[Supabase] Gagal menyimpan summon_history:', error);
+    return { ok: false, error: formatSupabaseError(error) };
+  }
+
+  return { ok: true, rows: normalizeSummonHistory(data || []) };
+}
+
+/**
+ * Mengambil riwayat Summon pemain dari tabel summon_history Supabase (fallback localStorage), urut dari terbaru.
+ */
+export async function fetchSummonHistory(username, fallbackHistory = []) {
+  const cleanUsername = String(username || '').trim();
+  const localMerged = normalizeSummonHistory([
+    ...getLocalSummonHistory(cleanUsername),
+    ...(Array.isArray(fallbackHistory) ? fallbackHistory : []),
+  ]);
+
+  if (!isSupabaseConfigured || !cleanUsername) {
+    return { ok: true, history: localMerged, source: 'local' };
+  }
+
+  let { data, error } = await supabase
+    .from('summon_history')
+    .select('*')
+    .eq('username', cleanUsername)
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (!error && (!data || data.length === 0)) {
+    const ciRes = await supabase
+      .from('summon_history')
+      .select('*')
+      .ilike('username', cleanUsername)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    data = ciRes.data;
+    error = ciRes.error;
+  }
+
+  if (error) {
+    console.error('[Supabase] Gagal memuat summon_history (gunakan fallback lokal):', error);
+    return { ok: false, history: localMerged, source: 'local', error: formatSupabaseError(error) };
+  }
+
+  const remoteRows = normalizeSummonHistory(data || []);
+  if (remoteRows.length > 0) {
+    saveLocalSummonHistory(cleanUsername, remoteRows);
+    return { ok: true, history: remoteRows, source: 'supabase' };
+  }
+
+  return { ok: true, history: localMerged, source: 'local' };
 }
