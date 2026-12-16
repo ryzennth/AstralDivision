@@ -809,14 +809,35 @@ export default function DuelTable({
   const showChaosDramaticBanner = (banner) => {
     if (!banner) return;
     triggerScreenShake();
-    setChaosBanner(banner);
-    const token = runTokenRef.current;
-    setTimeout(() => {
-      if (runTokenRef.current === token) {
-        setChaosBanner((curr) => (curr === banner ? null : curr));
-      }
-    }, 2200);
+    setChaosBanner({
+      ...banner,
+      id: `chaos-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    });
   };
+
+  useEffect(() => {
+    if (!chaosBanner) return undefined;
+    const timer = setTimeout(() => {
+      setChaosBanner(null);
+    }, 2350);
+    return () => clearTimeout(timer);
+  }, [chaosBanner]);
+
+  useEffect(() => {
+    if (gameState.phase === 'FINISHED' || gameState.winner !== null) {
+      setChaosBanner(null);
+    }
+  }, [gameState.phase, gameState.winner]);
+
+  useEffect(() => {
+    setChaosBanner(null);
+  }, [gameState.turn]);
+
+  useEffect(() => {
+    return () => {
+      setChaosBanner(null);
+    };
+  }, []);
 
   const spawnFloatingPopups = (events, prevState = null) => {
     if (!events || events.length === 0) return;
@@ -1637,9 +1658,17 @@ export default function DuelTable({
       {/* Dramatic Chaos Glitch Banner Overlay */}
       {chaosBanner && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-4">
-          <div className="chaos-rainbow-border w-full max-w-xl rounded-2xl p-[2px] shadow-[0_0_60px_rgba(217,70,239,0.55)]">
-            <div className="rounded-[14px] bg-slate-950/95 px-6 py-5 text-center backdrop-blur-md">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.35em] text-fuchsia-300">
+          <button
+            type="button"
+            onClick={() => setChaosBanner(null)}
+            title="Klik untuk menutup notifikasi Chaos"
+            className="chaos-rainbow-border pointer-events-auto relative w-full max-w-xl cursor-pointer rounded-2xl p-[2px] text-center shadow-[0_0_60px_rgba(217,70,239,0.55)] transition hover:brightness-110 active:scale-[0.99]"
+          >
+            <div className="relative rounded-[14px] bg-slate-950/95 px-6 py-5 backdrop-blur-md">
+              <span className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-700/80 bg-slate-900/90 text-slate-400">
+                <X className="h-3.5 w-3.5" />
+              </span>
+              <p className="pr-6 text-[11px] font-extrabold uppercase tracking-[0.35em] text-fuchsia-300">
                 ⚡ ABSURD CHAOS EVENT ({chaosBanner.playedBy === mySide ? 'PEMAIN' : 'ENEMY'}) ⚡
               </p>
               <h2 className="chaos-glitch-text mt-1 text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">
@@ -1648,8 +1677,11 @@ export default function DuelTable({
               <p className="mt-2 text-sm font-medium text-cyan-200">
                 {chaosBanner.detail}
               </p>
+              <p className="mt-2 font-mono text-[9.5px] uppercase tracking-widest text-slate-500">
+                Tap untuk tutup
+              </p>
             </div>
-          </div>
+          </button>
         </div>
       )}
 
