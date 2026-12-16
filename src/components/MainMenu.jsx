@@ -63,6 +63,7 @@ export default function MainMenu({
   pvpRoomState,
   activeSquadIds = [],
   pendingFriendCount = 0,
+  unreadMessageCount = 0,
   hasUnreadPatchNotes = false,
   duelInviteBanner = null,
   challengeToast = '',
@@ -219,9 +220,11 @@ export default function MainMenu({
                 >
                   <UserPlus className="h-3.5 w-3.5 text-cyan-300" />
                   <span>Friends</span>
-                  {pendingFriendCount > 0 && (
+                  {pendingFriendCount + unreadMessageCount > 0 && (
                     <span className="inline-flex min-w-[17px] items-center justify-center rounded-full bg-rose-500 px-1 py-0 font-mono text-[9.5px] font-black leading-4 text-white">
-                      {pendingFriendCount}
+                      {pendingFriendCount + unreadMessageCount > 99
+                        ? '99+'
+                        : pendingFriendCount + unreadMessageCount}
                     </span>
                   )}
                 </button>

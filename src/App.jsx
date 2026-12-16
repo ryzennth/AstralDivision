@@ -18,9 +18,11 @@ import {
   getIncomingRequests,
   getOutgoingRequests,
   getStoredPlayerSession,
+  getUnreadCount,
   savePlayerProgression,
   sendDuelInvite,
   subscribeToDuelInvites,
+  subscribeToFriendMessages,
   subscribeToFriendships,
 } from './lib/supabase.js';
 import {
@@ -61,6 +63,10 @@ function App() {
     outgoingRequests: [],
     loading: false,
     error: '',
+  });
+  const [unreadMessages, setUnreadMessages] = useState({
+    totalUnread: 0,
+    unreadBySender: {},
   });
   const [duelInviteBanner, setDuelInviteBanner] = useState(null);
   const [challengeToast, setChallengeToast] = useState('');
@@ -342,14 +348,27 @@ function App() {
     };
   }, []);
 
+  const refreshUnreadCount = useCallback(async () => {
+    const uname = playerRef.current?.username;
+    if (!uname) return;
+    const res = await getUnreadCount(uname);
+    if (res.ok) {
+      setUnreadMessages({
+        totalUnread: res.totalUnread || 0,
+        unreadBySender: res.unreadBySender || {},
+      });
+    }
+  }, []);
+
   const refreshFriendData = useCallback(async () => {
     const uname = playerRef.current?.username;
     if (!uname) return;
     setFriendData((prev) => ({ ...prev, loading: true }));
-    const [friendsRes, inRes, outRes] = await Promise.all([
+    const [friendsRes, inRes, outRes, unreadRes] = await Promise.all([
       getFriends(uname),
       getIncomingRequests(uname),
       getOutgoingRequests(uname),
+      getUnreadCount(uname),
     ]);
     const err =
       (!friendsRes.ok && friendsRes.error) ||
@@ -363,6 +382,12 @@ function App() {
       loading: false,
       error: err,
     });
+    if (unreadRes.ok) {
+      setUnreadMessages({
+        totalUnread: unreadRes.totalUnread || 0,
+        unreadBySender: unreadRes.unreadBySender || {},
+      });
+    }
   }, []);
 
   useEffect(() => {
@@ -374,6 +399,7 @@ function App() {
         loading: false,
         error: '',
       });
+      setUnreadMessages({ totalUnread: 0, unreadBySender: {} });
       setDuelInviteBanner(null);
       return undefined;
     }
@@ -381,6 +407,9 @@ function App() {
     refreshFriendData();
     const unsubFriends = subscribeToFriendships(player.username, () => {
       refreshFriendData();
+    });
+    const unsubMessages = subscribeToFriendMessages(player.username, () => {
+      refreshUnreadCount();
     });
     const unsubInvites = subscribeToDuelInvites(player.username, (invite) => {
       setDuelInviteBanner(invite);
@@ -393,10 +422,11 @@ function App() {
 
     return () => {
       unsubFriends();
+      unsubMessages();
       unsubInvites();
       clearInterval(pollId);
     };
-  }, [player?.username, refreshFriendData]);
+  }, [player?.username, refreshFriendData, refreshUnreadCount]);
 
   const handleOpenPatchNotes = () => {
     setShowPatchNotesModal(true);
@@ -504,6 +534,7 @@ function App() {
           pvpRoomState={pvpRoom}
           activeSquadIds={activeSquadIds}
           pendingFriendCount={friendData.incomingRequests.length}
+          unreadMessageCount={unreadMessages.totalUnread}
           hasUnreadPatchNotes={hasUnreadPatchNotes}
           duelInviteBanner={duelInviteBanner}
           challengeToast={challengeToast}
@@ -545,9 +576,11 @@ function App() {
           friends={friendData.friends}
           incomingRequests={friendData.incomingRequests}
           outgoingRequests={friendData.outgoingRequests}
+          unreadMessages={unreadMessages}
           loading={friendData.loading}
           errorMessage={friendData.error}
           onRefresh={refreshFriendData}
+          onUnreadChange={refreshUnreadCount}
           onChallengePvp={handleChallengeFriendPvp}
           onClose={() => setShowFriendsModal(false)}
         />

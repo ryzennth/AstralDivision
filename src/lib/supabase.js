@@ -851,3 +851,178 @@ export async function sendDuelInvite(fromUsername, toUsername, roomCode) {
     }, 600);
   }
 }
+
+// ==========================================
+// SISTEM FRIEND DIRECT CHAT (1-ON-1)
+// ==========================================
+
+function formatChatError(err) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  if (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    /relation .*friend_messages.* does not exist/i.test(msg) ||
+    /could not find the table .*friend_messages/i.test(msg)
+  ) {
+    return 'Tabel friend_messages belum tersedia di Supabase. Jalankan file supabase_chat_migration.sql di Supabase SQL Editor.';
+  }
+  return formatSupabaseError(err);
+}
+
+/**
+ * Kirim pesan langsung ke teman.
+ */
+export async function sendFriendMessage(senderUsername, receiverUsername, content) {
+  if (!isSupabaseConfigured) {
+    return { ok: false, error: supabaseConfigError };
+  }
+  const sender = String(senderUsername || '').trim();
+  const receiver = String(receiverUsername || '').trim();
+  const cleanContent = String(content || '').trim();
+
+  if (!sender || !receiver) {
+    return { ok: false, error: 'Pengirim atau penerima tidak valid.' };
+  }
+  if (!cleanContent) {
+    return { ok: false, error: 'Pesan tidak boleh kosong.' };
+  }
+
+  const { data, error } = await supabase
+    .from('friend_messages')
+    .insert({
+      sender_username: sender,
+      receiver_username: receiver,
+      content: cleanContent,
+      is_read: false,
+    })
+    .select('id, sender_username, receiver_username, content, is_read, created_at')
+    .single();
+
+  if (error) {
+    return { ok: false, error: formatChatError(error) };
+  }
+  return { ok: true, message: data };
+}
+
+/**
+ * Ambil riwayat percakapan 1-on-1 antara dua username.
+ */
+export async function getFriendConversation(usernameA, usernameB, limit = 80) {
+  if (!isSupabaseConfigured || !usernameA || !usernameB) {
+    return { ok: true, messages: [] };
+  }
+  const qA = quoteFilterValue(usernameA);
+  const qB = quoteFilterValue(usernameB);
+
+  const { data, error } = await supabase
+    .from('friend_messages')
+    .select('id, sender_username, receiver_username, content, is_read, created_at')
+    .or(
+      `and(sender_username.eq.${qA},receiver_username.eq.${qB}),and(sender_username.eq.${qB},receiver_username.eq.${qA})`
+    )
+    .order('created_at', { ascending: true })
+    .limit(limit);
+
+  if (error) {
+    return { ok: false, messages: [], error: formatChatError(error) };
+  }
+
+  return { ok: true, messages: data || [] };
+}
+
+/**
+ * Tandai semua pesan masuk dari friendUsername ke currentUsername sebagai terbaca.
+ */
+export async function markMessagesAsRead(currentUsername, friendUsername) {
+  if (!isSupabaseConfigured || !currentUsername || !friendUsername) {
+    return { ok: true };
+  }
+
+  const { error } = await supabase
+    .from('friend_messages')
+    .update({ is_read: true })
+    .eq('sender_username', friendUsername)
+    .eq('receiver_username', currentUsername)
+    .eq('is_read', false);
+
+  if (error) {
+    return { ok: false, error: formatChatError(error) };
+  }
+  return { ok: true };
+}
+
+/**
+ * Hitung total pesan belum dibaca beserta rincian jumlah per pengirim.
+ */
+export async function getUnreadCount(username) {
+  if (!isSupabaseConfigured || !username) {
+    return { ok: true, totalUnread: 0, unreadBySender: {} };
+  }
+
+  const { data, error } = await supabase
+    .from('friend_messages')
+    .select('id, sender_username')
+    .eq('receiver_username', username)
+    .eq('is_read', false);
+
+  if (error) {
+    return {
+      ok: false,
+      totalUnread: 0,
+      unreadBySender: {},
+      error: formatChatError(error),
+    };
+  }
+
+  const rows = data || [];
+  const unreadBySender = {};
+  rows.forEach((row) => {
+    const key = String(row.sender_username || '').toLowerCase();
+    if (!key) return;
+    unreadBySender[key] = (unreadBySender[key] || 0) + 1;
+  });
+
+  return {
+    ok: true,
+    totalUnread: rows.length,
+    unreadBySender,
+  };
+}
+
+/**
+ * Berlangganan pembaruan pesan langsung (friend_messages) secara Realtime.
+ */
+export function subscribeToFriendMessages(username, onMessageEvent) {
+  if (!isSupabaseConfigured || !username) {
+    return () => {};
+  }
+  const lowerUser = username.toLowerCase();
+  const channel = supabase
+    .channel(`friend-messages-sync-${lowerUser}-${Math.random().toString(36).slice(2, 6)}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'friend_messages',
+      },
+      (payload) => {
+        const rec = payload.new || payload.old || {};
+        const sender = String(rec.sender_username || '').toLowerCase();
+        const receiver = String(rec.receiver_username || '').toLowerCase();
+        if (!sender && !receiver) {
+          onMessageEvent?.(payload);
+          return;
+        }
+        if (sender === lowerUser || receiver === lowerUser) {
+          onMessageEvent?.(payload);
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}

@@ -22,6 +22,8 @@ import {
   ArrowDownWideNarrow,
   HelpCircle,
   Ban,
+  MessageSquare,
+  Send,
 } from 'lucide-react';
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
 import { CARD_CATEGORIES } from '../data/cards.js';
@@ -62,6 +64,13 @@ import {
 } from '../engine/cardDuelEngine.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const PVP_QUICK_CHATS = [
+  'GG!',
+  'Nice move!',
+  'Hampir saja!',
+  'Waktunya Ultimate!',
+];
 
 const STATUS_META = {
   overclock: {
@@ -587,6 +596,10 @@ export default function DuelTable({
   const [ultimateCutIn, setUltimateCutIn] = useState(null);
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [isLogOpen, setIsLogOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [pvpChatMessages, setPvpChatMessages] = useState([]);
+  const [pvpChatInput, setPvpChatInput] = useState('');
+  const [unreadPvpChat, setUnreadPvpChat] = useState(0);
   const [isPlayingSequence, setIsPlayingSequence] = useState(false);
   const [isAwaitingHost, setIsAwaitingHost] = useState(false);
   const [isHostSending, setIsHostSending] = useState(false);
@@ -607,6 +620,9 @@ export default function DuelTable({
   const lastInitialDuelStateRef = useRef(initialDuelState);
   const tableDropZoneRef = useRef(null);
   const pointerCleanupRef = useRef(null);
+  const isChatOpenRef = useRef(false);
+  isChatOpenRef.current = isChatOpen;
+  const pvpChatListRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -1037,9 +1053,81 @@ export default function DuelTable({
     }
   };
 
+  useEffect(() => {
+    if (!isChatOpen) return;
+    setUnreadPvpChat(0);
+    if (pvpChatListRef.current) {
+      pvpChatListRef.current.scrollTop = pvpChatListRef.current.scrollHeight;
+    }
+  }, [isChatOpen, pvpChatMessages]);
+
+  const handleTogglePvpChat = () => {
+    playCardSelect();
+    setIsChatOpen((prev) => {
+      const next = !prev;
+      if (next) setUnreadPvpChat(0);
+      return next;
+    });
+  };
+
+  const handleSendPvpChat = (rawText) => {
+    if (!isPvp) return;
+    const cleanText = String(rawText ?? pvpChatInput).trim().slice(0, 140);
+    if (!cleanText) return;
+    const msgId = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const sentAt = Date.now();
+    const senderName = playerProfile?.username || 'Kamu';
+
+    playCardSelect();
+    setPvpChatMessages((prev) => [
+      ...prev.slice(-49),
+      {
+        id: msgId,
+        sender: 'self',
+        senderName,
+        text: cleanText,
+        sentAt,
+      },
+    ]);
+    if (rawText === undefined) {
+      setPvpChatInput('');
+    }
+
+    pvpSessionRef.current?.send('PVP_CHAT', {
+      id: msgId,
+      text: cleanText,
+      senderName,
+      sentAt,
+    });
+  };
+
   const latestPvpHandlerRef = useRef(null);
   latestPvpHandlerRef.current = async (msg) => {
-    const { type, payload } = msg || {};
+    const { type, payload, senderName } = msg || {};
+
+    if (type === 'PVP_CHAT') {
+      const cleanText = String(payload?.text || '').trim();
+      if (!cleanText) return;
+      const incomingId =
+        payload?.id || `chat-in-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setPvpChatMessages((prev) => {
+        if (prev.some((m) => m.id === incomingId)) return prev;
+        return [
+          ...prev.slice(-49),
+          {
+            id: incomingId,
+            sender: 'opponent',
+            senderName: payload?.senderName || senderName || opponentName || 'Lawan',
+            text: cleanText,
+            sentAt: payload?.sentAt || Date.now(),
+          },
+        ];
+      });
+      if (!isChatOpenRef.current) {
+        setUnreadPvpChat((n) => n + 1);
+      }
+      return;
+    }
 
     if (isHostRef.current && type === 'GUEST_ACTION') {
       await executeAndBroadcastHostActionRef.current?.('GUEST', payload);
@@ -1634,6 +1722,106 @@ export default function DuelTable({
         </svg>
       </div>
 
+      {/* Compact In-Game PvP Chat Popover (Upper Arena — Never Covers Fanned Card Hand) */}
+      {isPvp && isChatOpen && (
+        <section
+          aria-label="In-Game PvP Chat"
+          className="fixed right-2 top-11 z-40 flex max-h-[min(45dvh,320px)] w-[min(92vw,340px)] flex-col overflow-hidden rounded-xl border border-cyan-400/35 bg-[#0A0E17]/95 shadow-2xl backdrop-blur-md lg:right-4 lg:top-14"
+        >
+          <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#111827] px-3 py-2">
+            <div className="flex items-center gap-1.5">
+              <MessageSquare className="h-3.5 w-3.5 text-cyan-300" />
+              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-white">
+                PvP Chat • {opponentName || 'Lawan'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsChatOpen(false)}
+              className="cursor-pointer rounded border border-white/10 bg-[#0A0E17] p-1 text-slate-400 hover:text-white"
+              aria-label="Tutup PvP Chat"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </header>
+
+          {/* Riwayat Pesan */}
+          <div
+            ref={pvpChatListRef}
+            className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-2 text-xs"
+          >
+            {pvpChatMessages.length === 0 ? (
+              <p className="py-4 text-center font-mono text-[10.5px] text-slate-500">
+                Belum ada pesan. Tap Quick Chat di bawah untuk menyapa lawan!
+              </p>
+            ) : (
+              pvpChatMessages.map((m) => {
+                const isSelf = m.sender === 'self';
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}
+                  >
+                    <span className="mb-0.5 font-mono text-[9px] text-slate-500">
+                      {isSelf ? 'Kamu' : m.senderName}
+                    </span>
+                    <div
+                      className={`max-w-[85%] rounded-lg border px-2.5 py-1.5 leading-snug ${
+                        isSelf
+                          ? 'border-cyan-400/40 bg-cyan-500/20 text-cyan-100'
+                          : 'border-white/10 bg-[#111827] text-slate-200'
+                      }`}
+                    >
+                      {m.text}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Quick Chat Taktis */}
+          <div className="flex shrink-0 flex-wrap gap-1 border-t border-white/10 bg-[#0D1320] px-2.5 py-1.5">
+            {PVP_QUICK_CHATS.map((phrase) => (
+              <button
+                key={phrase}
+                type="button"
+                onClick={() => handleSendPvpChat(phrase)}
+                className="cursor-pointer touch-manipulation rounded border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 transition hover:bg-amber-500/25 active:scale-95"
+              >
+                {phrase}
+              </button>
+            ))}
+          </div>
+
+          {/* Input Teks */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSendPvpChat();
+            }}
+            className="flex shrink-0 items-center gap-1.5 border-t border-white/10 bg-[#111827] p-2"
+          >
+            <input
+              type="text"
+              maxLength={140}
+              value={pvpChatInput}
+              onChange={(e) => setPvpChatInput(e.target.value)}
+              placeholder="Ketik pesan..."
+              className="select-text min-w-0 flex-1 rounded-md border border-white/10 bg-[#0A0E17] px-2.5 py-1.5 font-sans text-xs text-white placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!pvpChatInput.trim()}
+              className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md bg-cyan-500 px-2.5 py-1.5 text-slate-950 transition hover:bg-cyan-400 disabled:opacity-45"
+              aria-label="Kirim Pesan"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          </form>
+        </section>
+      )}
+
       {/* Collapsible Battle Log Drawer */}
       {isLogOpen && (
         <div
@@ -1849,6 +2037,26 @@ export default function DuelTable({
                 <HelpCircle className="h-3 w-3" />
               </button>
             )}
+            {isPvp && (
+              <button
+                type="button"
+                onClick={handleTogglePvpChat}
+                title="PvP Chat"
+                aria-label="PvP Chat"
+                className={`relative inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded border px-1.5 py-1 font-mono text-[8.5px] font-semibold ${
+                  isChatOpen
+                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                    : 'border-white/10 bg-[#0A0E17] text-slate-200'
+                }`}
+              >
+                <MessageSquare className="h-2.5 w-2.5 text-cyan-300" />
+                {unreadPvpChat > 0 && (
+                  <span className="inline-flex min-w-[14px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[7.5px] font-black leading-[13px] text-white">
+                    {unreadPvpChat > 9 ? '9+' : unreadPvpChat}
+                  </span>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -2026,6 +2234,27 @@ export default function DuelTable({
                 >
                   <HelpCircle className="h-3 w-3" />
                   <span>?</span>
+                </button>
+              )}
+              {isPvp && (
+                <button
+                  type="button"
+                  onMouseEnter={playMenuHover}
+                  onClick={handleTogglePvpChat}
+                  title="PvP Chat"
+                  className={`relative inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border px-2 py-1 font-mono text-[10.5px] font-semibold ${
+                    isChatOpen
+                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                      : 'border-white/10 bg-[#0A0E17] text-slate-200 hover:border-cyan-400/40'
+                  }`}
+                >
+                  <MessageSquare className="h-3 w-3 text-cyan-300" />
+                  <span>Chat</span>
+                  {unreadPvpChat > 0 && (
+                    <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[8.5px] font-black leading-4 text-white">
+                      {unreadPvpChat > 9 ? '9+' : unreadPvpChat}
+                    </span>
+                  )}
                 </button>
               )}
               <button
