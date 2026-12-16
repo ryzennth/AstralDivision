@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -16,10 +16,14 @@ import {
 import { pickRandomDraftIds } from '../engine/cardDuelEngine.js';
 import {
   isSoundMuted,
+  playSfx,
+  subscribeSoundMuted,
+  toggleSoundMuted,
+} from '../lib/sfx.js';
+import {
   playCardDrop,
   playCardSelect,
   playMenuHover,
-  toggleSoundMuted,
 } from '../utils/soundFx.js';
 import RosterBuilder from './RosterBuilder.jsx';
 
@@ -50,6 +54,10 @@ export default function SquadDraft({
   const [aiDifficulty, setAiDifficulty] = useState('normal');
   const [muted, setMuted] = useState(() => isSoundMuted());
 
+  useEffect(() => {
+    return subscribeSoundMuted(setMuted);
+  }, []);
+
   const isPvp = mode === 'pvp';
   const selectionLocked = isPvp && pvpLocalReady;
   const visibleRoster = CHARACTERS.filter(
@@ -76,11 +84,11 @@ export default function SquadDraft({
   const isReady = selectedIds.length === 4;
 
   return (
-    <div className="cyber-duel-bg roster-no-select select-none flex h-[100dvh] flex-col overflow-hidden px-3 py-2.5 text-[#ECEEF2] sm:px-5 sm:py-4">
+    <div className="cyber-duel-bg roster-no-select select-none flex h-[100dvh] flex-col overflow-hidden px-3 py-2.5 text-[var(--text-primary)] sm:px-5 sm:py-4">
       <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2.5">
-        <header className="flex shrink-0 flex-col gap-2.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4">
+        <header className="flex shrink-0 flex-col gap-2.5 rounded-[4px] bg-[var(--bg-surface)] p-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {onBackToMenu && (
                 <button
                   type="button"
@@ -89,9 +97,9 @@ export default function SquadDraft({
                     playCardSelect();
                     onBackToMenu();
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1 font-mono text-[10px] font-bold text-[#9499A6] hover:bg-[#23262E] hover:text-[#ECEEF2]"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[var(--bg-canvas)] px-2.5 py-1 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] active:scale-[0.97]"
                 >
-                  <ArrowLeft className="h-3 w-3" /> Menu
+                  <ArrowLeft className="h-3.5 w-3.5" /> Menu
                 </button>
               )}
               {onOpenGuide && (
@@ -99,62 +107,62 @@ export default function SquadDraft({
                   type="button"
                   onMouseEnter={playMenuHover}
                   onClick={() => {
-                    playCardSelect();
+                    playSfx('modal_open');
                     onOpenGuide();
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1 font-mono text-[10px] font-bold text-[#5B8FB9] hover:bg-[#23262E]"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[var(--bg-canvas)] px-2.5 py-1 text-[13px] font-medium text-[var(--accent-astral)] hover:bg-[var(--bg-elevated)] active:scale-[0.97]"
                 >
-                  <BookOpen className="h-3 w-3" /> Panduan
+                  <BookOpen className="h-3.5 w-3.5" /> Panduan
                 </button>
               )}
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
+              <span className="text-[13px] text-[var(--text-secondary)]">
                 {isPvp ? `PvP Room · ${roomCode}` : 'Squad Draft · 4v4'}
               </span>
               {isPvp && (
-                <span className="inline-flex items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2 py-0.5 font-mono text-[9.5px] tabular-nums text-[#9499A6]">
+                <span className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--bg-canvas)] px-2 py-0.5 text-[12px] tabular-nums text-[var(--text-secondary)]">
                   {opponentName}:{' '}
                   {pvpOpponentReady ? (
-                    <strong className="text-[#6BA384]">READY</strong>
+                    <strong className="text-[var(--accent-sage)]">Siap</strong>
                   ) : (
-                    <strong className="inline-flex items-center gap-1 text-[#C8A97E]">
+                    <strong className="inline-flex items-center gap-1 text-[var(--accent-gold)]">
                       <Loader2 className="h-2.5 w-2.5 animate-spin" /> {pvpOpponentCount}/4
                     </strong>
                   )}
                 </span>
               )}
             </div>
-            <h1 className="mt-1 truncate font-display text-lg font-bold text-[#ECEEF2] sm:text-xl">
+            <h1 className="mt-1.5 truncate font-display text-[22px] font-bold text-[var(--text-primary)] sm:text-[26px]">
               {isPvp ? `PvP Draft · ${playerName}` : 'Persiapan Tim Duel'}
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onMouseEnter={playMenuHover}
               onClick={() => setMuted(toggleSoundMuted())}
               title={muted ? 'Aktifkan SFX' : 'Bisukan SFX'}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-[4px] border px-2.5 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-[4px] px-2.5 py-1.5 text-[13px] font-semibold transition active:scale-[0.97] ${
                 muted
-                  ? 'border-[#C76D6D]/45 bg-[#C76D6D]/10 text-[#C76D6D]'
-                  : 'border-white/[0.08] bg-[#121316] text-[#9499A6] hover:text-[#ECEEF2]'
+                  ? 'bg-[var(--accent-coral)]/12 text-[var(--accent-coral)]'
+                  : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             </button>
 
             {!isPvp && (
-              <div className="inline-flex rounded-[4px] border border-white/[0.08] bg-[#121316] p-0.5 font-mono text-[11px]">
+              <div className="inline-flex rounded-[4px] bg-[var(--bg-canvas)] p-1 text-[13px]">
                 <button
                   type="button"
                   onClick={() => {
                     playCardSelect();
                     setAiDifficulty('normal');
                   }}
-                  className={`cursor-pointer rounded-[2px] px-2.5 py-1 font-bold transition ${
+                  className={`cursor-pointer rounded-[3px] px-2.5 py-1 font-semibold transition ${
                     aiDifficulty === 'normal'
-                      ? 'border border-[#5B8FB9]/55 bg-[#23262E] text-[#ECEEF2]'
-                      : 'text-[#9499A6] hover:text-[#ECEEF2]'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   Normal AI
@@ -165,10 +173,10 @@ export default function SquadDraft({
                     playCardSelect();
                     setAiDifficulty('hard');
                   }}
-                  className={`cursor-pointer rounded-[2px] px-2.5 py-1 font-bold transition ${
+                  className={`cursor-pointer rounded-[3px] px-2.5 py-1 font-semibold transition ${
                     aiDifficulty === 'hard'
-                      ? 'border border-[#C76D6D]/55 bg-[#23262E] text-[#C76D6D]'
-                      : 'text-[#9499A6] hover:text-[#ECEEF2]'
+                      ? 'bg-[var(--bg-surface)] text-[var(--accent-coral)] shadow-2xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   Hard AI
@@ -181,11 +189,11 @@ export default function SquadDraft({
               disabled={selectionLocked}
               onMouseEnter={playMenuHover}
               onClick={handleRandomSquad}
-              className={`inline-flex items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-1.5 text-xs font-bold text-[#ECEEF2] transition ${
-                selectionLocked ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:border-[#5B8FB9]/60 hover:bg-[#23262E]'
+              className={`inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)] transition active:scale-[0.97] ${
+                selectionLocked ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:bg-[var(--bg-elevated)]'
               }`}
             >
-              <Shuffle className="h-3.5 w-3.5 text-[#5B8FB9]" />
+              <Shuffle className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
               <span>Acak</span>
             </button>
 
@@ -199,21 +207,21 @@ export default function SquadDraft({
                     onPvpReadyToggle?.(selectedIds, !pvpLocalReady);
                   }
                 }}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider tabular-nums transition sm:flex-none sm:text-sm ${
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-[14px] font-bold tabular-nums transition active:scale-[0.97] sm:flex-none ${
                   !isReady
-                    ? 'cursor-not-allowed border border-white/[0.08] bg-[#121316] text-[#9499A6]/50'
+                    ? 'cursor-not-allowed bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-55'
                     : pvpLocalReady
-                      ? 'cursor-pointer bg-[#6BA384] text-[#121316] hover:opacity-90'
-                      : 'cursor-pointer bg-[#5B8FB9] text-[#121316] hover:bg-[#6d9ec5]'
+                      ? 'cursor-pointer bg-[var(--accent-sage)] text-[#111317] hover:opacity-90'
+                      : 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
                 }`}
               >
                 {pvpLocalReady ? (
                   <>
-                    <CheckCircle2 className="h-4 w-4" /> READY! (Batal)
+                    <CheckCircle2 className="h-4 w-4" /> Ready (Batal)
                   </>
                 ) : (
                   <>
-                    <Swords className="h-4 w-4" /> READY ({selectedIds.length}/4)
+                    <Swords className="h-4 w-4" /> Ready ({selectedIds.length}/4)
                   </>
                 )}
               </button>
@@ -227,10 +235,10 @@ export default function SquadDraft({
                     onStartDuel(selectedIds, aiDifficulty);
                   }
                 }}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider tabular-nums transition sm:flex-none sm:text-sm ${
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-[14px] font-bold tabular-nums transition active:scale-[0.97] sm:flex-none ${
                   isReady
-                    ? 'cursor-pointer bg-[#5B8FB9] text-[#121316] hover:bg-[#6d9ec5]'
-                    : 'cursor-not-allowed border border-white/[0.08] bg-[#121316] text-[#9499A6]/50'
+                    ? 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
+                    : 'cursor-not-allowed bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-55'
                 }`}
               >
                 <Swords className="h-4 w-4" /> Mulai Duel ({selectedIds.length}/4)

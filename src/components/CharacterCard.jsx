@@ -47,6 +47,11 @@ const STATUS_META = {
     icon: Shield,
     cls: 'border-[#C76D6D]/50 bg-[#C76D6D]/15 text-[#C76D6D]',
   },
+  def_down: {
+    label: '-35% DEF',
+    icon: ArrowDownWideNarrow,
+    cls: 'border-[#C76D6D]/50 bg-[#C76D6D]/15 text-[#C76D6D]',
+  },
   spirit_sickness: {
     label: 'Poison',
     icon: Skull,
@@ -83,12 +88,12 @@ function CharacterPortrait({ unit, elementMeta }) {
       )}
 
       <div className="pointer-events-none absolute inset-x-1 top-1 flex items-center justify-between gap-1 md:inset-x-1.5">
-        <span className="rounded-[2px] bg-[#121316]/85 px-1 py-0.5 font-mono text-[7px] tabular-nums text-[#ECEEF2] md:text-[8.5px]">
+        <span className="rounded-[2px] bg-[#121316]/85 px-1 py-0.5 text-[7px] font-medium tabular-nums text-[#ECEEF2] md:text-[8.5px]">
           <span className="hidden sm:inline">SLT-0{unit.slot + 1} · </span>
           SPD {unit.speed}
         </span>
         <span
-          className={`shrink-0 rounded-[2px] border px-1 py-0 font-mono text-[7.5px] font-bold tracking-wider md:px-1.5 md:py-0.5 md:text-[9px] ${elementMeta.badgeClass}`}
+          className={`shrink-0 rounded-[2px] border px-1 py-0 text-[7.5px] font-bold tracking-wide md:px-1.5 md:py-0.5 md:text-[9px] ${elementMeta.badgeClass}`}
         >
           {unit.element}
         </span>
@@ -98,14 +103,14 @@ function CharacterPortrait({ unit, elementMeta }) {
         <div className="truncate font-display text-[9.5px] font-bold leading-tight text-[#ECEEF2] sm:text-[11px] md:text-xs">
           {unit.name}
         </div>
-        <div className="hidden truncate font-mono text-[8.5px] text-[#9499A6] md:block">
+        <div className="hidden truncate text-[8.5px] text-[#9499A6] md:block">
           {unit.title}
         </div>
       </div>
 
       {!unit.alive && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#121316]/85">
-          <span className="rounded-[2px] border border-[#C76D6D]/55 bg-[#1A1C21] px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.15em] text-[#C76D6D] md:px-2.5 md:text-[11px]">
+          <span className="rounded-[2px] border border-[#C76D6D]/55 bg-[#1A1C21] px-2 py-0.5 text-[9px] font-bold tracking-wider text-[#C76D6D] md:px-2.5 md:text-[11px]">
             DEFEATED
           </span>
         </div>
@@ -216,7 +221,7 @@ export default function CharacterCard({
 
           {isAnotherDimension && (
             <div className="flex items-center justify-between border border-[#C8A97E]/35 bg-[#121316] px-1.5 py-0.5">
-              <span className="truncate font-mono text-[7px] font-bold uppercase tracking-[0.15em] text-[#C8A97E] md:text-[8px]">
+              <span className="truncate text-[7.5px] font-semibold uppercase tracking-wide text-[#C8A97E] md:text-[8.5px]">
                 OUTER RIFT
               </span>
             </div>
@@ -227,13 +232,13 @@ export default function CharacterCard({
           <div className="space-y-0.5 md:space-y-1">
             <div className="flex items-center justify-between gap-1 font-display text-[8.5px] tabular-nums md:text-[10.5px]">
               <span className="truncate text-[#9499A6]">
-                <span className="hidden font-mono text-[9px] sm:inline">HP </span>
+                <span className="hidden text-[9px] sm:inline">HP </span>
                 <strong className="text-[#6BA384]">{unit.hp}</strong>
                 <span className="hidden text-[#9499A6]/60 md:inline">/{unit.maxHp}</span>
               </span>
               <span className="flex shrink-0 items-center gap-0.5 font-semibold text-[#C8A97E] md:gap-1">
                 <span>{effectiveAtk}</span>
-                <span className="hidden font-mono text-[9px] sm:inline">ATK</span>
+                <span className="hidden text-[9px] sm:inline">ATK</span>
               </span>
             </div>
 
@@ -257,7 +262,7 @@ export default function CharacterCard({
             </div>
 
             {unit.shield > 0 && (
-              <div className="flex items-center justify-between font-mono text-[8px] tabular-nums text-[#5B8FB9] md:text-[9.5px]">
+              <div className="flex items-center justify-between text-[8px] font-medium tabular-nums text-[#5B8FB9] md:text-[9.5px]">
                 <span className="inline-flex items-center gap-0.5 md:gap-1">
                   <Shield className="h-2.5 w-2.5 md:h-3 md:w-3" />
                   <span className="hidden sm:inline">SHD</span>
@@ -267,7 +272,7 @@ export default function CharacterCard({
             )}
 
             <div className="space-y-0.5 pt-0.5">
-              <div className="flex items-center justify-between font-mono text-[7.5px] tabular-nums text-[#9499A6] md:text-[9px]">
+              <div className="flex items-center justify-between text-[7.5px] font-medium tabular-nums text-[#9499A6] md:text-[9px]">
                 <span className="inline-flex items-center gap-0.5 md:gap-1">
                   <Sparkles className="h-2 w-2 text-[#C8A97E] md:h-2.5 md:w-2.5" /> ULT
                 </span>
@@ -292,7 +297,7 @@ export default function CharacterCard({
               {unit.adaptedElements?.map((elCode) => (
                 <span
                   key={`adapt-el-${elCode}`}
-                  className="inline-flex items-center rounded-[2px] border border-[#5B8FB9]/45 bg-[#121316] px-1 py-0 font-mono text-[7.5px] font-bold text-[#5B8FB9] md:py-0.5 md:text-[8.5px]"
+                  className="inline-flex items-center rounded-[2px] border border-[#5B8FB9]/45 bg-[#121316] px-1 py-0 text-[7.5px] font-bold text-[#5B8FB9] md:py-0.5 md:text-[8.5px]"
                 >
                   {elCode}
                 </span>
@@ -300,7 +305,7 @@ export default function CharacterCard({
               {unit.adaptedDebuffs?.map((debKey) => (
                 <span
                   key={`adapt-deb-${debKey}`}
-                  className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/45 bg-[#121316] px-1 py-0 font-mono text-[7.5px] font-bold text-[#C8A97E] md:py-0.5 md:text-[8.5px]"
+                  className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/45 bg-[#121316] px-1 py-0 text-[7.5px] font-bold text-[#C8A97E] md:py-0.5 md:text-[8.5px]"
                 >
                   Imm
                 </span>
@@ -316,7 +321,7 @@ export default function CharacterCard({
                   <span
                     key={b.id}
                     title={meta.label}
-                    className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 font-mono text-[7.5px] font-semibold md:py-0.5 md:text-[8.5px] ${meta.cls}`}
+                    className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 text-[7.5px] font-semibold md:py-0.5 md:text-[8.5px] ${meta.cls}`}
                   >
                     <Icon className="h-2 w-2 md:h-2.5 md:w-2.5" />
                     <span className="hidden sm:inline">{meta.label}</span>
@@ -334,7 +339,7 @@ export default function CharacterCard({
                   <span
                     key={d.id}
                     title={meta.label}
-                    className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 font-mono text-[7.5px] font-semibold md:py-0.5 md:text-[8.5px] ${meta.cls}`}
+                    className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 text-[7.5px] font-semibold md:py-0.5 md:text-[8.5px] ${meta.cls}`}
                   >
                     <Icon className="h-2 w-2 md:h-2.5 md:w-2.5" />
                     <span className="hidden sm:inline">{meta.label}</span>

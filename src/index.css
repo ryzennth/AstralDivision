@@ -1,40 +1,61 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Chakra Petch", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
-:root {
-  --bg-base: #121316;
-  --bg-surface: #1A1C21;
-  --bg-elevated: #23262E;
-  --border-hairline: rgba(255, 255, 255, 0.08);
+:root,
+[data-theme='dark'] {
+  --bg-canvas: #111317;
+  --bg-surface: #181B21;
+  --bg-elevated: #22262F;
+  --border-subtle: rgba(255, 255, 255, 0.08);
   --text-primary: #ECEEF2;
-  --text-secondary: #9499A6;
-  --accent-steel: #5B8FB9;
-  --accent-champagne: #C8A97E;
+  --text-secondary: #8E96A4;
+  --cta-bg: #ECEEF2;
+  --cta-text: #111317;
+  --accent-astral: #0184FF;
+  --accent-gold: #C8A97E;
   --accent-sage: #6BA384;
   --accent-coral: #C76D6D;
+  --backdrop-scrim: rgba(10, 12, 16, 0.78);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg-canvas: #F5F6F8;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #EAECEF;
+  --border-subtle: #E2E5EB;
+  --text-primary: #14161A;
+  --text-secondary: #68707E;
+  --cta-bg: #14161A;
+  --cta-text: #FFFFFF;
+  --accent-astral: #0184FF;
+  --accent-gold: #A9834D;
+  --accent-sage: #3D7D5B;
+  --accent-coral: #BE4D4D;
+  --backdrop-scrim: rgba(20, 22, 26, 0.56);
+  color-scheme: light;
 }
 
 @layer base {
   body {
-    background-color: #121316;
-    color: #ECEEF2;
-    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
 .font-display {
-  font-family: "Chakra Petch", "Inter", ui-sans-serif, system-ui, sans-serif;
-}
-
-.font-mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .tabular-nums {
@@ -53,19 +74,20 @@
   user-drag: none;
 }
 
-/* Soft Matte Tactical Minimalist Backdrop (#121316) */
+/* Editorial Industrial Tactical Surface Tokens */
 .cyber-duel-bg {
-  background-color: #121316;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 .tactical-surface {
-  background-color: #1A1C21;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
 }
 
 .tactical-elevated {
-  background-color: #23262E;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
 }
 
 /* Diagonal Chamfered Card Corners (clip-path) */
@@ -469,5 +491,200 @@
 
 .animate-drawer-in {
   animation: drawer-slide-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* ================================================================
+   TACTICAL MOTION SYSTEM (cubic-bezier(0.22, 1, 0.36, 1))
+   ================================================================ */
+
+@keyframes tactical-tab-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-tactical-enter {
+  animation: tactical-tab-enter 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes modal-backdrop-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-backdrop-enter {
+  animation: modal-backdrop-fade 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes modal-panel-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-modal-enter {
+  animation: modal-panel-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes tactical-stagger-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-stagger-item {
+  animation: tactical-stagger-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--stagger-i, 0), 16) * 24ms);
+  will-change: transform, opacity;
+}
+
+@keyframes astral-breathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.01);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.028);
+  }
+}
+
+.animate-astral-breathe {
+  animation: astral-breathe 7.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* ================================================================
+   CINEMATIC 3-STAGE GACHA / SUMMON SEQUENCE
+   ================================================================ */
+
+@keyframes summon-calibrate-spin {
+  0% {
+    transform: rotate(0deg) scale(0.76);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  75% {
+    transform: rotate(520deg) scale(1.02);
+  }
+  84% {
+    transform: rotate(560deg) scale(1.04) translate3d(-4px, 2px, 0);
+  }
+  92% {
+    transform: rotate(610deg) scale(1.05) translate3d(4px, -2px, 0);
+  }
+  100% {
+    transform: rotate(660deg) scale(1.08);
+    opacity: 1;
+  }
+}
+
+.animate-summon-calibrate {
+  animation: summon-calibrate-spin 920ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes summon-rift-slash {
+  0% {
+    transform: scaleX(0) rotate(-14deg);
+    opacity: 0;
+  }
+  25% {
+    transform: scaleX(1.08) rotate(-14deg);
+    opacity: 1;
+  }
+  55% {
+    transform: scaleX(1.15) scaleY(3.2) rotate(-14deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scaleX(1.3) scaleY(18) rotate(-14deg);
+    opacity: 0;
+  }
+}
+
+.animate-summon-rift {
+  animation: summon-rift-slash 980ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes summon-shard-top {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-24px, -42px, 0) rotate(-5deg);
+    opacity: 0;
+  }
+}
+
+@keyframes summon-shard-bottom {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(24px, 42px, 0) rotate(5deg);
+    opacity: 0;
+  }
+}
+
+.animate-shard-top {
+  animation: summon-shard-top 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-shard-bottom {
+  animation: summon-shard-bottom 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.perspective-card {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+@keyframes spotlight-slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.08) translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.animate-spotlight-slam {
+  animation: spotlight-slam 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }

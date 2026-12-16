@@ -36,7 +36,11 @@ import { recordPlayerMatchResult } from '../lib/supabase.js';
 import { triggerHeavyHaptic } from '../utils/haptics.js';
 import {
   isSoundMuted,
+  playSfx,
+  subscribeSoundMuted,
   toggleSoundMuted,
+} from '../lib/sfx.js';
+import {
   playMenuHover,
   playCardHover,
   playCardSelect,
@@ -122,6 +126,11 @@ const STATUS_META = {
   atk_down: {
     label: '-30% ATK',
     icon: ArrowDownWideNarrow,
+    cls: 'border-[#C76D6D]/45 bg-[#C76D6D]/15 text-[#C76D6D]',
+  },
+  def_down: {
+    label: '-35% DEF',
+    icon: Shield,
     cls: 'border-[#C76D6D]/45 bg-[#C76D6D]/15 text-[#C76D6D]',
   },
   terminalia: {
@@ -271,7 +280,7 @@ function TacticalUnitCard({
             />
             {isTerminalia && unit.alive && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#121316]/75">
-                <span className="rounded-[2px] border border-[#C8A97E]/60 bg-[#1A1C21] px-1 py-0.5 font-mono text-[6.5px] font-bold tracking-wider text-[#C8A97E] lg:text-[8px]">
+                <span className="rounded-[2px] border border-[#C8A97E]/60 bg-[#1A1C21] px-1 py-0.5 text-[6.5px] font-bold tracking-wider text-[#C8A97E] lg:text-[8px]">
                   TERMINALIA
                 </span>
               </div>
@@ -279,14 +288,14 @@ function TacticalUnitCard({
             <span
               className={`pointer-events-none absolute top-0.5 ${
                 isPlayerSide ? 'left-0.5' : 'right-0.5'
-              } hidden rounded-[2px] border px-1 py-0 font-mono text-[6.5px] font-bold lg:inline-flex lg:text-[8px] ${el.badgeClass}`}
+              } hidden rounded-[2px] border px-1 py-0 text-[6.5px] font-bold lg:inline-flex lg:text-[8px] ${el.badgeClass}`}
             >
               {unit.element}
             </span>
             <span
               className={`pointer-events-none absolute bottom-0.5 ${
                 isPlayerSide ? 'left-0.5' : 'right-0.5'
-              } hidden rounded-[2px] bg-[#121316]/85 px-1 font-mono text-[7px] tabular-nums text-[#ECEEF2] lg:inline-block`}
+              } hidden rounded-[2px] bg-[#121316]/85 px-1 text-[7px] font-medium tabular-nums text-[#ECEEF2] lg:inline-block`}
             >
               SPD {unit.speed}
             </span>
@@ -297,7 +306,7 @@ function TacticalUnitCard({
             </div>
             {!unit.alive && (
               <div className="absolute inset-0 flex items-center justify-center bg-[#121316]/85">
-                <span className="font-mono text-[8px] font-bold tracking-wider text-[#C76D6D] lg:text-[9px]">
+                <span className="text-[8px] font-bold tracking-wider text-[#C76D6D] lg:text-[9px]">
                   KO
                 </span>
               </div>
@@ -314,7 +323,7 @@ function TacticalUnitCard({
               <span className="truncate font-display text-[10.5px] font-bold leading-tight text-[#ECEEF2] lg:text-xs">
                 {unit.name}
               </span>
-              <span className="hidden shrink-0 font-mono text-[8.5px] font-semibold tabular-nums text-[#C8A97E] lg:inline">
+              <span className="hidden shrink-0 text-[8.5px] font-semibold tabular-nums text-[#C8A97E] lg:inline">
                 {effectiveAtk} ATK
               </span>
             </div>
@@ -322,7 +331,7 @@ function TacticalUnitCard({
             {/* HP + Shield Track */}
             <div className="space-y-0.5">
               <div
-                className={`flex items-center justify-between gap-1 font-mono text-[8px] leading-none tabular-nums sm:text-[9px] lg:text-[10px] ${
+                className={`flex items-center justify-between gap-1 text-[8px] leading-none tabular-nums sm:text-[9px] lg:text-[10px] ${
                   isPlayerSide ? 'flex-row' : 'flex-row sm:flex-row-reverse'
                 }`}
               >
@@ -375,7 +384,7 @@ function TacticalUnitCard({
                       <span
                         key={`adapt-el-${elCode}`}
                         title={`Adapted ${elCode}`}
-                        className="inline-flex items-center rounded-[2px] border border-[#5B8FB9]/50 bg-[#121316] px-0.5 font-mono text-[6.5px] font-bold text-[#5B8FB9] lg:px-1 lg:text-[8px]"
+                        className="inline-flex items-center rounded-[2px] border border-[#5B8FB9]/50 bg-[#121316] px-0.5 text-[6.5px] font-bold text-[#5B8FB9] lg:px-1 lg:text-[8px]"
                       >
                         {elCode}
                       </span>
@@ -384,7 +393,7 @@ function TacticalUnitCard({
                       <span
                         key={`adapt-deb-${debKey}`}
                         title={`Immune ${debKey}`}
-                        className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/50 bg-[#121316] px-0.5 font-mono text-[6.5px] font-bold text-[#C8A97E] lg:px-1 lg:text-[8px]"
+                        className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/50 bg-[#121316] px-0.5 text-[6.5px] font-bold text-[#C8A97E] lg:px-1 lg:text-[8px]"
                       >
                         IMM
                       </span>
@@ -400,7 +409,7 @@ function TacticalUnitCard({
                         <span
                           key={b.id}
                           title={meta.label}
-                          className={`inline-flex items-center gap-0.5 rounded-[2px] border px-0.5 py-0 font-mono text-[6.5px] font-semibold lg:px-1 lg:text-[8px] ${meta.cls}`}
+                          className={`inline-flex items-center gap-0.5 rounded-[2px] border px-0.5 py-0 text-[6.5px] font-semibold lg:px-1 lg:text-[8px] ${meta.cls}`}
                         >
                           <Icon className="h-2 w-2 lg:h-2.5 lg:w-2.5" />
                           <span className="hidden xl:inline">{meta.label}</span>
@@ -418,7 +427,7 @@ function TacticalUnitCard({
                         <span
                           key={d.id}
                           title={meta.label}
-                          className={`inline-flex items-center gap-0.5 rounded-[2px] border px-0.5 py-0 font-mono text-[6.5px] font-semibold lg:px-1 lg:text-[8px] ${meta.cls}`}
+                          className={`inline-flex items-center gap-0.5 rounded-[2px] border px-0.5 py-0 text-[6.5px] font-semibold lg:px-1 lg:text-[8px] ${meta.cls}`}
                         >
                           <Icon className="h-2 w-2 lg:h-2.5 lg:w-2.5" />
                           <span className="hidden xl:inline">{meta.label}</span>
@@ -427,7 +436,7 @@ function TacticalUnitCard({
                     })}
                   </>
                 ) : (
-                  <span className="hidden font-mono text-[7.5px] tabular-nums text-[#9499A6]/70 lg:inline">
+                  <span className="hidden text-[7.5px] font-medium tabular-nums text-[#9499A6]/70 lg:inline">
                     ULT {unit.ultimateGauge}%
                   </span>
                 )}
@@ -464,7 +473,7 @@ function TacticalUnitCard({
                 </button>
               ) : (
                 <span
-                  className={`hidden shrink-0 rounded-[2px] border px-1 py-0 font-mono text-[8px] font-bold tabular-nums sm:inline-block lg:text-[8.5px] ${
+                  className={`hidden shrink-0 rounded-[2px] border px-1 py-0 text-[8px] font-bold tabular-nums sm:inline-block lg:text-[8.5px] ${
                     isUltFull
                       ? 'border-[#C8A97E]/60 bg-[#C8A97E]/15 text-[#C8A97E]'
                       : 'border-white/[0.08] bg-[#121316] text-[#9499A6]'
@@ -593,6 +602,10 @@ export default function DuelTable({
   const [chaosBanner, setChaosBanner] = useState(null);
   const [ultimateCutIn, setUltimateCutIn] = useState(null);
   const [muted, setMuted] = useState(() => isSoundMuted());
+
+  useEffect(() => {
+    return subscribeSoundMuted(setMuted);
+  }, []);
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [pvpChatMessages, setPvpChatMessages] = useState([]);
@@ -895,7 +908,14 @@ export default function DuelTable({
         setTimeout(() => setAiShowcase(null), 1300);
       }
 
-      if (animation.cardCategory === 'BUFF') playBuff();
+      if (animation.cardEffectKey === 'astral_overclock') playSfx('energy_surge');
+      else if (animation.cardEffectKey === 'ouroboros_ward') playSfx('ward_deploy');
+      else if (animation.cardEffectKey === 'sunder_protocol') playSfx('armor_shatter');
+      else if (animation.cardEffectKey === 'soul_resonance') playSfx('soul_chime');
+      else if (animation.cardEffectKey === 'cleanse_and_heal_20') {
+        playBuff();
+        playSfx('heal');
+      } else if (animation.cardCategory === 'BUFF') playBuff();
       else if (animation.cardCategory === 'DEBUFF') playDebuff();
       else if (animation.cardCategory === 'CHAOS') playChaos();
 
@@ -928,6 +948,9 @@ export default function DuelTable({
       stateRef.current = nextState;
       setGameState(nextState);
       spawnFloatingPopups(animation.events, prevState);
+      if (animation.events?.some((ev) => ev.type === 'heal')) {
+        playSfx('heal');
+      }
       triggerScreenShake();
       setIsPlayingSequence(false);
       return;
@@ -977,6 +1000,9 @@ export default function DuelTable({
       stateRef.current = nextState;
       setGameState(nextState);
       spawnFloatingPopups(animation.endTurnEvents || [], stepPrev);
+      if (animation.endTurnEvents?.some((ev) => ev.type === 'heal')) {
+        playSfx('heal');
+      }
       setIsPlayingSequence(false);
     }
   };
@@ -1124,6 +1150,7 @@ export default function DuelTable({
       if (!isChatOpenRef.current) {
         setUnreadPvpChat((n) => n + 1);
       }
+      playSfx('chat_notif');
       return;
     }
 
@@ -1190,8 +1217,15 @@ export default function DuelTable({
     const res = playCard(prevState, mySide, cardInstanceId, targets);
     if (!res.ok) return;
 
-    playCardDrop();
-    if (card.category === 'BUFF') playBuff();
+    playSfx('card_drop');
+    if (card.effectKey === 'astral_overclock') playSfx('energy_surge');
+    else if (card.effectKey === 'ouroboros_ward') playSfx('ward_deploy');
+    else if (card.effectKey === 'sunder_protocol') playSfx('armor_shatter');
+    else if (card.effectKey === 'soul_resonance') playSfx('soul_chime');
+    else if (card.effectKey === 'cleanse_and_heal_20') {
+      playBuff();
+      playSfx('heal');
+    } else if (card.category === 'BUFF') playBuff();
     else if (card.category === 'DEBUFF') playDebuff();
     else if (card.category === 'CHAOS') playChaos();
 
@@ -1214,7 +1248,15 @@ export default function DuelTable({
   const handleClickChaosZone = () => {
     if (isPlayerBusy || !selectedCardId) return;
     const card = view.hand.find((c) => c.instanceId === selectedCardId);
-    if (!card || card.category !== 'CHAOS') return;
+    if (
+      !card ||
+      !(
+        card.category === 'CHAOS' ||
+        (card.category === 'EFFECT' && card.targetType !== 'single_enemy')
+      )
+    ) {
+      return;
+    }
     handlePlayCard(selectedCardId);
   };
 
@@ -1278,7 +1320,7 @@ export default function DuelTable({
       const dist = Math.hypot(ev.clientX - session.startX, ev.clientY - session.startY);
       if (!session.isDragging && dist > 8) {
         session.isDragging = true;
-        playCardSelect();
+        playSfx('card_pick');
       }
       if (session.isDragging) {
         setPointerDrag({
@@ -1310,7 +1352,10 @@ export default function DuelTable({
       if (session.isDragging) {
         setHoveredCardId(null);
         if (isInsideTableDropZone(ev.clientX, ev.clientY)) {
-          if (session.card.category === 'CHAOS') {
+          if (
+            session.card.category === 'CHAOS' ||
+            (session.card.category === 'EFFECT' && session.card.targetType !== 'single_enemy')
+          ) {
             handlePlayCardRef.current?.(session.card.instanceId);
           } else {
             // Tahan kartu di meja tengah dalam status Menunggu Target
@@ -1341,7 +1386,9 @@ export default function DuelTable({
               return;
             }
             if (
-              session.card.category === 'DEBUFF' &&
+              (session.card.category === 'DEBUFF' ||
+                (session.card.category === 'EFFECT' &&
+                  session.card.targetType === 'single_enemy')) &&
               unit.side === viewRef.current.oppSide
             ) {
               handlePlayCardRef.current?.(session.card.instanceId, { targetUid });
@@ -1399,6 +1446,9 @@ export default function DuelTable({
 
     setGameState(res.state);
     spawnFloatingPopups(res.events, prevState);
+    if (res.events?.some((ev) => ev.type === 'heal')) {
+      playSfx('heal');
+    }
     triggerScreenShake();
   };
 
@@ -1437,7 +1487,11 @@ export default function DuelTable({
 
     if (card.category === 'BUFF' && unit.side === mySide) {
       handlePlayCard(card.instanceId, { targetUid: unit.uid });
-    } else if (card.category === 'DEBUFF' && unit.side === oppSide) {
+    } else if (
+      (card.category === 'DEBUFF' ||
+        (card.category === 'EFFECT' && card.targetType === 'single_enemy')) &&
+      unit.side === oppSide
+    ) {
       handlePlayCard(card.instanceId, { targetUid: unit.uid });
     }
   };
@@ -1448,7 +1502,11 @@ export default function DuelTable({
     if (!card) return;
     if (card.category === 'BUFF' && unit.side === mySide) {
       handlePlayCard(cardInstanceId, { targetUid: unit.uid });
-    } else if (card.category === 'DEBUFF' && unit.side === oppSide) {
+    } else if (
+      (card.category === 'DEBUFF' ||
+        (card.category === 'EFFECT' && card.targetType === 'single_enemy')) &&
+      unit.side === oppSide
+    ) {
       handlePlayCard(cardInstanceId, { targetUid: unit.uid });
     }
   };
@@ -1581,7 +1639,14 @@ export default function DuelTable({
         const res = playCard(prevWorking, 'ai', action.cardInstanceId, action.targets);
         if (!res.ok) break;
         working = res.state;
-        if (cardObj?.category === 'BUFF') playBuff();
+        if (cardObj?.effectKey === 'astral_overclock') playSfx('energy_surge');
+        else if (cardObj?.effectKey === 'ouroboros_ward') playSfx('ward_deploy');
+        else if (cardObj?.effectKey === 'sunder_protocol') playSfx('armor_shatter');
+        else if (cardObj?.effectKey === 'soul_resonance') playSfx('soul_chime');
+        else if (cardObj?.effectKey === 'cleanse_and_heal_20') {
+          playBuff();
+          playSfx('heal');
+        } else if (cardObj?.category === 'BUFF') playBuff();
         else if (cardObj?.category === 'DEBUFF') playDebuff();
         else if (cardObj?.category === 'CHAOS') playChaos();
 
@@ -1653,6 +1718,9 @@ export default function DuelTable({
       working = endRes.state;
       setGameState(working);
       spawnFloatingPopups(endRes.events, prevWorking);
+      if (endRes.events?.some((ev) => ev.type === 'heal')) {
+        playSfx('heal');
+      }
     }
   };
 
@@ -1696,8 +1764,13 @@ export default function DuelTable({
   };
 
   const isBuffActive = activeCard?.category === 'BUFF';
-  const isDebuffActive = activeCard?.category === 'DEBUFF';
+  const isDebuffActive =
+    activeCard?.category === 'DEBUFF' ||
+    (activeCard?.category === 'EFFECT' && activeCard?.targetType === 'single_enemy');
+  const isInstantCommandActive =
+    activeCard?.category === 'EFFECT' && activeCard?.targetType !== 'single_enemy';
   const isChaosActive = activeCard?.category === 'CHAOS';
+  const isAutoTableActive = isChaosActive || isInstantCommandActive;
 
   const hasHannahDiscountAvailable =
     view.bottomTeam.some((u) => u.alive && u.hp > 0 && u.id === 'hannah') &&
@@ -1737,7 +1810,7 @@ export default function DuelTable({
           <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#1A1C21] px-3 py-2">
             <div className="flex items-center gap-1.5">
               <MessageSquare className="h-3.5 w-3.5 text-[#5B8FB9]" />
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#ECEEF2]">
+              <span className="text-[11px] font-semibold text-[#ECEEF2]">
                 PvP Chat · {opponentName || 'Lawan'}
               </span>
             </div>
@@ -1756,7 +1829,7 @@ export default function DuelTable({
             className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-[#121316] px-3 py-2 text-xs"
           >
             {pvpChatMessages.length === 0 ? (
-              <p className="py-4 text-center font-mono text-[10.5px] text-[#9499A6]">
+              <p className="py-4 text-center text-[11px] text-[#9499A6]">
                 Belum ada pesan. Tap Quick Chat di bawah untuk menyapa lawan!
               </p>
             ) : (
@@ -1767,7 +1840,7 @@ export default function DuelTable({
                     key={m.id}
                     className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}
                   >
-                    <span className="mb-0.5 font-mono text-[9px] text-[#9499A6]">
+                    <span className="mb-0.5 text-[9.5px] text-[#9499A6]">
                       {isSelf ? 'Kamu' : m.senderName}
                     </span>
                     <div
@@ -1791,7 +1864,7 @@ export default function DuelTable({
                 key={phrase}
                 type="button"
                 onClick={() => handleSendPvpChat(phrase)}
-                className="cursor-pointer touch-manipulation rounded-[4px] border border-[#C8A97E]/40 bg-[#121316] px-2 py-0.5 font-mono text-[10px] font-bold text-[#C8A97E] transition hover:bg-[#23262E] active:scale-95"
+                className="cursor-pointer touch-manipulation rounded-[4px] border border-[#C8A97E]/40 bg-[#121316] px-2 py-0.5 text-[10px] font-bold text-[#C8A97E] transition hover:bg-[#23262E] active:scale-95"
               >
                 {phrase}
               </button>
@@ -1836,7 +1909,7 @@ export default function DuelTable({
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
+                <p className="text-[11px] font-medium text-[#5B8FB9]">
                   Battle Telemetry
                 </p>
                 <h3 className="font-display text-lg font-bold text-[#ECEEF2]">
@@ -1852,7 +1925,7 @@ export default function DuelTable({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-3 flex-1 space-y-1.5 overflow-y-auto pr-1 font-mono text-[11px] leading-relaxed">
+            <div className="mt-3 flex-1 space-y-1.5 overflow-y-auto pr-1 text-[12px] leading-relaxed">
               {gameState.logs.map((entry) => (
                 <div
                   key={entry.id}
@@ -1898,7 +1971,7 @@ export default function DuelTable({
             <span className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#121316] text-[#9499A6]">
               <X className="h-3.5 w-3.5" />
             </span>
-            <p className="pr-6 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
+            <p className="pr-6 text-[11px] font-semibold text-[#C8A97E]">
               Chaos Event · {chaosBanner.playedBy === mySide ? 'Pemain' : 'Enemy'}
             </p>
             <h2 className="mt-1 font-display text-2xl font-bold uppercase tracking-tight text-[#ECEEF2] sm:text-3xl">
@@ -1907,7 +1980,7 @@ export default function DuelTable({
             <p className="mt-2 text-sm text-[#ECEEF2]">
               {chaosBanner.detail}
             </p>
-            <p className="mt-2.5 font-mono text-[9.5px] uppercase tracking-[0.15em] text-[#9499A6]">
+            <p className="mt-2.5 text-[10.5px] text-[#9499A6]">
               Tap untuk tutup
             </p>
           </button>
@@ -1931,7 +2004,7 @@ export default function DuelTable({
                   ? 'Defeat · Squad Wiped'
                   : 'Double KO · Draw'}
             </h2>
-            <p className="mt-2 font-mono text-xs tabular-nums text-[#9499A6]">
+            <p className="mt-2 text-xs tabular-nums text-[#9499A6]">
               Duel berakhir pada Ronde {gameState.turn}.
               {playerProfile && gameState.winner !== 'draw' && (
                 <span className="mt-1 block text-[#5B8FB9]">
@@ -1939,7 +2012,7 @@ export default function DuelTable({
                 </span>
               )}
               {matchRewardShards > 0 && (
-                <span className="mt-2 inline-block rounded-[4px] border border-[#C8A97E]/45 bg-[#1A1C21] px-3 py-1 font-mono text-xs font-bold text-[#C8A97E]">
+                <span className="mt-2 inline-block rounded-[4px] border border-[#C8A97E]/45 bg-[#1A1C21] px-3 py-1 text-xs font-bold tabular-nums text-[#C8A97E]">
                   +{matchRewardShards} Astral Shard ({isPvp ? 'PvP +35% Bonus' : 'VS AI'})
                 </span>
               )}
@@ -1986,23 +2059,23 @@ export default function DuelTable({
         {/* MOBILE (<lg) BARIS 1 (TOP HUD) */}
         <header className="order-1 flex shrink-0 items-center justify-between gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2.5 py-1.5 lg:hidden">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 rounded-[2px] border border-[#C76D6D]/45 bg-[#C76D6D]/10 px-1 py-0.5 font-mono text-[7px] font-bold uppercase text-[#C76D6D]">
+            <span className="shrink-0 rounded-[2px] border border-[#C76D6D]/45 bg-[#C76D6D]/10 px-1 py-0.5 text-[7px] font-bold uppercase text-[#C76D6D]">
               ENEMY
             </span>
             <span className="truncate font-display text-[10.5px] font-bold text-[#ECEEF2]">
               {isPvp ? opponentName : 'Enemy'}
             </span>
-            <span className="shrink-0 font-mono text-[9px] font-bold tabular-nums text-[#C8A97E]">
+            <span className="shrink-0 text-[9px] font-bold tabular-nums text-[#C8A97E]">
               {view.oppAp}/{view.oppMaxAp}AP
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 font-mono text-[8.5px] font-bold tabular-nums text-[#ECEEF2]">
+            <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[8.5px] font-bold tabular-nums text-[#ECEEF2]">
               R{gameState.turn}
             </span>
             <span
-              className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[7.5px] font-bold uppercase ${
+              className={`rounded-[2px] border px-1.5 py-0.5 text-[7.5px] font-bold uppercase ${
                 isMyTurn
                   ? 'border-[#5B8FB9]/50 bg-[#5B8FB9]/15 text-[#5B8FB9]'
                   : isWaitingForOpponent || gameState.phase === 'AI_ACTION'
@@ -2024,7 +2097,7 @@ export default function DuelTable({
               <button
                 type="button"
                 onClick={() => {
-                  playCardSelect();
+                  playSfx('modal_open');
                   onOpenGuide();
                 }}
                 title="Panduan Duel & Codex"
@@ -2040,7 +2113,7 @@ export default function DuelTable({
                 onClick={handleTogglePvpChat}
                 title="PvP Chat"
                 aria-label="PvP Chat"
-                className={`relative inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded-[4px] border px-1.5 py-1 font-mono text-[8.5px] font-semibold ${
+                className={`relative inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded-[4px] border px-1.5 py-1 text-[8.5px] font-semibold ${
                   isChatOpen
                     ? 'border-[#5B8FB9] bg-[#23262E] text-[#ECEEF2]'
                     : 'border-white/[0.08] bg-[#121316] text-[#ECEEF2]'
@@ -2048,7 +2121,7 @@ export default function DuelTable({
               >
                 <MessageSquare className="h-2.5 w-2.5 text-[#5B8FB9]" />
                 {unreadPvpChat > 0 && (
-                  <span className="inline-flex min-w-[14px] items-center justify-center rounded-[2px] bg-[#C76D6D] px-1 font-mono text-[7.5px] font-bold leading-[13px] tabular-nums text-[#121316]">
+                  <span className="inline-flex min-w-[14px] items-center justify-center rounded-[2px] bg-[#C76D6D] px-1 text-[7.5px] font-bold leading-[13px] tabular-nums text-[#121316]">
                     {unreadPvpChat > 9 ? '9+' : unreadPvpChat}
                   </span>
                 )}
@@ -2057,11 +2130,11 @@ export default function DuelTable({
             <button
               type="button"
               onClick={() => {
-                playCardSelect();
+                playSfx('modal_open');
                 setIsLogOpen((prev) => !prev);
               }}
               title="Battle Log"
-              className="inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded-[4px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 font-mono text-[8.5px] font-semibold tabular-nums text-[#ECEEF2]"
+              className="inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded-[4px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[8.5px] font-semibold tabular-nums text-[#ECEEF2]"
             >
               <ScrollText className="h-2.5 w-2.5 text-[#5B8FB9]" />
               <span>{gameState.logs.length}</span>
@@ -2101,7 +2174,7 @@ export default function DuelTable({
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border font-mono text-[7px] font-bold lg:h-7 lg:w-7 lg:text-[9px] ${playerEl.badgeClass}`}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border text-[7px] font-bold lg:h-7 lg:w-7 lg:text-[9px] ${playerEl.badgeClass}`}
                   title={`Elemen Utama: ${leadPlayerUnit?.element || 'PUR'}`}
                 >
                   {leadPlayerUnit?.element?.slice(0, 3) || 'AST'}
@@ -2111,11 +2184,11 @@ export default function DuelTable({
                     <span className="truncate font-display text-[10.5px] font-bold text-[#ECEEF2] lg:text-sm">
                       {playerProfile?.username || 'PLAYER'}
                     </span>
-                    <span className="rounded-[2px] border border-[#5B8FB9]/45 bg-[#5B8FB9]/15 px-1 py-0 font-mono text-[7px] font-bold uppercase tracking-wider text-[#5B8FB9] lg:text-[8.5px]">
+                    <span className="rounded-[2px] border border-[#5B8FB9]/45 bg-[#5B8FB9]/15 px-1 py-0 text-[7px] font-bold uppercase tracking-wider text-[#5B8FB9] lg:text-[8.5px]">
                       ALLY
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 font-mono text-[9.5px] tabular-nums text-[#5B8FB9] lg:mt-0.5 lg:text-xs">
+                  <div className="flex items-center gap-1.5 text-[9.5px] font-medium tabular-nums text-[#5B8FB9] lg:mt-0.5 lg:text-xs">
                     <span className="inline-flex items-center gap-0.5 font-bold">
                       <Zap className="h-2.5 w-2.5 text-[#C8A97E] lg:h-3 lg:w-3" />
                       AP {view.ap}/{view.maxAp}
@@ -2136,13 +2209,13 @@ export default function DuelTable({
                 </div>
               </div>
               {hasHannahDiscountAvailable && (
-                <span className="truncate font-mono text-[8px] font-bold text-[#6BA384] lg:hidden">
+                <span className="truncate text-[8px] font-bold text-[#6BA384] lg:hidden">
                   ★ Buff -1 AP
                 </span>
               )}
             </div>
             {hasHannahDiscountAvailable && (
-              <p className="mt-1 hidden truncate font-mono text-[8.5px] text-[#6BA384] lg:block">
+              <p className="mt-1 hidden truncate text-[9px] text-[#6BA384] lg:block">
                 ★ Pasif Hannah: Buff pertama -1 AP
               </p>
             )}
@@ -2191,15 +2264,15 @@ export default function DuelTable({
           {/* Desktop Realtime Stats HUD */}
           <header className="hidden shrink-0 flex-wrap items-center justify-between gap-1 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-3 py-1.5 lg:flex">
             <div className="flex items-center gap-2">
-              <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#ECEEF2]">
+              <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums text-[#ECEEF2]">
                 R{gameState.turn}
               </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums text-[#9499A6]">
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-[#9499A6]">
                 <Layers className="h-3 w-3 text-[#5B8FB9]" />
                 {gameState.deck.length}
               </span>
               <span
-                className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] ${
+                className={`rounded-[2px] border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                   isMyTurn
                     ? 'border-[#5B8FB9]/50 bg-[#5B8FB9]/15 text-[#5B8FB9]'
                     : isWaitingForOpponent || gameState.phase === 'AI_ACTION'
@@ -2225,11 +2298,11 @@ export default function DuelTable({
                   type="button"
                   onMouseEnter={playMenuHover}
                   onClick={() => {
-                    playCardSelect();
+                    playSfx('modal_open');
                     onOpenGuide();
                   }}
                   title="Panduan Duel & Codex"
-                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-[#5B8FB9]/40 bg-[#121316] px-2 py-1 font-mono text-[10.5px] font-semibold text-[#5B8FB9] hover:bg-[#23262E]"
+                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-[#5B8FB9]/40 bg-[#121316] px-2 py-1 text-[10.5px] font-semibold text-[#5B8FB9] hover:bg-[#23262E]"
                 >
                   <HelpCircle className="h-3 w-3" />
                   <span>?</span>
@@ -2241,7 +2314,7 @@ export default function DuelTable({
                   onMouseEnter={playMenuHover}
                   onClick={handleTogglePvpChat}
                   title="PvP Chat"
-                  className={`relative inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border px-2 py-1 font-mono text-[10.5px] font-semibold ${
+                  className={`relative inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border px-2 py-1 text-[10.5px] font-semibold ${
                     isChatOpen
                       ? 'border-[#5B8FB9] bg-[#23262E] text-[#ECEEF2]'
                       : 'border-white/[0.08] bg-[#121316] text-[#ECEEF2] hover:border-[#5B8FB9]/50'
@@ -2250,7 +2323,7 @@ export default function DuelTable({
                   <MessageSquare className="h-3 w-3 text-[#5B8FB9]" />
                   <span>Chat</span>
                   {unreadPvpChat > 0 && (
-                    <span className="inline-flex min-w-[16px] items-center justify-center rounded-[2px] bg-[#C76D6D] px-1 font-mono text-[8.5px] font-bold leading-4 tabular-nums text-[#121316]">
+                    <span className="inline-flex min-w-[16px] items-center justify-center rounded-[2px] bg-[#C76D6D] px-1 text-[8.5px] font-bold leading-4 tabular-nums text-[#121316]">
                       {unreadPvpChat > 9 ? '9+' : unreadPvpChat}
                     </span>
                   )}
@@ -2260,11 +2333,11 @@ export default function DuelTable({
                 type="button"
                 onMouseEnter={playMenuHover}
                 onClick={() => {
-                  playCardSelect();
+                  playSfx('modal_open');
                   setIsLogOpen((prev) => !prev);
                 }}
                 title="Buka Battle Log"
-                className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2 py-1 font-mono text-[10.5px] font-semibold tabular-nums text-[#ECEEF2] hover:border-[#5B8FB9]/50"
+                className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2 py-1 text-[10.5px] font-semibold tabular-nums text-[#ECEEF2] hover:border-[#5B8FB9]/50"
               >
                 <ScrollText className="h-3 w-3 text-[#5B8FB9]" />
                 <span>Log</span>
@@ -2300,7 +2373,7 @@ export default function DuelTable({
                   onMouseEnter={playMenuHover}
                   onClick={onBackToMenu || onBackToDraft}
                   title="Keluar / Menyerah"
-                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-[#C76D6D]/40 bg-[#121316] px-2 py-1 font-mono text-[10px] font-bold text-[#C76D6D] hover:bg-[#23262E]"
+                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-[#C76D6D]/40 bg-[#121316] px-2 py-1 text-[10px] font-bold text-[#C76D6D] hover:bg-[#23262E]"
                 >
                   <ArrowLeft className="h-3 w-3" />
                   <span>Keluar</span>
@@ -2310,7 +2383,7 @@ export default function DuelTable({
           </header>
 
           {isPvp && pvpOpponentLeft && gameState.phase !== 'FINISHED' && (
-            <div className="order-3 flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-[#C76D6D]/45 bg-[#1A1C21] px-2.5 py-1.5 font-mono text-[9.5px] text-[#C76D6D] lg:order-none lg:px-3 lg:text-[11px]">
+            <div className="order-3 flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-[#C76D6D]/45 bg-[#1A1C21] px-2.5 py-1.5 text-[10px] font-medium text-[#C76D6D] lg:order-none lg:px-3 lg:text-[11px]">
               <span className="truncate">Lawan ({opponentName}) terputus.</span>
               {onBackToMenu && (
                 <button
@@ -2333,7 +2406,10 @@ export default function DuelTable({
                 getCenterDropZoneClass({
                   isDragging: Boolean(pointerDrag?.isDragging),
                   isHoveringDropZone,
-                  isChaosCard: activeCard?.category === 'CHAOS',
+                  isChaosCard:
+                    activeCard?.category === 'CHAOS' ||
+                    (activeCard?.category === 'EFFECT' &&
+                      activeCard?.targetType !== 'single_enemy'),
                   hasHeldCard: Boolean(selectedCardId && activeCard),
                   isPlayerBusy,
                 })
@@ -2354,11 +2430,13 @@ export default function DuelTable({
                     }`}
                   />
                   <p className="font-display text-xs font-bold uppercase tracking-wider text-[#ECEEF2] sm:text-sm">
-                    {pointerDrag.card.category === 'CHAOS'
+                    {pointerDrag.card.category === 'CHAOS' ||
+                    (pointerDrag.card.category === 'EFFECT' &&
+                      pointerDrag.card.targetType !== 'single_enemy')
                       ? `Lepas di Meja: Aktifkan ${pointerDrag.card.name}`
                       : `Lepas di Meja: Pilih Target ${pointerDrag.card.name}`}
                   </p>
-                  <p className="font-mono text-[10px] text-[#5B8FB9]">
+                  <p className="text-[10.5px] font-medium text-[#5B8FB9]">
                     {isHoveringDropZone
                       ? 'Siap dilepaskan di Table Play Zone!'
                       : 'Seret masuk ke area meja tengah'}
@@ -2418,18 +2496,20 @@ export default function DuelTable({
                 >
                   <div className="flex w-full items-center justify-between gap-2">
                     <span
-                      className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                      className={`rounded-[2px] border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
                         CARD_CATEGORIES[activeCard.category].badgeClass
                       }`}
                     >
                       {activeCard.category === 'CHAOS'
                         ? 'CHAOS READY'
-                        : 'MENUNGGU TARGET'}
+                        : isInstantCommandActive
+                          ? 'COMMAND READY'
+                          : 'MENUNGGU TARGET'}
                     </span>
                     <button
                       type="button"
                       onClick={() => setSelectedCardId(null)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2 py-0.5 font-mono text-[10px] font-bold text-[#9499A6] hover:border-[#C76D6D]/50 hover:text-[#C76D6D]"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2 py-0.5 text-[10px] font-bold text-[#9499A6] hover:border-[#C76D6D]/50 hover:text-[#C76D6D]"
                     >
                       <X className="h-3 w-3" /> Batal
                     </button>
@@ -2440,17 +2520,19 @@ export default function DuelTable({
                   <p className="line-clamp-2 text-[10px] text-[#9499A6] sm:text-xs">
                     {activeCard.desc}
                   </p>
-                  {isChaosActive ? (
+                  {isAutoTableActive ? (
                     <button
                       type="button"
                       onClick={handleClickChaosZone}
-                      className="mt-0.5 inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#C8A97E] px-3.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wider text-[#121316] hover:opacity-90"
+                      className={`mt-0.5 inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-3.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wider text-[#121316] hover:opacity-90 ${
+                        isChaosActive ? 'bg-[#C8A97E]' : 'bg-[#5B8FB9]'
+                      }`}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      Aktifkan Chaos Card
+                      {isChaosActive ? 'Aktifkan Chaos Card' : 'Aktifkan Effect Card'}
                     </button>
                   ) : (
-                    <p className="font-mono text-[10px] font-bold text-[#5B8FB9]">
+                    <p className="text-[10.5px] font-bold text-[#5B8FB9]">
                       {isBuffActive
                         ? 'Ketuk 1 Unit Timmu yang disorot!'
                         : 'Ketuk 1 Unit Lawan yang disorot!'}
@@ -2466,7 +2548,7 @@ export default function DuelTable({
                   }`}
                 >
                   <p
-                    className={`font-mono text-[10px] font-semibold uppercase tracking-[0.15em] ${
+                    className={`text-[11px] font-semibold ${
                       aiShowcase ? 'text-[#C76D6D]' : 'text-[#5B8FB9]'
                     }`}
                   >
@@ -2484,10 +2566,10 @@ export default function DuelTable({
               ) : (
                 <div className="flex flex-col items-center gap-1">
                   <Sparkles className="h-4 w-4 text-[#5B8FB9] lg:h-5 lg:w-5" />
-                  <p className="font-display text-[10px] font-bold uppercase tracking-[0.15em] text-[#ECEEF2] lg:text-xs">
+                  <p className="font-display text-xs font-bold text-[#ECEEF2] lg:text-sm">
                     Table Play Zone
                   </p>
-                  <p className="font-mono text-[9.5px] text-[#9499A6] lg:text-[10.5px]">
+                  <p className="text-[10.5px] text-[#9499A6] lg:text-[11px]">
                     Seret kartu dari kipas ke meja tengah untuk memainkannya.
                   </p>
                 </div>
@@ -2500,7 +2582,7 @@ export default function DuelTable({
             aria-label="Player Hand Fan"
             className="order-6 relative shrink-0 overflow-visible rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2 pb-1.5 pt-2 lg:order-none lg:px-3 lg:pb-2 lg:pt-2.5"
           >
-            <div className="mb-1 flex items-center justify-between gap-1 px-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.15em] text-[#9499A6] lg:text-[10px]">
+            <div className="mb-1 flex items-center justify-between gap-1 px-0.5 text-[10px] font-medium text-[#9499A6] lg:text-[11px]">
               <span className="tabular-nums">Kipas Kartu ({view.hand.length})</span>
               <span className="truncate font-normal">
                 {isWaitingForOpponent
@@ -2514,7 +2596,7 @@ export default function DuelTable({
             <div className="relative overflow-visible">
               {isWaitingForOpponent && (
                 <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-[4px] bg-[#121316]/85 backdrop-blur-[1px]">
-                  <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#C76D6D]/45 bg-[#1A1C21] px-3 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.15em] text-[#C76D6D] lg:text-xs">
+                  <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#C76D6D]/45 bg-[#1A1C21] px-3 py-1 text-[10.5px] font-semibold text-[#C76D6D] lg:text-xs">
                     <Lock className="h-3 w-3" />
                     MENUNGGU LAWAN...
                   </span>
@@ -2598,7 +2680,7 @@ export default function DuelTable({
             <div className="flex flex-row-reverse items-center justify-between gap-1.5">
               <div className="flex min-w-0 flex-row-reverse items-center gap-1.5 text-right">
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border font-mono text-[9px] font-bold ${enemyEl.badgeClass}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border text-[9px] font-bold ${enemyEl.badgeClass}`}
                   title={`Elemen Utama: ${leadEnemyUnit?.element || 'ABY'}`}
                 >
                   {leadEnemyUnit?.element?.slice(0, 3) || 'FOE'}
@@ -2608,11 +2690,11 @@ export default function DuelTable({
                     <span className="truncate font-display text-sm font-bold text-[#ECEEF2]">
                       {isPvp ? opponentName : 'ENEMY COMMANDER'}
                     </span>
-                    <span className="rounded-[2px] border border-[#C76D6D]/45 bg-[#C76D6D]/15 px-1 py-0 font-mono text-[8.5px] font-bold uppercase tracking-wider text-[#C76D6D]">
+                    <span className="rounded-[2px] border border-[#C76D6D]/45 bg-[#C76D6D]/15 px-1 py-0 text-[8.5px] font-bold uppercase tracking-wider text-[#C76D6D]">
                       ENEMY
                     </span>
                   </div>
-                  <div className="flex flex-row-reverse items-center gap-1.5 font-mono text-xs tabular-nums text-[#9499A6]">
+                  <div className="flex flex-row-reverse items-center gap-1.5 text-xs font-medium tabular-nums text-[#9499A6]">
                     <span className="inline-flex items-center gap-0.5 font-bold text-[#C8A97E]">
                       AP {view.oppAp}/{view.oppMaxAp}
                       <Zap className="h-3 w-3" />

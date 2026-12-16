@@ -42,8 +42,19 @@ import {
 } from './engine/gachaEngine.js';
 import { createPvpDuelState } from './engine/cardDuelEngine.js';
 import { createPvpRoomSession, generateRoomCode } from './engine/pvpSync.js';
+import {
+  applyDocumentTheme,
+  getStoredThemeMode,
+  saveThemeMode,
+} from './utils/theme.js';
+import { playSfx } from './lib/sfx.js';
 
 function App() {
+  const [themeMode, setThemeMode] = useState(() => {
+    const initial = getStoredThemeMode();
+    applyDocumentTheme(initial);
+    return initial;
+  });
   const [player, setPlayer] = useState(() => getStoredPlayerSession());
   const [screen, setScreen] = useState(() =>
     getStoredPlayerSession() ? 'MENU' : 'AUTH'
@@ -162,6 +173,23 @@ function App() {
     onEvent: null,
     onOpponentLeave: null,
   });
+
+  // Kelola tema Light / Dark / System (+ listener prefers-color-scheme live saat mode 'system')
+  useEffect(() => {
+    saveThemeMode(themeMode);
+    applyDocumentTheme(themeMode);
+    if (themeMode !== 'system' || typeof window === 'undefined' || !window.matchMedia) {
+      return undefined;
+    }
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleMediaChange = () => {
+      applyDocumentTheme('system');
+    };
+    mq.addEventListener?.('change', handleMediaChange);
+    return () => {
+      mq.removeEventListener?.('change', handleMediaChange);
+    };
+  }, [themeMode]);
 
   // Aktifkan fullscreen immersive mode di Android/iOS native dengan menyembunyikan status bar
   useEffect(() => {
@@ -429,10 +457,15 @@ function App() {
     const unsubFriends = subscribeToFriendships(player.username, () => {
       refreshFriendData();
     });
-    const unsubMessages = subscribeToFriendMessages(player.username, () => {
+    const unsubMessages = subscribeToFriendMessages(player.username, (payload) => {
+      const sender = String(payload?.new?.sender_username || '').toLowerCase();
+      if (sender && sender !== player.username.toLowerCase()) {
+        playSfx('chat_notif');
+      }
       refreshUnreadCount();
     });
     const unsubInvites = subscribeToDuelInvites(player.username, (invite) => {
+      playSfx('chat_notif');
       setDuelInviteBanner(invite);
     });
     const pollId = setInterval(() => {
@@ -631,6 +664,8 @@ function App() {
   if (screen === 'AUTH' || !player) {
     return (
       <AuthScreen
+        themeMode={themeMode}
+        onChangeTheme={setThemeMode}
         onAuthenticated={(authPlayer) => {
           setPlayer(authPlayer);
           setScreen('MENU');
@@ -644,6 +679,8 @@ function App() {
       <>
         <MainMenu
           player={player}
+          themeMode={themeMode}
+          onChangeTheme={setThemeMode}
           pvpRoomState={pvpRoom}
           activeSquadIds={activeSquadIds}
           pendingFriendCount={friendData.incomingRequests.length}

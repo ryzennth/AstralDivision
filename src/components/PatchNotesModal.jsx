@@ -10,9 +10,29 @@ const TAG_STYLES = {
 
 const PATCH_NOTES = [
   {
+    version: 'v1.5',
+    title: 'Tactical Effect Cards & Procedural Audio Engine',
+    badge: 'LATEST',
+    summary:
+      'Penambahan 4 Kartu Efek Taktis baru ke dalam deck pertempuran (didukung kecerdasan AI & Codex), serta perombakan total mesin suara prosedural berbasis Web Audio API (src/lib/sfx.js) tanpa gelombang square/sawtooth mentah.',
+    items: [
+      {
+        tag: 'NEW',
+        text: '4 Kartu Efek / Command Cards baru berdesain Soft Matte Tactical di Action Deck & Codex: Astral Overclock (1 AP: +2 Astral Energy & tarik +1 kartu), Ouroboros Ward (1 AP: Shield tim & hapus 1 Debuff dari sekutu HP terendah), Sunder Protocol (2 AP: -50% Shield musuh, 320 damage langsung & -35% DEF selama 2 giliran), dan Soul Resonance (2 AP: Heal seluruh tim & +25% Ultimate Gauge sekutu energi tertinggi).',
+      },
+      {
+        tag: 'SYSTEM',
+        text: 'Enemy AI kini mengenali dan mengevaluasi kondisi penggunaan keempat Kartu Efek Taktis secara cerdas (energi rendah, status debuff tim, atau Shield musuh tinggi), serta terintegrasi penuh di PvP Realtime.',
+      },
+      {
+        tag: 'UI/UX',
+        text: 'Procedural Tactical Web Audio Sound Engine (src/lib/sfx.js): klik mekanis soft-matte 18ms, gesekan kartu taktil drag & drop, SFX unik per kartu efek, sub-bass rift Ultimate & attack slash, harmonic swell Gacha S-Rank reveal, notifikasi chat, serta kontrol Sound On / Mute global yang tersimpan di localStorage.',
+      },
+    ],
+  },
+  {
     version: 'v1.4',
     title: 'Cosmetic Shop, Christmas Skins & Profile Showcase',
-    badge: 'LATEST',
     summary:
       'Hadirnya Cosmetic Boutique dengan batch perdana Date A Live: Silent Night Christmas Edition, kustomisasi Player Profile (Avatar, Banner, 4-Slot Pajangan), serta History duel & summon.',
     items: [
@@ -112,32 +132,32 @@ const PATCH_NOTES = [
   },
 ];
 
-export const LATEST_PATCH_VERSION = 'v1.4';
-export const PATCH_NOTES_SEEN_KEY = 'astral_division_patch_seen_v1_4';
+export const LATEST_PATCH_VERSION = 'v1.5';
+export const PATCH_NOTES_SEEN_KEY = 'astral_division_patch_seen_v1_5';
 
 export default function PatchNotesModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-3 py-4 backdrop-blur-xs sm:px-6"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] px-3 py-4 backdrop-blur-xs sm:px-6"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#23262E] shadow-2xl"
+        className="animate-modal-enter flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[4px] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#1A1C21] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-[#C8A97E]/40 bg-[#C8A97E]/10 text-[#C8A97E]">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-[var(--accent-gold)]/15 text-[var(--accent-gold)]">
               <FileText className="h-4 w-4" />
             </div>
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
-                Archive Pembaruan
+              <p className="text-[13px] font-medium text-[var(--accent-gold)]">
+                Riwayat Pembaruan
               </p>
-              <h2 className="font-display text-lg font-bold text-[#ECEEF2]">
-                Patch Notes · Astral Division
+              <h2 className="font-display text-[20px] font-bold text-[var(--text-primary)]">
+                Patch Notes
               </h2>
             </div>
           </div>
@@ -149,47 +169,44 @@ export default function PatchNotesModal({ isOpen, onClose }) {
               playCardSelect();
               onClose();
             }}
-            className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-2 text-[#9499A6] transition hover:text-[#ECEEF2]"
+            className="cursor-pointer rounded-[4px] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] active:scale-[0.97]"
             aria-label="Tutup Patch Notes"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#121316] p-4 sm:p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[var(--bg-canvas)] p-4 sm:p-5">
           {PATCH_NOTES.map((patch, idx) => (
             <article
               key={patch.version}
-              className={`rounded-[4px] border p-4 ${
-                idx === 0
-                  ? 'border-[#C8A97E]/45 bg-[#1A1C21]'
-                  : 'border-white/[0.08] bg-[#1A1C21]'
-              }`}
+              style={{ '--stagger-i': idx }}
+              className="animate-stagger-item rounded-[4px] bg-[var(--bg-surface)] p-4 sm:p-5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span
-                    className={`rounded-[2px] px-2 py-0.5 font-mono text-xs font-bold ${
+                    className={`rounded-[3px] px-2 py-0.5 text-[12px] font-bold tabular-nums ${
                       idx === 0
-                        ? 'bg-[#C8A97E] text-[#121316]'
-                        : 'border border-white/[0.08] bg-[#121316] text-[#5B8FB9]'
+                        ? 'bg-[#C8A97E] text-[#111317]'
+                        : 'bg-[var(--bg-canvas)] text-[var(--accent-astral)]'
                     }`}
                   >
                     {patch.version}
                   </span>
-                  <h3 className="font-display text-base font-bold text-[#ECEEF2] sm:text-lg">
+                  <h3 className="font-display text-[16px] font-bold text-[var(--text-primary)]">
                     {patch.title}
                   </h3>
                 </div>
                 {patch.badge && (
-                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#5B8FB9]/45 bg-[#5B8FB9]/15 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[#5B8FB9]">
+                  <span className="inline-flex items-center gap-1 rounded-[3px] bg-[var(--accent-astral)]/15 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-astral)]">
                     <Sparkles className="h-3 w-3" />
                     {patch.badge}
                   </span>
                 )}
               </div>
 
-              <p className="mt-2.5 text-xs leading-relaxed text-[#9499A6]">
+              <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                 {patch.summary}
               </p>
 
@@ -197,10 +214,10 @@ export default function PatchNotesModal({ isOpen, onClose }) {
                 {patch.items.map((item, itemIdx) => (
                   <li
                     key={`${patch.version}-${itemIdx}`}
-                    className="flex items-start gap-2 rounded-[4px] border border-white/[0.06] bg-[#121316] p-2.5 text-xs leading-relaxed text-[#ECEEF2]"
+                    className="flex items-start gap-2.5 rounded-[4px] bg-[var(--bg-canvas)] p-3 text-[13px] leading-relaxed text-[var(--text-primary)]"
                   >
                     <span
-                      className={`mt-0.5 shrink-0 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                      className={`mt-0.5 shrink-0 rounded-[3px] px-1.5 py-0.5 text-[10px] font-bold ${
                         TAG_STYLES[item.tag] || TAG_STYLES.SYSTEM
                       }`}
                     >

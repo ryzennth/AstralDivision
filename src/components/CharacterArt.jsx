@@ -43,7 +43,7 @@ export default function CharacterArt({
           borderTop: `2px solid ${primary}`,
         }}
       >
-        <span className="font-display text-lg font-extrabold tracking-widest text-[#ECEEF2]/85 sm:text-2xl">
+        <span className="font-display text-lg font-extrabold tracking-wider text-[#ECEEF2]/85 sm:text-2xl">
           {initials || 'AD'}
         </span>
       </div>

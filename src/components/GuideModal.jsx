@@ -18,15 +18,16 @@ import {
   getCharacterFaction,
   getCharacterObtainLabel,
 } from '../data/characters.js';
-import { CHAOS_CARDS } from '../data/cards.js';
+import { CHAOS_CARDS, EFFECT_CARDS } from '../data/cards.js';
 import { resolveCharacterVisuals } from '../data/skins.js';
+import { playSfx } from '../lib/sfx.js';
 import { playCardSelect, playMenuHover } from '../utils/soundFx.js';
 import CharacterArt from './CharacterArt.jsx';
 
 const GUIDE_TABS = [
   { id: 'basics', label: 'Dasar & Istilah', icon: BookOpen },
   { id: 'characters', label: 'List Karakter', icon: Users },
-  { id: 'chaos', label: 'List Chaos Card', icon: Sparkles },
+  { id: 'chaos', label: 'Effect & Chaos Cards', icon: Sparkles },
 ];
 
 const GLOSSARY_ITEMS = [
@@ -49,10 +50,10 @@ const GLOSSARY_ITEMS = [
     desc: 'Menentukan urutan giliran menyerang saat fase Clash berlangsung. Unit dengan SPD tertinggi menyerang lebih dulu (jika seri, kubu Pemain/Host didahulukan).',
   },
   {
-    title: 'Buff & Debuff',
-    tag: 'Status Taktis',
+    title: 'Buff, Debuff & Effect Cards',
+    tag: 'Status & Command',
     tone: 'text-[#C8A97E] border-[#C8A97E]/40 bg-[#C8A97E]/10',
-    desc: 'Buff memperkuat sekutu (Overclock +60% ATK, Double Strike 2x Clash, Mirror Ward pantul debuff, Overdrive Relay +25% SPD). Debuff melemahkan lawan (Mugen Binding skip Clash, Armor Fracture +40% damage, Spirit Sickness racun 15% Max HP, Parasite Tether curi heal, Spatial Lockdown segel aksi & Ultimate, Terminalia isolasi penuh 1 ronde).',
+    desc: 'Buff memperkuat sekutu (Overclock +60% ATK, Double Strike 2x Clash, Mirror Ward pantul debuff, Overdrive Relay +25% SPD). Debuff melemahkan lawan (Mugen Binding skip Clash, Armor Fracture +40% damage, -35% DEF Sunder Protocol, Spirit Sickness racun 15% Max HP, Parasite Tether curi heal, Spatial Lockdown & Terminalia). Effect Cards memberi aksi instan tim (Astral Overclock, Ouroboros Ward, Soul Resonance) atau penetrasi pertahanan (Sunder Protocol).',
   },
   {
     title: 'Chaos Card & Aturan Ronde',
@@ -94,19 +95,19 @@ export default function GuideModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-3 py-4 backdrop-blur-xs sm:px-6"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] px-3 py-4 backdrop-blur-xs sm:px-6"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#23262E] shadow-2xl"
+        className="animate-modal-enter flex h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[4px] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#1A1C21] px-4 py-3 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4">
           <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
-              Tactical Codex & Panduan
+            <p className="text-[13px] font-medium text-[var(--accent-astral)]">
+              Codex & Guide
             </p>
-            <h2 className="font-display text-lg font-bold text-[#ECEEF2] sm:text-xl">
+            <h2 className="font-display text-[20px] font-bold text-[var(--text-primary)]">
               Panduan Duel & Database Arena
             </h2>
           </div>
@@ -117,14 +118,14 @@ export default function GuideModal({
               playCardSelect();
               onClose();
             }}
-            className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-2 text-[#9499A6] transition hover:text-[#ECEEF2]"
+            className="cursor-pointer rounded-[4px] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] active:scale-[0.97]"
             aria-label="Tutup Panduan"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        <nav className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-white/[0.08] bg-[#1A1C21] p-2 sm:px-5">
+        <nav className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 sm:px-5">
           {GUIDE_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -134,16 +135,16 @@ export default function GuideModal({
                 type="button"
                 onMouseEnter={playMenuHover}
                 onClick={() => {
-                  playCardSelect();
+                  playSfx('tab_switch');
                   setActiveTab(tab.id);
                 }}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2 py-2 font-display text-[11px] font-bold uppercase tracking-wider transition sm:text-xs ${
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] px-2 py-2 font-display text-[13px] font-semibold transition active:scale-[0.97] ${
                   active
-                    ? 'border-[#5B8FB9]/65 bg-[#23262E] text-[#ECEEF2]'
-                    : 'border-transparent bg-[#121316]/60 text-[#9499A6] hover:text-[#ECEEF2]'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#5B8FB9]' : ''}`} />
+                <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[var(--accent-astral)]' : ''}`} />
                 <span className="truncate">{tab.label}</span>
               </button>
             );
@@ -151,50 +152,51 @@ export default function GuideModal({
         </nav>
 
         <div
-          className={`flex min-h-0 flex-1 flex-col bg-[#121316] ${
+          key={activeTab}
+          className={`animate-tactical-enter flex min-h-0 flex-1 flex-col bg-[var(--bg-canvas)] ${
             activeTab === 'characters' ? 'overflow-hidden p-3 sm:p-5' : 'overflow-y-auto p-4 sm:p-5'
           }`}
         >
           {activeTab === 'basics' && (
             <div className="space-y-4">
-              <section className="rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-4">
+              <section className="rounded-[4px] bg-[var(--bg-surface)] p-4">
                 <div className="flex items-center gap-2">
-                  <Swords className="h-4 w-4 text-[#5B8FB9]" />
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#ECEEF2]">
+                  <Swords className="h-4 w-4 text-[var(--accent-astral)]" />
+                  <h3 className="font-display text-[16px] font-bold text-[var(--text-primary)]">
                     Urutan Giliran Duel (Per Ronde)
                   </h3>
                 </div>
                 <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
-                  <div className="rounded-[4px] border border-white/[0.08] bg-[#121316] p-3">
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
-                      01 · Fase Aksi
+                  <div className="rounded-[4px] bg-[var(--bg-canvas)] p-3.5">
+                    <span className="text-[12px] font-semibold text-[var(--accent-astral)]">
+                      1 · Fase Aksi
                     </span>
-                    <p className="mt-1 font-display text-xs font-bold text-[#ECEEF2]">
+                    <p className="mt-1 font-display text-[14px] font-bold text-[var(--text-primary)]">
                       Mainkan Kartu & Ultimate
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#9499A6]">
+                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                       Gunakan 3 AP untuk Buff sekutu, Debuff lawan, atau Chaos Card. Jika Ultimate Gauge 100%, aktifkan Ultimate tanpa biaya AP.
                     </p>
                   </div>
-                  <div className="rounded-[4px] border border-white/[0.08] bg-[#121316] p-3">
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
-                      02 · Fase Clash
+                  <div className="rounded-[4px] bg-[var(--bg-canvas)] p-3.5">
+                    <span className="text-[12px] font-semibold text-[var(--accent-gold)]">
+                      2 · Fase Clash
                     </span>
-                    <p className="mt-1 font-display text-xs font-bold text-[#ECEEF2]">
+                    <p className="mt-1 font-display text-[14px] font-bold text-[var(--text-primary)]">
                       Serangan Berbasis SPD
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#9499A6]">
+                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                       Setelah menekan Execute Clash, seluruh unit yang hidup saling menyerang otomatis dari SPD tertinggi ke terendah.
                     </p>
                   </div>
-                  <div className="rounded-[4px] border border-white/[0.08] bg-[#121316] p-3">
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#6BA384]">
-                      03 · Akhir Ronde
+                  <div className="rounded-[4px] bg-[var(--bg-canvas)] p-3.5">
+                    <span className="text-[12px] font-semibold text-[var(--accent-sage)]">
+                      3 · Akhir Ronde
                     </span>
-                    <p className="mt-1 font-display text-xs font-bold text-[#ECEEF2]">
+                    <p className="mt-1 font-display text-[14px] font-bold text-[var(--text-primary)]">
                       Tick Status & Refill Deck
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#9499A6]">
+                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                       Efek Spirit Sickness diproses, durasi status berkurang 1 ronde, tangan diisi ulang hingga 5 kartu, dan Chaos Card ronde baru muncul.
                     </p>
                   </div>
@@ -202,22 +204,23 @@ export default function GuideModal({
               </section>
 
               <section className="grid gap-2.5 sm:grid-cols-2">
-                {GLOSSARY_ITEMS.map((item) => (
+                {GLOSSARY_ITEMS.map((item, idx) => (
                   <div
                     key={item.title}
-                    className="rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3.5"
+                    style={{ '--stagger-i': idx }}
+                    className="animate-stagger-item rounded-[4px] bg-[var(--bg-surface)] p-4"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-display text-sm font-bold text-[#ECEEF2]">
+                      <h4 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
                         {item.title}
                       </h4>
                       <span
-                        className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[9.5px] font-bold tabular-nums ${item.tone}`}
+                        className={`shrink-0 rounded-[3px] px-2 py-0.5 text-[11px] font-semibold tabular-nums ${item.tone}`}
                       >
                         {item.tag}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#9499A6]">
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                       {item.desc}
                     </p>
                   </div>
@@ -238,25 +241,25 @@ export default function GuideModal({
                         playCardSelect();
                         setFactionFilter(f.id);
                       }}
-                      className={`cursor-pointer rounded-[4px] border px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] transition ${
+                      className={`cursor-pointer rounded-[4px] px-3 py-1.5 text-[12px] font-semibold transition active:scale-[0.97] ${
                         factionFilter === f.id
-                          ? 'border-[#5B8FB9]/70 bg-[#5B8FB9] text-[#121316]'
-                          : 'border-white/[0.08] bg-[#1A1C21] text-[#9499A6] hover:bg-[#23262E] hover:text-[#ECEEF2]'
+                          ? 'bg-[var(--cta-bg)] text-[var(--cta-text)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {f.label}
                     </button>
                   ))}
                 </div>
-                <span className="font-mono text-[11px] tabular-nums text-[#9499A6]">
+                <span className="text-[13px] tabular-nums text-[var(--text-secondary)]">
                   {filteredCharacters.length} Karakter
                 </span>
               </div>
 
               <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1.15fr_1fr]">
                 <div className="min-h-0 overflow-y-auto pr-1">
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {filteredCharacters.map((char) => {
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {filteredCharacters.map((char, idx) => {
                       const isOwned = ownedCharacters.includes(char.id);
                       const isSelected = activeDetailChar?.id === char.id;
                       const el = ELEMENTS[char.element];
@@ -265,18 +268,19 @@ export default function GuideModal({
                         <button
                           key={char.id}
                           type="button"
+                          style={{ '--stagger-i': idx }}
                           onMouseEnter={playMenuHover}
                           onClick={() => {
                             playCardSelect();
                             setSelectedCharId(char.id);
                           }}
-                          className={`cursor-pointer overflow-hidden rounded-[4px] border p-2 text-left transition ${
+                          className={`animate-stagger-item cursor-pointer overflow-hidden rounded-[4px] p-2 text-left transition active:scale-[0.97] ${
                             isSelected
-                              ? 'border-[#5B8FB9] bg-[#23262E]'
-                              : 'border-white/[0.08] bg-[#1A1C21] hover:border-white/20 hover:bg-[#23262E]'
+                              ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-astral)]'
+                              : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)]'
                           }`}
                         >
-                          <div className="relative aspect-square w-full overflow-hidden rounded-[2px] border border-white/[0.08] bg-[#121316]">
+                          <div className="relative aspect-square w-full overflow-hidden rounded-[3px] bg-[#111317]">
                             <CharacterArt
                               src={visuals.portrait}
                               fallbackSrc={visuals.fallbackPortrait}
@@ -288,41 +292,41 @@ export default function GuideModal({
                               }`}
                             />
                             <span
-                              className={`absolute left-1 top-1 rounded-[2px] border px-1 font-mono text-[8px] font-bold ${el.badgeClass}`}
+                              className={`absolute left-1 top-1 rounded-[3px] px-1 text-[9px] font-bold ${el.badgeClass}`}
                             >
                               {char.element}
                             </span>
                             <span
-                              className={`absolute right-1 top-1 rounded-[2px] px-1 font-mono text-[8px] font-bold ${
+                              className={`absolute right-1 top-1 rounded-[3px] px-1 text-[9px] font-bold ${
                                 char.pool === 'limited'
-                                  ? 'bg-[#C8A97E] text-[#121316]'
-                                  : 'border border-white/15 bg-[#121316]/90 text-[#ECEEF2]'
+                                  ? 'bg-[#C8A97E] text-[#111317]'
+                                  : 'bg-[#111317]/85 text-[#ECEEF2]'
                               }`}
                             >
-                              {char.pool === 'limited' ? 'S-LTD' : 'S-STD'}
+                              {char.pool === 'limited' ? 'S-Ltd' : 'S-Std'}
                             </span>
                             <span
-                              className={`absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-[2px] px-1 py-0.5 font-mono text-[7.5px] font-bold ${
+                              className={`absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-[3px] px-1.5 py-0.5 text-[9px] font-bold ${
                                 isOwned
-                                  ? 'bg-[#6BA384] text-[#121316]'
-                                  : 'border border-white/15 bg-[#121316]/90 text-[#9499A6]'
+                                  ? 'bg-[#6BA384] text-[#111317]'
+                                  : 'bg-[#111317]/85 text-[#8E96A4]'
                               }`}
                             >
                               {isOwned ? (
                                 <>
-                                  <CheckCircle2 className="h-2.5 w-2.5" /> OWNED
+                                  <CheckCircle2 className="h-2.5 w-2.5" /> Dimiliki
                                 </>
                               ) : (
                                 <>
-                                  <Lock className="h-2.5 w-2.5" /> LOCKED
+                                  <Lock className="h-2.5 w-2.5" /> Terkunci
                                 </>
                               )}
                             </span>
                           </div>
-                          <p className="mt-1.5 truncate font-display text-xs font-bold text-[#ECEEF2]">
+                          <p className="mt-1.5 truncate font-display text-[13px] font-bold text-[var(--text-primary)]">
                             {char.name}
                           </p>
-                          <p className="truncate font-mono text-[9px] text-[#9499A6]">
+                          <p className="truncate text-[11px] text-[var(--text-secondary)]">
                             {getCharacterObtainLabel(char)}
                           </p>
                         </button>
@@ -337,9 +341,9 @@ export default function GuideModal({
                     ownedCharacters.includes(activeDetailChar.id) ? equippedSkins : {}
                   );
                   return (
-                    <div className="min-h-0 overflow-y-auto rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-4">
+                    <div className="min-h-0 overflow-y-auto rounded-[4px] bg-[var(--bg-surface)] p-4">
                       <div className="flex items-start gap-3">
-                        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#121316]">
+                        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-[4px] bg-[#111317]">
                           <CharacterArt
                             src={detailVisuals.portrait}
                             fallbackSrc={detailVisuals.fallbackPortrait}
@@ -352,10 +356,10 @@ export default function GuideModal({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                              className={`rounded-[3px] px-2 py-0.5 text-[11px] font-semibold ${
                                 activeDetailChar.pool === 'limited'
-                                  ? 'border-[#C8A97E]/45 bg-[#C8A97E]/15 text-[#C8A97E]'
-                                  : 'border-[#5B8FB9]/45 bg-[#5B8FB9]/10 text-[#5B8FB9]'
+                                  ? 'bg-[var(--accent-gold)]/15 text-[var(--accent-gold)]'
+                                  : 'bg-[var(--accent-astral)]/12 text-[var(--accent-astral)]'
                               }`}
                             >
                               {activeDetailChar.pool === 'limited'
@@ -363,65 +367,65 @@ export default function GuideModal({
                                 : 'S-Standard · OG'}
                             </span>
                             <span
-                              className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                              className={`rounded-[3px] px-2 py-0.5 text-[11px] font-semibold ${
                                 ELEMENTS[activeDetailChar.element].badgeClass
                               }`}
                             >
                               {ELEMENTS[activeDetailChar.element].label}
                             </span>
                           </div>
-                          <h3 className="mt-1 font-display text-lg font-bold text-[#ECEEF2]">
+                          <h3 className="mt-1 font-display text-[18px] font-bold text-[var(--text-primary)]">
                             {activeDetailChar.name}
                           </h3>
-                          <p className="font-mono text-[11px] text-[#9499A6]">
+                          <p className="text-[13px] text-[var(--text-secondary)]">
                             {activeDetailChar.title}
                           </p>
                         </div>
                       </div>
 
-                      <div className="mt-3 grid grid-cols-3 gap-2 rounded-[4px] border border-white/[0.08] bg-[#121316] p-2.5 text-center font-mono text-xs tabular-nums">
+                      <div className="mt-3 grid grid-cols-3 gap-2 rounded-[4px] bg-[var(--bg-canvas)] p-2.5 text-center text-[13px] tabular-nums">
                         <div>
-                          <span className="block text-[10px] uppercase tracking-[0.15em] text-[#9499A6]">HP</span>
-                          <span className="font-bold text-[#6BA384]">
+                          <span className="block text-[11px] text-[var(--text-secondary)]">HP</span>
+                          <span className="font-bold text-[var(--accent-sage)]">
                             {activeDetailChar.maxHp}
                           </span>
                         </div>
                         <div>
-                          <span className="block text-[10px] uppercase tracking-[0.15em] text-[#9499A6]">ATK</span>
-                          <span className="font-bold text-[#C8A97E]">
+                          <span className="block text-[11px] text-[var(--text-secondary)]">ATK</span>
+                          <span className="font-bold text-[var(--accent-gold)]">
                             {activeDetailChar.baseAtk}
                           </span>
                         </div>
                         <div>
-                          <span className="block text-[10px] uppercase tracking-[0.15em] text-[#9499A6]">SPD</span>
-                          <span className="font-bold text-[#5B8FB9]">
+                          <span className="block text-[11px] text-[var(--text-secondary)]">SPD</span>
+                          <span className="font-bold text-[var(--accent-astral)]">
                             {activeDetailChar.speed}
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-3 space-y-2.5 text-xs">
-                        <div className="rounded-[4px] border border-white/[0.08] bg-[#121316] p-3">
-                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
+                      <div className="mt-3 space-y-2.5 text-[13px]">
+                        <div className="rounded-[4px] bg-[var(--bg-canvas)] p-3">
+                          <p className="font-semibold text-[var(--accent-astral)]">
                             Pasif
                           </p>
-                          <p className="mt-1 leading-relaxed text-[#ECEEF2]">
+                          <p className="mt-1 leading-relaxed text-[var(--text-primary)]">
                             {activeDetailChar.passiveDesc}
                           </p>
                         </div>
 
-                        <div className="rounded-[4px] border border-[#C8A97E]/30 bg-[#121316] p-3">
-                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
+                        <div className="rounded-[4px] bg-[var(--bg-canvas)] p-3">
+                          <p className="font-semibold text-[var(--accent-gold)]">
                             Ultimate · {activeDetailChar.ultimate.name}
                           </p>
-                          <p className="mt-1 leading-relaxed text-[#ECEEF2]">
+                          <p className="mt-1 leading-relaxed text-[var(--text-primary)]">
                             {activeDetailChar.ultimate.desc}
                           </p>
                         </div>
 
-                        <div className="flex items-center justify-between rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-2 font-mono text-[11px]">
-                          <span className="text-[#9499A6]">Sumber Perolehan</span>
-                          <span className="font-bold text-[#ECEEF2]">
+                        <div className="flex items-center justify-between rounded-[4px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[13px]">
+                          <span className="text-[var(--text-secondary)]">Sumber Perolehan</span>
+                          <span className="font-semibold text-[var(--text-primary)]">
                             {getCharacterObtainLabel(activeDetailChar)}
                           </span>
                         </div>
@@ -434,21 +438,68 @@ export default function GuideModal({
           )}
 
           {activeTab === 'chaos' && (
-            <div className="space-y-3">
-              <div className="rounded-[4px] border border-[#5B8FB9]/35 bg-[#1A1C21] px-3.5 py-2.5 text-xs text-[#ECEEF2] tabular-nums">
-                <strong className="font-mono text-[#5B8FB9]">Aturan Kemunculan:</strong>{' '}
-                Ronde 1 = <strong>0 kartu</strong> · Ronde 2 = <strong>1 kartu</strong> · Ronde 3+ = <strong>2–3 kartu</strong> (maksimal 3 aktif).
+            <div className="space-y-5">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] bg-[var(--bg-surface)] px-4 py-3 text-[13px] text-[var(--text-primary)]">
+                  <span>
+                    <strong className="text-[var(--accent-astral)]">Kartu Efek Taktis (Command Cards):</strong>{' '}
+                    4 kartu efek baru bergaya Soft Matte Tactical di dalam Action Deck (tersedia untuk Pemain & Enemy AI).
+                  </span>
+                  <span className="rounded-[2px] bg-[var(--accent-astral)]/15 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-astral)]">
+                    v1.5 Tactical Pool
+                  </span>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {EFFECT_CARDS.map((card, idx) => (
+                    <div
+                      key={card.id}
+                      style={{ '--stagger-i': idx }}
+                      className="animate-stagger-item flex flex-col justify-between gap-2 rounded-[2px] border border-[#5B8FB9]/35 bg-[var(--bg-surface)] p-4"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] bg-[#0184FF]/15 text-[#0184FF]">
+                            <Zap className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <span className="text-[12px] font-medium tabular-nums text-[#5B8FB9]">
+                              Effect #{card.number} · {card.targetType === 'single_enemy' ? 'Target Enemy' : 'Instant Command'}
+                            </span>
+                            <h4 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
+                              {card.name}
+                            </h4>
+                          </div>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-[var(--accent-astral)]/12 px-2 py-0.5 text-[12px] font-bold tabular-nums text-[var(--accent-astral)]">
+                          <Zap className="h-3 w-3" />
+                          {card.apCost} AP
+                        </span>
+                      </div>
+                      <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                        {card.desc}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {CHAOS_CARDS.map((card) => (
+              <div className="space-y-3">
+                <div className="rounded-[4px] bg-[var(--bg-surface)] px-4 py-3 text-[13px] tabular-nums text-[var(--text-primary)]">
+                  <strong className="text-[var(--accent-gold)]">Aturan Kemunculan Chaos Card:</strong>{' '}
+                  Ronde 1 = <strong>0 kartu</strong> · Ronde 2 = <strong>1 kartu</strong> · Ronde 3+ = <strong>2–3 kartu</strong> (maksimal 3 aktif).
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {CHAOS_CARDS.map((card, idx) => (
                   <div
                     key={card.id}
-                    className="flex flex-col justify-between gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3.5"
+                    style={{ '--stagger-i': idx }}
+                    className="animate-stagger-item flex flex-col justify-between gap-2 rounded-[4px] bg-[var(--bg-surface)] p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#C8A97E]/35 bg-[#C8A97E]/10 text-[#C8A97E]">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] bg-[var(--accent-gold)]/15 text-[var(--accent-gold)]">
                           {card.effectKey === 'swap_hp_percent' ||
                           card.effectKey === 'shuffle_positions_and_hp_pool' ? (
                             <Shuffle className="h-4 w-4" />
@@ -459,24 +510,25 @@ export default function GuideModal({
                           )}
                         </span>
                         <div>
-                          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] tabular-nums text-[#C8A97E]">
+                          <span className="text-[12px] font-medium tabular-nums text-[var(--accent-gold)]">
                             Chaos #{card.number}
                           </span>
-                          <h4 className="font-display text-sm font-bold text-[#ECEEF2]">
+                          <h4 className="font-display text-[15px] font-bold text-[var(--text-primary)]">
                             {card.name}
                           </h4>
                         </div>
                       </div>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-[#5B8FB9]/40 bg-[#5B8FB9]/10 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#5B8FB9]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[4px] bg-[var(--accent-astral)]/12 px-2 py-0.5 text-[12px] font-bold tabular-nums text-[var(--accent-astral)]">
                         <Zap className="h-3 w-3" />
                         {card.apCost} AP
                       </span>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#9499A6]">
+                    <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
                       {card.desc}
                     </p>
                   </div>
                 ))}
+                </div>
               </div>
             </div>
           )}

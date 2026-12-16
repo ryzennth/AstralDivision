@@ -177,7 +177,7 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
               <div className="absolute left-[6%] top-2.5 z-10 flex flex-wrap items-center gap-1.5 sm:top-4 sm:gap-2">
                 {actorLabel && (
                   <span
-                    className="clip-tag-chamfer border px-2 py-0.5 font-mono text-[8.5px] font-extrabold uppercase tracking-[0.2em] text-white sm:px-2.5 sm:text-[10px]"
+                    className="clip-tag-chamfer border px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-white sm:px-2.5 sm:text-[10px]"
                     style={{
                       borderColor: `${primary}cc`,
                       backgroundColor: 'rgba(5, 8, 17, 0.85)',
@@ -188,12 +188,12 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
                   </span>
                 )}
                 {isAnotherDim ? (
-                  <span className="border border-[#C8A97E]/65 bg-[#121316]/90 px-2 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.15em] text-[#C8A97E] sm:px-2.5 sm:text-[10px]">
+                  <span className="border border-[#C8A97E]/65 bg-[#121316]/90 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-[#C8A97E] sm:px-2.5 sm:text-[10px]">
                     OUTER RIFT · ANOTHER DIMENSION
                   </span>
                 ) : (
                   <span
-                    className={`border px-2 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.15em] backdrop-blur-xs sm:px-2.5 sm:text-[10px] ${elementMeta.badgeClass}`}
+                    className={`border px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider backdrop-blur-xs sm:px-2.5 sm:text-[10px] ${elementMeta.badgeClass}`}
                   >
                     {elementMeta.label}
                   </span>
@@ -211,7 +211,7 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
                     }}
                   />
                   <p
-                    className="font-mono text-[10px] font-extrabold uppercase tracking-[0.22em] text-slate-100 sm:text-xs sm:tracking-[0.3em] md:text-sm"
+                    className="text-[11px] font-bold tracking-wider text-slate-100 sm:text-xs md:text-sm"
                     style={{
                       textShadow: `0 2px 10px #000, 0 0 16px ${primary}`,
                     }}

@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import { LogIn, UserPlus, ShieldAlert, Lock, User, Swords } from 'lucide-react';
-import { loginPlayer, registerPlayer } from '../lib/supabase.js';
+import { Lock, LogIn, ShieldAlert, User, UserPlus } from 'lucide-react';
 import { APP_VERSION_LABEL } from '../engine/gachaEngine.js';
+import { loginPlayer, registerPlayer } from '../lib/supabase.js';
 import { playCardDrop, playCardSelect, playMenuHover } from '../utils/soundFx.js';
+import AstralEmblem from './AstralEmblem.jsx';
+import ThemeSwitcher from './ThemeSwitcher.jsx';
 
-export default function AuthScreen({ onAuthenticated }) {
+export default function AuthScreen({
+  themeMode = 'dark',
+  onChangeTheme,
+  onAuthenticated,
+}) {
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -38,27 +44,32 @@ export default function AuthScreen({ onAuthenticated }) {
   };
 
   return (
-    <div className="cyber-duel-bg relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-8">
-      <div className="relative z-10 w-full max-w-md rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-6 sm:p-8">
+    <div className="cyber-duel-bg relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-4 py-8">
+      <div className="absolute inset-x-4 top-4 flex items-center justify-between sm:inset-x-8">
+        <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+          Astral Division
+        </span>
+        <ThemeSwitcher themeMode={themeMode} onChangeTheme={onChangeTheme} />
+      </div>
+
+      <div className="animate-modal-enter relative z-10 w-full max-w-md rounded-[4px] bg-[var(--bg-surface)] p-6 shadow-2xl sm:p-8">
         <div className="space-y-6">
-          {/* Brand Header */}
           <div className="flex flex-col items-center text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#23262E] text-[#5B8FB9]">
-              <Swords className="h-5 w-5" />
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[4px] bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+              <AstralEmblem className="h-7 w-7" />
             </div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
+            <p className="text-[13px] font-medium text-[var(--accent-astral)]">
               Astral Division
             </p>
-            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#ECEEF2] sm:text-3xl">
+            <h1 className="mt-1 font-display text-[28px] font-bold leading-tight text-[var(--text-primary)] sm:text-[32px]">
               Chaos Card Duel
             </h1>
-            <span className="mt-2 inline-flex items-center rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.15em] text-[#9499A6]">
+            <span className="mt-2 inline-flex items-center rounded-[4px] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--text-secondary)]">
               {APP_VERSION_LABEL}
             </span>
           </div>
 
-          {/* Mode Switcher */}
-          <div className="grid grid-cols-2 gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-[4px] bg-[var(--bg-canvas)] p-1">
             <button
               type="button"
               onMouseEnter={playMenuHover}
@@ -67,13 +78,13 @@ export default function AuthScreen({ onAuthenticated }) {
                 setMode('login');
                 setErrorMsg('');
               }}
-              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] py-2 font-display text-xs font-bold uppercase tracking-wider transition ${
+              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[3px] py-2 text-[13px] font-semibold transition active:scale-[0.97] ${
                 mode === 'login'
-                  ? 'bg-[#5B8FB9] text-[#121316]'
-                  : 'text-[#9499A6] hover:bg-[#23262E] hover:text-[#ECEEF2]'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <LogIn className="h-3.5 w-3.5" />
+              <LogIn className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
               Masuk
             </button>
             <button
@@ -84,25 +95,24 @@ export default function AuthScreen({ onAuthenticated }) {
                 setMode('register');
                 setErrorMsg('');
               }}
-              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] py-2 font-display text-xs font-bold uppercase tracking-wider transition ${
+              className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[3px] py-2 text-[13px] font-semibold transition active:scale-[0.97] ${
                 mode === 'register'
-                  ? 'bg-[#5B8FB9] text-[#121316]'
-                  : 'text-[#9499A6] hover:bg-[#23262E] hover:text-[#ECEEF2]'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <UserPlus className="h-3.5 w-3.5" />
+              <UserPlus className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
               Daftar
             </button>
           </div>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
+              <label className="mb-1.5 block text-[13px] font-medium text-[var(--text-secondary)]">
                 Username
               </label>
               <div className="relative">
-                <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9499A6]" />
+                <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
                 <input
                   type="text"
                   required
@@ -111,17 +121,17 @@ export default function AuthScreen({ onAuthenticated }) {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Masukkan username..."
-                  className="w-full rounded-[4px] border border-white/[0.08] bg-[#121316] py-2.5 pl-9 pr-3 text-sm font-medium text-[#ECEEF2] placeholder:text-[#9499A6]/50 focus:border-[#5B8FB9] focus:outline-none"
+                  className="w-full rounded-[4px] bg-[var(--bg-canvas)] py-2.5 pl-9 pr-3 text-[14px] font-medium text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:outline-none focus:ring-1 focus:ring-[var(--accent-astral)]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
+              <label className="mb-1.5 block text-[13px] font-medium text-[var(--text-secondary)]">
                 Password
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9499A6]" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
                 <input
                   type="password"
                   required
@@ -129,13 +139,13 @@ export default function AuthScreen({ onAuthenticated }) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimal 4 karakter..."
-                  className="w-full rounded-[4px] border border-white/[0.08] bg-[#121316] py-2.5 pl-9 pr-3 text-sm font-medium text-[#ECEEF2] placeholder:text-[#9499A6]/50 focus:border-[#5B8FB9] focus:outline-none"
+                  className="w-full rounded-[4px] bg-[var(--bg-canvas)] py-2.5 pl-9 pr-3 text-[14px] font-medium text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:outline-none focus:ring-1 focus:ring-[var(--accent-astral)]"
                 />
               </div>
             </div>
 
             {errorMsg && (
-              <div className="flex items-start gap-2 rounded-[4px] border border-[#C76D6D]/45 bg-[#C76D6D]/10 px-3 py-2.5 text-xs text-[#C76D6D]">
+              <div className="flex items-start gap-2 rounded-[4px] bg-[var(--accent-coral)]/12 px-3 py-2.5 text-[13px] text-[var(--accent-coral)]">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
@@ -145,7 +155,7 @@ export default function AuthScreen({ onAuthenticated }) {
               type="submit"
               disabled={loading}
               onMouseEnter={playMenuHover}
-              className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-[#5B8FB9] py-3 font-display text-sm font-bold uppercase tracking-wider text-[#121316] transition hover:bg-[#6d9ec5] active:scale-[0.99] ${
+              className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-[var(--cta-bg)] py-3 font-display text-[15px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97] ${
                 loading ? 'cursor-wait opacity-70' : ''
               }`}
             >
@@ -153,11 +163,11 @@ export default function AuthScreen({ onAuthenticated }) {
                 ? 'Memproses...'
                 : mode === 'login'
                   ? 'Masuk Arena'
-                  : 'Daftar Operatif'}
+                  : 'Daftar Akun'}
             </button>
           </form>
 
-          <p className="text-center text-[11px] text-[#9499A6]">
+          <p className="text-center text-[13px] text-[var(--text-secondary)]">
             Kredensial di-hash SHA-256 lokal sebelum sinkronisasi.
           </p>
         </div>

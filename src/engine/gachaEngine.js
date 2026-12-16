@@ -6,7 +6,7 @@ import {
 } from '../data/characters.js';
 import { SKIN_MAP, getSkinById } from '../data/skins.js';
 
-export const APP_VERSION_LABEL = 'v1.4';
+export const APP_VERSION_LABEL = 'v1.5';
 export const BANNER_DURATION_BADGE = 'PERMANENT // PRE-RELEASE';
 export const EVENT_TITLE = 'Exorcist x Sorcerer';
 export const EVENT_DURATION_DAYS = 40;

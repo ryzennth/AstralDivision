@@ -1,6 +1,39 @@
 import { Shield, Skull, Sparkles, Zap } from 'lucide-react';
 import { CARD_CATEGORIES } from '../data/cards.js';
-import { playCardHover } from '../utils/soundFx.js';
+import { playSfx } from '../lib/sfx.js';
+
+function GeometricAstralEffectGlyph({ effectKey, className = 'h-3 w-3' }) {
+  if (effectKey === 'astral_overclock') {
+    return (
+      <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+        <polygon points="8,1 14,8 8,15 2,8" stroke="currentColor" strokeWidth="1.4" />
+        <polygon points="8,4.2 10.6,8 8,11.8 5.4,8" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (effectKey === 'ouroboros_ward') {
+    return (
+      <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+        <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.4" />
+        <polygon points="8,3.2 12.2,8 8,12.8 3.8,8" stroke="currentColor" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (effectKey === 'sunder_protocol') {
+    return (
+      <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+        <polygon points="8,1.5 14,5 11.5,14 4.5,14 2,5" stroke="currentColor" strokeWidth="1.35" />
+        <line x1="3" y1="13" x2="13" y2="3" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <rect x="3" y="3" width="10" height="10" transform="rotate(45 8 8)" stroke="currentColor" strokeWidth="1.35" />
+      <circle cx="8" cy="8" r="2" fill="currentColor" />
+    </svg>
+  );
+}
 
 /**
  * Kartu taktis di tangan pemain dengan dukungan Fanned Hand Layout,
@@ -16,6 +49,7 @@ export function FannedCardBody({
 }) {
   const cat = CARD_CATEGORIES[card.category];
   const isChaos = card.category === 'CHAOS';
+  const isEffect = card.category === 'EFFECT';
   const isDiscounted = effectiveApCost < card.apCost;
 
   const Icon =
@@ -27,18 +61,37 @@ export function FannedCardBody({
 
   return (
     <div
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[4px] border bg-[#1A1C21] p-1.5 text-left transition-colors sm:p-2 ${
+      className={`relative flex h-full w-full flex-col justify-between overflow-hidden p-1.5 text-left transition-colors sm:p-2 ${
+        isEffect ? 'rounded-[2px] bg-[#161920]' : 'rounded-[4px] bg-[#1A1C21]'
+      } border ${
         isChaos
           ? 'border-[#C8A97E]/65'
-          : card.category === 'BUFF'
-            ? 'border-[#6BA384]/55'
-            : 'border-[#C76D6D]/55'
+          : isEffect
+            ? 'border-[#5B8FB9]/65'
+            : card.category === 'BUFF'
+              ? 'border-[#6BA384]/55'
+              : 'border-[#C76D6D]/55'
       } ${
         isSelected || isPreview || isFloatingGhost
           ? 'bg-[#23262E] ring-1 ring-[#C8A97E]/75 shadow-2xl shadow-black/80'
           : 'shadow-lg shadow-black/60'
       }`}
     >
+      {isEffect && (
+        <>
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-[#0184FF]" />
+          <svg
+            viewBox="0 0 64 64"
+            fill="none"
+            className="pointer-events-none absolute -bottom-3 -right-3 h-14 w-14 text-[#5B8FB9]/[0.09]"
+            aria-hidden="true"
+          >
+            <polygon points="32,4 60,32 32,60 4,32" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="32" cy="32" r="14" stroke="currentColor" strokeWidth="1.2" />
+          </svg>
+        </>
+      )}
+
       {isChaos && (
         <div
           className={`holo-foil-sheen pointer-events-none absolute -inset-4 z-0 transition-opacity duration-300 ${
@@ -50,15 +103,19 @@ export function FannedCardBody({
       {/* Top Row: Category + AP Cost */}
       <div className="relative z-10 flex items-center justify-between gap-0.5">
         <span
-          className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 font-mono text-[7px] font-bold uppercase tracking-wider sm:text-[8.5px] ${cat.badgeClass}`}
+          className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 text-[7px] font-semibold uppercase tracking-wider sm:text-[8.5px] ${cat.badgeClass}`}
         >
-          <Icon className="h-2.5 w-2.5 shrink-0" />
+          {isEffect ? (
+            <GeometricAstralEffectGlyph effectKey={card.effectKey} className="h-2.5 w-2.5 shrink-0" />
+          ) : (
+            <Icon className="h-2.5 w-2.5 shrink-0" />
+          )}
           <span className="truncate">
-            {card.category === 'CHAOS' ? 'CHAOS' : cat.name}
+            {card.category === 'CHAOS' ? 'CHAOS' : isEffect ? 'EFFECT' : cat.name}
           </span>
         </span>
         <span
-          className={`inline-flex shrink-0 items-center gap-0.5 rounded-[2px] px-1 py-0 font-mono text-[9px] font-bold tabular-nums sm:px-1.5 sm:text-[10.5px] ${
+          className={`inline-flex shrink-0 items-center gap-0.5 rounded-[2px] px-1 py-0 text-[9px] font-bold tabular-nums sm:px-1.5 sm:text-[10.5px] ${
             isDiscounted
               ? 'border border-[#6BA384]/50 bg-[#6BA384]/15 text-[#6BA384]'
               : canAfford
@@ -75,7 +132,7 @@ export function FannedCardBody({
       <h4
         className={`relative z-10 mt-0.5 font-display text-[9.5px] font-bold leading-tight sm:text-[11px] ${
           isPreview ? '' : 'line-clamp-2'
-        } ${isChaos ? 'text-[#C8A97E]' : 'text-[#ECEEF2]'}`}
+        } ${isChaos ? 'text-[#C8A97E]' : isEffect ? 'text-[#DCE9F7]' : 'text-[#ECEEF2]'}`}
       >
         {card.name}
       </h4>
@@ -90,15 +147,21 @@ export function FannedCardBody({
       </p>
 
       {/* Footer Target Scope */}
-      <div className="relative z-10 flex items-center justify-between border-t border-white/[0.08] pt-0.5 font-mono text-[6.5px] uppercase tracking-[0.12em] text-[#9499A6] sm:text-[8px]">
+      <div className="relative z-10 flex items-center justify-between border-t border-white/[0.08] pt-0.5 text-[7px] font-medium tracking-wide text-[#9499A6] sm:text-[8.5px]">
         <span className="truncate">
           {card.category === 'BUFF'
             ? 'Ally'
             : card.category === 'DEBUFF'
               ? 'Enemy'
-              : card.effectKey === 'swap_hp_percent'
-                ? 'Chaos Swap'
-                : 'Drop: Table'}
+              : isEffect
+                ? card.targetType === 'single_enemy'
+                  ? 'Enemy · Debuff'
+                  : card.targetType === 'all_allies'
+                    ? 'Team Command'
+                    : 'Auto Command'
+                : card.effectKey === 'swap_hp_percent'
+                  ? 'Chaos Swap'
+                  : 'Drop: Table'}
         </span>
         {isSelected && <span className="font-bold text-[#C8A97E]">HOLD</span>}
       </div>
@@ -131,7 +194,7 @@ export default function ActionCard({
   return (
     <div
       onMouseEnter={() => {
-        if (isInteractive) playCardHover();
+        if (isInteractive) playSfx('card_hover');
         onHoverStart?.(card);
       }}
       onMouseLeave={() => {
@@ -169,7 +232,7 @@ export default function ActionCard({
             <span className="font-display text-xs font-bold text-[#ECEEF2]">
               {card.name}
             </span>
-            <span className="font-mono text-[10px] font-bold tabular-nums text-[#5B8FB9]">
+            <span className="text-[10.5px] font-bold tabular-nums text-[#5B8FB9]">
               {effectiveApCost} AP
             </span>
           </div>

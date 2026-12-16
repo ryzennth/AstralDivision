@@ -20,6 +20,15 @@ export const CARD_CATEGORIES = {
       'border-[#C76D6D]/45 bg-[#1A1C21] text-[#C76D6D]',
     badgeClass: 'bg-[#C76D6D]/15 text-[#C76D6D] border-[#C76D6D]/40',
   },
+  EFFECT: {
+    id: 'EFFECT',
+    name: 'Command',
+    theme: 'Astral Cobalt / Tactical Matte',
+    targetSide: 'board',
+    accentClass:
+      'border-[#0184FF]/55 bg-[#1A1C21] text-[#5B8FB9]',
+    badgeClass: 'bg-[#0184FF]/15 text-[#62B0FF] border-[#0184FF]/45',
+  },
   CHAOS: {
     id: 'CHAOS',
     name: 'Chaos',
@@ -34,7 +43,7 @@ export const CARD_CATEGORIES = {
 export const MAX_AP_PER_TURN = 3;
 
 /**
- * Database 18 Jenis Kartu Acak untuk Shared Action & Chaos Deck.
+ * Database 22 Jenis Kartu untuk Shared Action, Effect Command & Chaos Deck.
  */
 export const CARDS = [
   // ==========================================
@@ -228,6 +237,54 @@ export const CARDS = [
     effectKey: 'coinflip_double_or_wipe_buffs',
     desc: '50% peluang menggandakan seluruh Buff di timmu, 50% peluang malah menghapusnya.',
   },
+
+  // ==========================================
+  // EFFECT / COMMAND CARDS (Tactical Matte)
+  // ==========================================
+  {
+    id: 'astral-overclock',
+    number: 19,
+    name: 'Astral Overclock',
+    category: 'EFFECT',
+    apCost: 1,
+    targetType: 'self_board',
+    effectKey: 'astral_overclock',
+    sfxType: 'energy_surge',
+    desc: 'Memulihkan +2 Astral Energy seketika dan menarik +1 kartu tambahan ke tangan pemain.',
+  },
+  {
+    id: 'ouroboros-ward',
+    number: 20,
+    name: 'Ouroboros Ward',
+    category: 'EFFECT',
+    apCost: 1,
+    targetType: 'all_allies',
+    effectKey: 'ouroboros_ward',
+    sfxType: 'ward_deploy',
+    desc: 'Memberikan Shield (18% Max HP) ke seluruh anggota tim dan menghapus 1 Debuff dari sekutu dengan HP terendah.',
+  },
+  {
+    id: 'sunder-protocol',
+    number: 21,
+    name: 'Sunder Protocol',
+    category: 'EFFECT',
+    apCost: 2,
+    targetType: 'single_enemy',
+    effectKey: 'sunder_protocol',
+    sfxType: 'armor_shatter',
+    desc: 'Mengurangi 50% Shield target musuh, memberikan 320 damage langsung, dan menurunkan DEF target (-35% DEF) selama 2 giliran.',
+  },
+  {
+    id: 'soul-resonance',
+    number: 22,
+    name: 'Soul Resonance',
+    category: 'EFFECT',
+    apCost: 2,
+    targetType: 'all_allies',
+    effectKey: 'soul_resonance',
+    sfxType: 'soul_chime',
+    desc: 'Memulihkan 18% Max HP seluruh rekan tim dan menambah +25% Ultimate Gauge sekutu dengan energi tertinggi.',
+  },
 ];
 
 export const CARD_MAP = Object.fromEntries(
@@ -239,6 +296,7 @@ export function getCardById(id) {
 }
 
 export const ACTION_CARDS = CARDS.filter((card) => card.category !== 'CHAOS');
+export const EFFECT_CARDS = CARDS.filter((card) => card.category === 'EFFECT');
 export const CHAOS_CARDS = CARDS.filter((card) => card.category === 'CHAOS');
 
 /**

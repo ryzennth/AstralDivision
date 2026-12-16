@@ -446,6 +446,15 @@ function applyDamage(
     finalDmg *= 1 + 0.4 * (armorFracture.potency ?? 1);
   }
 
+  const defDownDebuffs = targetUnit.debuffs.filter((d) => d.key === 'def_down');
+  if (!bypassShield && !ignoreDamageReduction && defDownDebuffs.length > 0) {
+    const defPenalty = defDownDebuffs.reduce(
+      (sum, d) => sum + (d.pct ?? 0.35) * (d.potency ?? 1),
+      0
+    );
+    finalDmg *= 1 + defPenalty;
+  }
+
   if (!ignoreDamageReduction) {
     // Pasif Gojo Satoru: mengurangi 35% single-target damage
     if (targetUnit.id === 'gojo' && isSingleTarget) {
@@ -1139,6 +1148,196 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
             'debuff'
           );
         }
+        break;
+      }
+
+      default:
+        break;
+    }
+
+    triggerKarinActionPassive(next, side, events);
+  } else if (card.category === 'EFFECT') {
+    switch (card.effectKey) {
+      case 'astral_overclock': {
+        sideState.ap += 2;
+        sideState.maxAp = Math.max(sideState.maxAp, sideState.ap);
+
+        let drawnCount = 0;
+        if (sideState.hand.length < MAX_HAND_SIZE) {
+          const drawRes = drawFromSharedDeck(next.deck, next.discardPile, 1);
+          next.deck = drawRes.deck;
+          next.discardPile = drawRes.discardPile;
+          sideState.hand.push(...drawRes.drawn);
+          drawnCount = drawRes.drawn.length;
+        }
+
+        const anchorUnit = getAliveUnits(sideState)[0];
+        if (anchorUnit) {
+          events.push({
+            type: 'buff',
+            targetUid: anchorUnit.uid,
+            label: drawnCount > 0 ? '+2 AP · +1 Card' : '+2 AP',
+          });
+        }
+
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `${sideLabel} mengaktifkan Astral Overclock (+2 Astral Energy${drawnCount > 0 ? ' & +1 kartu' : ', tangan penuh'})!`,
+          'buff'
+        );
+        break;
+      }
+
+      case 'ouroboros_ward': {
+        const aliveAllies = getAliveUnits(sideState).filter(
+          (u) => !hasDebuff(u, 'terminalia')
+        );
+        if (aliveAllies.length === 0) {
+          return {
+            ok: false,
+            error: 'Tidak ada sekutu valid untuk menerima Ouroboros Ward.',
+            state,
+          };
+        }
+
+        for (const ally of aliveAllies) {
+          const shieldAmt = Math.max(180, Math.round(ally.maxHp * 0.18));
+          const gained = addShield(ally, shieldAmt);
+          if (gained > 0) {
+            events.push({
+              type: 'shield',
+              targetUid: ally.uid,
+              amount: gained,
+              label: `+${gained} Shield`,
+            });
+          }
+        }
+
+        const debuffedAllies = [...aliveAllies]
+          .filter((u) => u.debuffs.length > 0)
+          .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+        const cleanseTarget = debuffedAllies[0] || null;
+        let cleansedLabel = '';
+        if (cleanseTarget && cleanseTarget.debuffs.length > 0) {
+          const removed = cleanseTarget.debuffs.shift();
+          cleansedLabel = removed?.label || '1 Debuff';
+          events.push({
+            type: 'buff',
+            targetUid: cleanseTarget.uid,
+            label: 'Cleanse',
+          });
+        }
+
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `${sideLabel} menggelar Ouroboros Ward (+Shield seluruh tim${cleanseTarget ? ` & hapus ${cleansedLabel} dari ${cleanseTarget.name}` : ''}).`,
+          'buff'
+        );
+        break;
+      }
+
+      case 'sunder_protocol': {
+        const requested = targets.targetUid
+          ? oppState.units.find((u) => u.uid === targets.targetUid && u.alive)
+          : null;
+        if (requested && hasDebuff(requested, 'terminalia')) {
+          return {
+            ok: false,
+            error: `${requested.name} terkena status Terminalia dan tidak dapat ditarget kartu!`,
+            state,
+          };
+        }
+        const target =
+          requested ||
+          getAliveUnits(oppState).find((u) => !hasDebuff(u, 'terminalia')) ||
+          null;
+        if (!target) {
+          return { ok: false, error: 'Tidak ada target lawan valid.', state };
+        }
+
+        let shieldStripped = 0;
+        if (target.shield > 0) {
+          shieldStripped = Math.floor(target.shield * 0.5);
+          target.shield = Math.max(0, target.shield - shieldStripped);
+          if (target.buffs?.length > 0) {
+            target.buffs = target.buffs.map((b) =>
+              b.key === 'timed_shield'
+                ? { ...b, amount: Math.max(0, Math.round((b.amount || 0) * 0.5)) }
+                : b
+            );
+          }
+        }
+
+        const dmgRes = applyDamage(next, target, 320, {
+          bypassShield: true,
+          isSingleTarget: true,
+          events,
+          label: 'Sunder Protocol',
+        });
+
+        let defApplied = false;
+        if (target.alive) {
+          const debRes = inflictDebuff(
+            next,
+            side,
+            target,
+            { key: 'def_down', label: '-35% DEF (2T)', pct: 0.35, turnsLeft: 2 },
+            events
+          );
+          defApplied = debRes.applied;
+        }
+
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `${sideLabel} mengeksekusi Sunder Protocol pada ${target.name} (${shieldStripped > 0 ? `-${shieldStripped} Shield, ` : ''}${dmgRes.hpDamage} dmg langsung${defApplied ? ', -35% DEF 2 giliran' : ''})!`,
+          'debuff'
+        );
+        break;
+      }
+
+      case 'soul_resonance': {
+        const aliveAllies = getAliveUnits(sideState).filter(
+          (u) => !hasDebuff(u, 'terminalia')
+        );
+        if (aliveAllies.length === 0) {
+          return {
+            ok: false,
+            error: 'Tidak ada sekutu valid untuk menerima Soul Resonance.',
+            state,
+          };
+        }
+
+        let totalHealed = 0;
+        for (const ally of aliveAllies) {
+          const healAmt = Math.round(ally.maxHp * 0.18);
+          totalHealed += applyHeal(next, ally, healAmt, events, 'Soul Resonance');
+        }
+
+        const ultPool = [...aliveAllies].filter((u) => u.ultimateGauge < 100);
+        const highestEnergyAlly =
+          (ultPool.length > 0 ? ultPool : [...aliveAllies]).sort(
+            (a, b) => b.ultimateGauge - a.ultimateGauge || b.hp - a.hp
+          )[0] || null;
+
+        let energyBoostedName = null;
+        if (highestEnergyAlly && addUltimateGauge(highestEnergyAlly, 25)) {
+          energyBoostedName = highestEnergyAlly.name;
+          events.push({
+            type: 'buff',
+            targetUid: highestEnergyAlly.uid,
+            label: '+25% ULT',
+          });
+        }
+
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `${sideLabel} memicu Soul Resonance (Total +${totalHealed} HP tim${energyBoostedName ? ` & +25% ULT untuk ${energyBoostedName}` : ''})!`,
+          'buff'
+        );
         break;
       }
 
@@ -2708,6 +2907,48 @@ export function planAiAction(state) {
         score = 62;
         targets = { targetUid: highestPlayerThreat.uid };
       }
+    } else if (card.category === 'EFFECT') {
+      if (card.effectKey === 'astral_overclock') {
+        if (aiUnits.length === 0) continue;
+        score =
+          state.ai.ap <= 1
+            ? 88
+            : state.ai.hand.length <= 3
+              ? 80
+              : 66;
+      } else if (card.effectKey === 'ouroboros_ward') {
+        const validAllies = aiUnits.filter((u) => !hasDebuff(u, 'terminalia'));
+        if (validAllies.length === 0) continue;
+        const hasDebuffed = validAllies.some((u) => u.debuffs.length > 0);
+        const avgHpPct =
+          validAllies.reduce((sum, u) => sum + u.hp / u.maxHp, 0) / validAllies.length;
+        score = hasDebuffed ? 86 : avgHpPct < 0.72 ? 78 : 62;
+      } else if (card.effectKey === 'sunder_protocol') {
+        if (targetablePlayers.length === 0) continue;
+        const bestTarget = [...targetablePlayers].sort((a, b) => {
+          const aScore =
+            a.shield * 0.65 + (a.hp <= 340 ? 480 : 0) + getEffectiveAtk(a) * 1.1;
+          const bScore =
+            b.shield * 0.65 + (b.hp <= 340 ? 480 : 0) + getEffectiveAtk(b) * 1.1;
+          return bScore - aScore;
+        })[0];
+        if (!bestTarget) continue;
+        targets = { targetUid: bestTarget.uid };
+        score =
+          bestTarget.shield > 0 || bestTarget.hp <= 340
+            ? 89
+            : 72;
+      } else if (card.effectKey === 'soul_resonance') {
+        const validAllies = aiUnits.filter((u) => !hasDebuff(u, 'terminalia'));
+        if (validAllies.length === 0) continue;
+        const avgHpPct =
+          validAllies.reduce((sum, u) => sum + u.hp / u.maxHp, 0) / validAllies.length;
+        const nearUltAlly = validAllies.some(
+          (u) => u.ultimateGauge >= 65 && u.ultimateGauge < 100
+        );
+        if (avgHpPct > 0.94 && !nearUltAlly) continue;
+        score = avgHpPct < 0.72 || nearUltAlly ? 87 : 64;
+      }
     } else if (card.category === 'CHAOS') {
       if (card.effectKey === 'swap_hp_percent') {
         if (!lowestAi || !highestHpPctPlayer) continue;
@@ -2962,6 +3203,7 @@ export function executeHostAuthoritativeAction(currentState, actorRole, action) 
       animation: {
         kind: 'CARD',
         actorRole,
+        cardEffectKey: card.effectKey,
         cardCategory: card.category,
         cardName: card.name,
         cardDesc: card.desc,

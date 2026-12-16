@@ -17,7 +17,6 @@ import {
   Sparkles,
   Swords,
   Ticket,
-  Trophy,
   UserPlus,
   Users,
   Volume2,
@@ -31,28 +30,34 @@ import {
   getCharacterById,
 } from '../data/characters.js';
 import {
+  resolveCharacterVisuals,
+  resolveCosmeticRefVisual,
+} from '../data/skins.js';
+import {
   APP_VERSION_LABEL,
   EVENT_QUESTS_CONFIG,
   areAllEventQuestsComplete,
 } from '../engine/gachaEngine.js';
+import { generateRoomCode, normalizeRoomCode } from '../engine/pvpSync.js';
 import {
   isSoundMuted,
+  playSfx,
+  subscribeSoundMuted,
   toggleSoundMuted,
-  playMenuHover,
-  playCardSelect,
-  playCardDrop,
-} from '../utils/soundFx.js';
-import { generateRoomCode, normalizeRoomCode } from '../engine/pvpSync.js';
-import SummonScreen from './SummonScreen.jsx';
-import ShopScreen from './ShopScreen.jsx';
-import RosterBuilder from './RosterBuilder.jsx';
-import CharacterArt from './CharacterArt.jsx';
+} from '../lib/sfx.js';
 import {
-  resolveCharacterVisuals,
-  resolveCosmeticRefVisual,
-} from '../data/skins.js';
+  playCardDrop,
+  playCardSelect,
+  playMenuHover,
+} from '../utils/soundFx.js';
+import AstralEmblem from './AstralEmblem.jsx';
+import CharacterArt from './CharacterArt.jsx';
+import RosterBuilder from './RosterBuilder.jsx';
+import ShopScreen from './ShopScreen.jsx';
+import SummonScreen from './SummonScreen.jsx';
+import ThemeSwitcher from './ThemeSwitcher.jsx';
 
-const BOTTOM_TABS = [
+const PRIMARY_TABS = [
   { id: 'lobby', label: 'Lobby', icon: Compass },
   { id: 'roster', label: 'Roster', icon: Users },
   { id: 'summon', label: 'Summon', icon: Sparkles },
@@ -61,6 +66,8 @@ const BOTTOM_TABS = [
 
 export default function MainMenu({
   player,
+  themeMode = 'dark',
+  onChangeTheme,
   pvpRoomState,
   activeSquadIds = [],
   pendingFriendCount = 0,
@@ -92,7 +99,8 @@ export default function MainMenu({
   onLogout,
 }) {
   const [activeTab, setActiveTab] = useState('lobby');
-  const [playMode, setPlayMode] = useState('solo'); // 'solo' | 'pvp'
+  const [showDuelPicker, setShowDuelPicker] = useState(false);
+  const [duelPickerTab, setDuelPickerTab] = useState('solo'); // 'solo' | 'pvp'
   const [featuredCharId, setFeaturedCharId] = useState(null);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [copied, setCopied] = useState(false);
@@ -100,9 +108,14 @@ export default function MainMenu({
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
+    return subscribeSoundMuted(setMuted);
+  }, []);
+
+  useEffect(() => {
     if (pvpRoomState?.active) {
       setActiveTab('lobby');
-      setPlayMode('pvp');
+      setDuelPickerTab('pvp');
+      setShowDuelPicker(true);
     }
   }, [pvpRoomState?.active]);
 
@@ -186,162 +199,375 @@ export default function MainMenu({
   };
 
   const avatarVisual = resolveCosmeticRefVisual(player.profileAvatar, 'portrait');
+  const activeNavMeta = PRIMARY_TABS.find((t) => t.id === activeTab) || PRIMARY_TABS[0];
+  const isLobby = activeTab === 'lobby';
+
+  const renderCurrencyStrip = (overArtwork = false) => (
+    <div className="flex shrink-0 items-center gap-2">
+      <div
+        title="Astral Shard"
+        className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1.5 text-[13px] font-semibold tabular-nums backdrop-blur-xs ${
+          overArtwork
+            ? 'bg-black/40 text-white'
+            : 'bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+        }`}
+      >
+        <Coins className="h-3.5 w-3.5 shrink-0 text-[var(--accent-astral)]" />
+        <span>{(player.astralShards || 0).toLocaleString()}</span>
+      </div>
+
+      <div
+        title="Astral Prism"
+        className={`inline-flex items-center gap-1.5 rounded-[4px] py-1 pl-2.5 pr-1 text-[13px] font-semibold tabular-nums backdrop-blur-xs ${
+          overArtwork
+            ? 'bg-black/40 text-[#E5C89B]'
+            : 'bg-[var(--bg-canvas)] text-[var(--accent-gold)]'
+        }`}
+      >
+        <Gem className="h-3.5 w-3.5 shrink-0" />
+        <span>{(player.astralPrisms || 0).toLocaleString()}</span>
+        <button
+          type="button"
+          onClick={() => {
+            playCardSelect();
+            onOpenTopUp?.();
+          }}
+          title="Top-Up Astral Prism"
+          aria-label="Top-Up Astral Prism"
+          className="ml-0.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-[3px] bg-[var(--cta-bg)] text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
+        >
+          <Plus className="h-3 w-3" />
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          playCardSelect();
+          setActiveTab('summon');
+        }}
+        title={`F2P Ticket: ${player.f2pTickets || 0} · Paid Ticket: ${player.paidTickets || 0}`}
+        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-2.5 py-1.5 text-[13px] font-semibold tabular-nums backdrop-blur-xs transition hover:opacity-85 active:scale-[0.97] ${
+          overArtwork
+            ? 'bg-black/40 text-white'
+            : 'bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+        }`}
+      >
+        <Ticket className="h-3.5 w-3.5 shrink-0 text-[var(--accent-astral)]" />
+        <span>
+          {player.f2pTickets || 0}
+          <span className="mx-0.5 opacity-45">/</span>
+          <span className="text-[#C8A97E]">{player.paidTickets || 0}</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={handleRefresh}
+        title="Sinkronkan Data"
+        aria-label="Sinkronkan Data"
+        className={`hidden cursor-pointer rounded-[4px] p-2 backdrop-blur-xs transition sm:inline-flex active:scale-[0.97] ${
+          overArtwork
+            ? 'bg-black/40 text-white/80 hover:text-white'
+            : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        }`}
+      >
+        <RefreshCw
+          className={`h-3.5 w-3.5 ${
+            refreshing ? 'animate-spin text-[var(--accent-astral)]' : ''
+          }`}
+        />
+      </button>
+    </div>
+  );
 
   return (
     <div
-      className={`cyber-duel-bg relative flex h-[100dvh] flex-col overflow-hidden text-[#ECEEF2] ${
+      className={`cyber-duel-bg relative flex h-[100dvh] w-full overflow-hidden text-[var(--text-primary)] ${
         activeTab === 'roster' ? 'roster-no-select select-none' : ''
       }`}
     >
-      {/* 1. LOCKED TOP BAR */}
-      <header className="shrink-0 border-b border-white/[0.08] bg-[#1A1C21] px-3 py-2 sm:px-5 sm:py-2.5">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2">
-          {/* Left: Compact Profile Pill */}
+      {/* ================================================================
+          DESKTOP LEFT SIDEBAR (Clean Editorial Rail, md: ke atas)
+         ================================================================ */}
+      <aside
+        aria-label="Navigasi Utama"
+        className="hidden w-[240px] shrink-0 flex-col justify-between bg-[var(--bg-surface)] md:flex"
+      >
+        {/* Top Brand + Roomy Navigation */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="shrink-0 px-5 pt-7 pb-6">
+            <div className="flex items-center gap-3">
+              <AstralEmblem className="h-7 w-7 shrink-0 text-[var(--text-primary)]" />
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-[16px] font-bold leading-tight text-[var(--text-primary)]">
+                  Astral Division
+                </h2>
+                <p className="text-[13px] text-[var(--text-secondary)]">
+                  Chaos Card Duel
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <nav
+            aria-label="Menu Sidebar"
+            className="flex-1 space-y-1 overflow-y-auto px-3 py-1"
+          >
+            {PRIMARY_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onMouseEnter={playMenuHover}
+                  onClick={() => {
+                    playSfx('tab_switch');
+                    setActiveTab(tab.id);
+                  }}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-[4px] px-4 py-3 text-left text-[14px] transition-all duration-150 active:scale-[0.97] ${
+                    isActive
+                      ? 'bg-[var(--bg-elevated)] font-semibold text-[var(--text-primary)]'
+                      : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]/50 hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? 'text-[var(--accent-astral)]' : ''
+                    }`}
+                  />
+                  <span>{tab.label}</span>
+                  {isActive && (
+                    <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent-astral)]" />
+                  )}
+                </button>
+              );
+            })}
+
+            <div className="pt-4">
+              <button
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => {
+                  playSfx('modal_open');
+                  onOpenGuide?.();
+                }}
+                className="flex w-full cursor-pointer items-center gap-3 rounded-[4px] px-4 py-3 text-left text-[14px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-elevated)]/50 hover:text-[var(--text-primary)] active:scale-[0.97]"
+              >
+                <BookOpen className="h-4 w-4 shrink-0" />
+                <span>Codex</span>
+              </button>
+
+              <button
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => {
+                  playSfx('modal_open');
+                  onOpenQuest?.();
+                }}
+                className="flex w-full cursor-pointer items-center gap-3 rounded-[4px] px-4 py-3 text-left text-[14px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-elevated)]/50 hover:text-[var(--text-primary)] active:scale-[0.97]"
+              >
+                <Gift className="h-4 w-4 shrink-0 text-[var(--accent-gold)]" />
+                <span>Quests</span>
+                <span
+                  className={`ml-auto text-[13px] font-semibold tabular-nums ${
+                    canClaimMahoraga
+                      ? 'text-[var(--accent-gold)]'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {questDoneCount}/4
+                </span>
+              </button>
+            </div>
+          </nav>
+        </div>
+
+        {/* Clean Bottom Footer: Profile, 3 Utilities & Single Start Duel CTA */}
+        <div className="shrink-0 space-y-3.5 px-4 pb-5 pt-3">
+          {/* Compact Player Row */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onMouseEnter={playMenuHover}
+              onClick={() => {
+                playSfx('modal_open');
+                onOpenProfile?.();
+              }}
+              title="Buka Profil"
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[4px] px-1.5 py-1.5 text-left transition hover:bg-[var(--bg-elevated)]/60 active:scale-[0.97]"
+            >
+              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-[4px] bg-[var(--bg-elevated)]">
+                <CharacterArt
+                  src={avatarVisual.src}
+                  fallbackSrc={avatarVisual.fallbackSrc}
+                  alt={player.username}
+                  name={player.username}
+                  ambientColor={avatarVisual.character?.ambientColor}
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-semibold leading-tight text-[var(--text-primary)]">
+                  {player.username}
+                </span>
+                <span className="block text-[12px] tabular-nums text-[var(--text-secondary)]">
+                  {player.wins}W · {player.losses}L ({winrate}%)
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMuted(toggleSoundMuted())}
+              title={muted ? 'Aktifkan Suara' : 'Bisukan Suara'}
+              aria-label={muted ? 'Aktifkan Suara' : 'Bisukan Suara'}
+              className="cursor-pointer rounded-[4px] p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] active:scale-[0.97]"
+            >
+              {muted ? (
+                <VolumeX className="h-4 w-4 text-[var(--accent-coral)]" />
+              ) : (
+                <Volume2 className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playCardSelect();
+                onLogout();
+              }}
+              title="Keluar"
+              aria-label="Keluar"
+              className="cursor-pointer rounded-[4px] p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-coral)] active:scale-[0.97]"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* 3 Utilities: Friends, Patch Notes, Theme Switcher */}
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => {
+                  playSfx('modal_open');
+                  onOpenFriends?.();
+                }}
+                className="flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-2.5 py-2 text-[13px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-elevated)] active:scale-[0.97]"
+              >
+                <UserPlus className="h-3.5 w-3.5 shrink-0 text-[var(--accent-astral)]" />
+                <span className="truncate">Friends</span>
+                {totalSocialBadge > 0 && (
+                  <span className="ml-auto inline-flex min-w-[18px] items-center justify-center rounded-[3px] bg-[var(--accent-coral)] px-1 text-[11px] font-semibold text-white tabular-nums">
+                    {totalSocialBadge > 99 ? '99+' : totalSocialBadge}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => {
+                  playSfx('modal_open');
+                  onOpenPatchNotes?.();
+                }}
+                className="flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-2.5 py-2 text-[13px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-elevated)] active:scale-[0.97]"
+              >
+                <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+                <span className="truncate">Patch Notes</span>
+                {hasUnreadPatchNotes && (
+                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent-coral)]" />
+                )}
+              </button>
+            </div>
+
+            <ThemeSwitcher themeMode={themeMode} onChangeTheme={onChangeTheme} />
+          </div>
+
+          {/* Single Primary CTA */}
           <button
             type="button"
             onMouseEnter={playMenuHover}
             onClick={() => {
-              playCardSelect();
-              onOpenProfile?.();
+              playSfx('modal_open');
+              setShowDuelPicker(true);
             }}
-            title="Buka Profil, Showcase & History"
-            className="group flex min-w-0 cursor-pointer items-center gap-2 rounded-[4px] border border-white/[0.08] bg-[#121316] py-1 pl-1 pr-2.5 text-left transition hover:border-[#5B8FB9]/60 hover:bg-[#23262E]"
+            className="flex w-full cursor-pointer items-center justify-between rounded-[4px] bg-[var(--cta-bg)] px-4 py-3 text-left text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
           >
-            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#23262E] sm:h-9 sm:w-9">
-              <CharacterArt
-                src={avatarVisual.src}
-                fallbackSrc={avatarVisual.fallbackSrc}
-                alt={player.username}
-                name={player.username}
-                ambientColor={avatarVisual.character?.ambientColor}
-              />
-            </div>
-            <div className="min-w-0">
-              <span className="block truncate font-display text-xs font-bold text-[#ECEEF2] transition group-hover:text-[#5B8FB9] sm:text-sm">
-                {player.username}
-              </span>
-              <div className="flex items-center gap-1 font-mono text-[10px] tabular-nums text-[#9499A6]">
-                <Trophy className="h-2.5 w-2.5 shrink-0 text-[#C8A97E]" />
-                <span>
-                  {player.wins}W/{player.losses}L
+            <span className="font-display text-[15px] font-bold">
+              {pvpRoomState?.active ? `PvP Room · ${pvpRoomState.roomCode}` : 'Start Duel'}
+            </span>
+            <Swords className="h-4 w-4 shrink-0" />
+          </button>
+        </div>
+      </aside>
+
+      {/* ================================================================
+          RIGHT STAGE COLUMN
+         ================================================================ */}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Top Header: Mobile always visible; Desktop only on Roster/Summon/Shop */}
+        <header
+          className={`shrink-0 bg-[var(--bg-surface)] px-3 py-2.5 sm:px-6 ${
+            isLobby ? 'md:hidden' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('modal_open');
+                onOpenProfile?.();
+              }}
+              className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[4px] py-0.5 pr-2 text-left transition active:scale-[0.97] md:hidden"
+            >
+              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-[4px] bg-[var(--bg-elevated)]">
+                <CharacterArt
+                  src={avatarVisual.src}
+                  fallbackSrc={avatarVisual.fallbackSrc}
+                  alt={player.username}
+                  name={player.username}
+                  ambientColor={avatarVisual.character?.ambientColor}
+                />
+              </div>
+              <div className="min-w-0">
+                <span className="block truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                  {player.username}
                 </span>
-                <span className="hidden sm:inline">· {winrate}%</span>
+                <span className="block text-[12px] tabular-nums text-[var(--text-secondary)]">
+                  {player.wins}W · {player.losses}L
+                </span>
+              </div>
+            </button>
+
+            <div className="hidden items-center gap-3 md:flex">
+              <h1 className="font-display text-[20px] font-bold text-[var(--text-primary)]">
+                {activeNavMeta.label}
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {renderCurrencyStrip(false)}
+              <div className="md:hidden">
+                <ThemeSwitcher compact themeMode={themeMode} onChangeTheme={onChangeTheme} />
               </div>
             </div>
-          </button>
-
-          {/* Right: Currencies & Utility Actions */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Astral Shards */}
-            <div
-              title="Astral Shard (F2P)"
-              className="inline-flex items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2 py-1.5 font-mono text-[11px] font-semibold tabular-nums text-[#ECEEF2]"
-            >
-              <Coins className="h-3.5 w-3.5 shrink-0 text-[#5B8FB9]" />
-              <span>{(player.astralShards || 0).toLocaleString()}</span>
-            </div>
-
-            {/* Astral Prisms + Quick Top-Up */}
-            <div
-              title="Astral Prism"
-              className="inline-flex items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] py-1 pl-2 pr-1 font-mono text-[11px] font-semibold tabular-nums text-[#C8A97E]"
-            >
-              <Gem className="h-3.5 w-3.5 shrink-0 text-[#C8A97E]" />
-              <span>{(player.astralPrisms || 0).toLocaleString()}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  playCardSelect();
-                  onOpenTopUp?.();
-                }}
-                title="Top-Up Astral Prism"
-                aria-label="Top-Up Astral Prism"
-                className="ml-0.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-[4px] bg-[#5B8FB9] text-[#121316] transition hover:bg-[#6d9ec5]"
-              >
-                <Plus className="h-3 w-3" />
-              </button>
-            </div>
-
-            {/* Summon Tickets + Quick Exchange */}
-            <div
-              title={`F2P Ticket: ${player.f2pTickets || 0} | Paid Ticket: ${player.paidTickets || 0}`}
-              className="inline-flex items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] py-1 pl-2 pr-1 font-mono text-[11px] font-semibold tabular-nums text-[#ECEEF2]"
-            >
-              <Ticket className="h-3.5 w-3.5 shrink-0 text-[#5B8FB9]" />
-              <span>
-                {player.f2pTickets || 0}
-                <span className="text-[#9499A6]">/</span>
-                <span className="text-[#C8A97E]">{player.paidTickets || 0}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  playCardSelect();
-                  setActiveTab('summon');
-                }}
-                title="Tukar Tiket di Summon"
-                aria-label="Tukar Tiket di Summon"
-                className="ml-0.5 hidden h-5 w-5 cursor-pointer items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#23262E] text-[#ECEEF2] transition hover:border-[#5B8FB9]/60 sm:flex"
-              >
-                <Plus className="h-3 w-3" />
-              </button>
-            </div>
-
-            {/* Desktop Utility Pills */}
-            <div className="hidden items-center gap-1 border-l border-white/[0.08] pl-2 md:flex">
-              <button
-                type="button"
-                onMouseEnter={playMenuHover}
-                onClick={handleRefresh}
-                title="Sinkronkan Profil"
-                className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-1.5 text-[#9499A6] transition hover:bg-[#23262E] hover:text-[#ECEEF2]"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#5B8FB9]' : ''}`} />
-              </button>
-              <button
-                type="button"
-                onMouseEnter={playMenuHover}
-                onClick={() => setMuted(toggleSoundMuted())}
-                title={muted ? 'Aktifkan SFX' : 'Bisukan SFX'}
-                className={`cursor-pointer rounded-[4px] border p-1.5 transition ${
-                  muted
-                    ? 'border-[#C76D6D]/45 bg-[#C76D6D]/10 text-[#C76D6D]'
-                    : 'border-white/[0.08] bg-[#121316] text-[#9499A6] hover:bg-[#23262E] hover:text-[#ECEEF2]'
-                }`}
-              >
-                {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-              </button>
-              <button
-                type="button"
-                onMouseEnter={playMenuHover}
-                onClick={() => {
-                  playCardSelect();
-                  onLogout();
-                }}
-                title="Logout"
-                className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-1.5 text-[#9499A6] transition hover:border-[#C76D6D]/50 hover:text-[#C76D6D]"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-              </button>
-            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Live Duel Invite / Toast Strip */}
-      {(duelInviteBanner || challengeToast) && (
-        <div className="shrink-0 space-y-1.5 px-3 pt-2 sm:px-5">
-          <div className="mx-auto w-full max-w-6xl space-y-1.5">
+        {/* Live Duel Invite / Toast Strip */}
+        {(duelInviteBanner || challengeToast) && (
+          <div className="relative z-30 shrink-0 space-y-1.5 bg-[var(--bg-surface)] px-3 py-2 sm:px-6">
             {duelInviteBanner && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[#C8A97E]/45 bg-[#23262E] px-3 py-2">
-                <div className="flex items-center gap-2 text-xs">
-                  <Swords className="h-4 w-4 shrink-0 text-[#C8A97E]" />
-                  <p className="text-[#ECEEF2]">
-                    <strong className="text-[#C8A97E]">{duelInviteBanner.fromUsername}</strong>{' '}
-                    menantang Duel PvP · Room{' '}
-                    <span className="font-mono font-bold text-[#5B8FB9]">
-                      {duelInviteBanner.roomCode}
-                    </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] bg-[var(--bg-elevated)] px-3.5 py-2">
+                <div className="flex items-center gap-2 text-[13px]">
+                  <Swords className="h-4 w-4 shrink-0 text-[var(--accent-gold)]" />
+                  <p className="text-[var(--text-primary)]">
+                    <strong className="text-[var(--accent-gold)]">
+                      {duelInviteBanner.fromUsername}
+                    </strong>{' '}
+                    menantang Duel PvP ({duelInviteBanner.roomCode})
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -351,14 +577,14 @@ export default function MainMenu({
                       playCardDrop();
                       onAcceptDuelInvite?.(duelInviteBanner);
                     }}
-                    className="cursor-pointer rounded-[4px] bg-[#5B8FB9] px-3 py-1 font-display text-xs font-bold uppercase text-[#121316] hover:bg-[#6d9ec5]"
+                    className="cursor-pointer rounded-[4px] bg-[var(--cta-bg)] px-3 py-1 text-[13px] font-semibold text-[var(--cta-text)] active:scale-[0.97]"
                   >
                     Gabung
                   </button>
                   <button
                     type="button"
                     onClick={() => onDismissDuelInvite?.()}
-                    className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] px-2 py-1 text-[11px] text-[#9499A6] hover:text-[#ECEEF2]"
+                    className="cursor-pointer rounded-[4px] px-2 py-1 text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     Tutup
                   </button>
@@ -367,12 +593,12 @@ export default function MainMenu({
             )}
 
             {challengeToast && (
-              <div className="flex items-center justify-between gap-2 rounded-[4px] border border-[#5B8FB9]/45 bg-[#23262E] px-3 py-1.5 text-xs text-[#ECEEF2]">
+              <div className="flex items-center justify-between gap-2 px-1 py-1 text-[13px] text-[var(--text-primary)]">
                 <span>{challengeToast}</span>
                 <button
                   type="button"
                   onClick={() => onDismissChallengeToast?.()}
-                  className="cursor-pointer text-[#9499A6] hover:text-[#ECEEF2]"
+                  className="cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   aria-label="Tutup Notifikasi"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -380,175 +606,127 @@ export default function MainMenu({
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* 2. MAIN CONTENT STAGE */}
-      <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden px-3 py-2.5 sm:px-5 sm:py-3">
-        {activeTab === 'lobby' && (
-          <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#1A1C21]">
-            {/* Full-Bleed Character Showcase Artwork (Artwork carries primary visual color) */}
-            {showcaseChar && showcaseVisuals && (
-              <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-                <CharacterArt
-                  src={showcaseVisuals.ultimateArt}
-                  fallbackSrc={showcaseVisuals.fallbackUltimateArt}
-                  alt={showcaseChar.name}
-                  name={showcaseChar.name}
-                  ambientColor={showcaseChar.ambientColor}
-                  className="h-full w-full object-cover object-center opacity-70 sm:opacity-80"
-                />
-                {/* Flat Soft Matte Veil (No gradients) */}
-                <div className="absolute inset-0 bg-[#121316]/40" />
-              </div>
-            )}
-
-            {/* Top Overlay Row: Featured Operative Archive Card (Left) + Floating Side Rail (Right) */}
-            <div className="relative z-10 flex items-start justify-between gap-2 p-3 sm:p-5">
-              {showcaseChar && (
-                <div className="min-w-0 max-w-[74%] rounded-[4px] border border-white/[0.08] bg-[#121316]/85 px-3 py-2.5 backdrop-blur-xs sm:max-w-md sm:px-4 sm:py-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-[4px] border border-[#C8A97E]/45 bg-[#C8A97E]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
-                      {showcaseChar.pool === 'limited' ? 'S-Limited' : 'S-Standard'}
-                    </span>
-                    <span
-                      className={`rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] ${showcaseElement.badgeClass}`}
-                    >
-                      {showcaseElement.code}
-                    </span>
-                    {showcaseVisuals?.isAltSkin && (
-                      <span className="rounded-[4px] border border-white/[0.12] bg-[#23262E] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#ECEEF2]">
-                        Alt Skin
-                      </span>
-                    )}
-                  </div>
-
-                  <h1 className="mt-1.5 truncate font-display text-lg font-bold tracking-tight text-[#ECEEF2] sm:text-2xl">
-                    {showcaseChar.name}
-                  </h1>
-                  <p className="truncate text-xs text-[#9499A6]">
-                    {showcaseVisuals?.skin ? showcaseVisuals.skin.name : showcaseChar.title}
-                  </p>
-
-                  <div className="mt-2 flex items-center gap-3 border-t border-white/[0.08] pt-2 font-mono text-[10.5px] tabular-nums">
-                    <span className="text-[#6BA384]">
-                      <span className="text-[#9499A6]">HP </span>
-                      {showcaseChar.maxHp}
-                    </span>
-                    <span className="text-[#C8A97E]">
-                      <span className="text-[#9499A6]">ATK </span>
-                      {showcaseChar.baseAtk}
-                    </span>
-                    <span className="text-[#5B8FB9]">
-                      <span className="text-[#9499A6]">SPD </span>
-                      {showcaseChar.speed}
-                    </span>
+        {/* MAIN STAGE */}
+        <main
+          className={`flex min-h-0 flex-1 flex-col overflow-hidden ${
+            isLobby ? '' : 'p-3 sm:p-5'
+          }`}
+        >
+          {activeTab === 'lobby' && (
+            <div
+              key="stage-lobby"
+              className="animate-tactical-enter relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden bg-[#0D0F13]"
+            >
+              {/* Open Full-Bleed Key Art Showcase (Zero Borders) */}
+              {showcaseChar && showcaseVisuals && (
+                <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+                  <CharacterArt
+                    src={showcaseVisuals.ultimateArt}
+                    fallbackSrc={showcaseVisuals.fallbackUltimateArt}
+                    alt={showcaseChar.name}
+                    name={showcaseChar.name}
+                    ambientColor={showcaseChar.ambientColor}
+                    className="animate-astral-breathe h-full w-full object-cover object-center"
+                  />
+                  {/* Soft Scrims for Legibility in Any Theme */}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(11,13,17,0.36) 0%, rgba(11,13,17,0.06) 44%, rgba(11,13,17,0.74) 84%, rgba(11,13,17,0.92) 100%)',
+                    }}
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, rgba(11,13,17,0.68) 0%, rgba(11,13,17,0.12) 48%, transparent 100%)',
+                    }}
+                  />
+                  <div className="absolute -right-14 -top-14 opacity-[0.06]">
+                    <AstralEmblem className="h-80 w-80 text-white" spinSlow />
                   </div>
                 </div>
               )}
 
-              {/* Side Rail */}
-              <aside
-                aria-label="Akses Cepat"
-                className="flex shrink-0 flex-col gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#121316]/90 p-1.5 backdrop-blur-xs"
-              >
-                <button
-                  type="button"
-                  onMouseEnter={playMenuHover}
-                  onClick={() => {
-                    playCardSelect();
-                    onOpenFriends?.();
-                  }}
-                  title="Friends & Direct Chat"
-                  className="relative flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2.5 py-2 text-[#ECEEF2] transition hover:border-[#5B8FB9]/60 hover:bg-[#23262E] sm:justify-start"
-                >
-                  <UserPlus className="h-4 w-4 shrink-0 text-[#5B8FB9]" />
-                  <span className="hidden font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6] sm:inline">
-                    Friends
-                  </span>
-                  {totalSocialBadge > 0 && (
-                    <span className="absolute -right-1 -top-1 inline-flex min-w-[16px] items-center justify-center rounded-[4px] bg-[#C76D6D] px-1 font-mono text-[9px] font-bold leading-4 text-[#121316] tabular-nums sm:static sm:ml-auto">
-                      {totalSocialBadge > 99 ? '99+' : totalSocialBadge}
-                    </span>
-                  )}
-                </button>
+              {/* Top Floating Utility Strip */}
+              <div className="relative z-10 flex items-start justify-between gap-3 p-4 sm:p-6">
+                <p className="hidden text-[13px] font-medium text-white/70 md:block">
+                  Astral Division · {APP_VERSION_LABEL}
+                </p>
 
-                <button
-                  type="button"
-                  onMouseEnter={playMenuHover}
-                  onClick={() => {
-                    playCardSelect();
-                    onOpenQuest?.();
-                  }}
-                  title="Event Quest: Gratis Mahoraga"
-                  className="relative flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2.5 py-2 text-[#ECEEF2] transition hover:border-[#C8A97E]/60 hover:bg-[#23262E] sm:justify-start"
-                >
-                  <Gift className="h-4 w-4 shrink-0 text-[#C8A97E]" />
-                  <span className="hidden font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6] sm:inline">
-                    Event
-                  </span>
-                  <span
-                    className={`hidden rounded-[4px] px-1.5 py-0 font-mono text-[9px] font-bold tabular-nums sm:ml-auto sm:inline ${
-                      canClaimMahoraga
-                        ? 'bg-[#C8A97E] text-[#121316]'
-                        : 'bg-[#23262E] text-[#9499A6]'
-                    }`}
+                <div className="hidden md:flex">{renderCurrencyStrip(true)}</div>
+
+                {/* Mobile Floating Quick Utilities (< md) */}
+                <div className="ml-auto flex items-center gap-1.5 md:hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx('modal_open');
+                      onOpenFriends?.();
+                    }}
+                    title="Friends"
+                    className="relative flex cursor-pointer items-center justify-center rounded-[4px] bg-black/45 p-2 text-white backdrop-blur-xs active:scale-[0.97]"
                   >
-                    {questDoneCount}/4
-                  </span>
-                  {canClaimMahoraga && (
-                    <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-[2px] bg-[#C8A97E] sm:hidden" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onMouseEnter={playMenuHover}
-                  onClick={() => {
-                    playCardSelect();
-                    onOpenGuide?.();
-                  }}
-                  title="Panduan Duel & Codex"
-                  className="flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2.5 py-2 text-[#ECEEF2] transition hover:border-[#5B8FB9]/60 hover:bg-[#23262E] sm:justify-start"
-                >
-                  <BookOpen className="h-4 w-4 shrink-0 text-[#5B8FB9]" />
-                  <span className="hidden font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6] sm:inline">
-                    Codex
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onMouseEnter={playMenuHover}
-                  onClick={() => {
-                    playCardSelect();
-                    onOpenPatchNotes?.();
-                  }}
-                  title="Patch Notes"
-                  className="relative flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2.5 py-2 text-[#ECEEF2] transition hover:border-[#C8A97E]/60 hover:bg-[#23262E] sm:justify-start"
-                >
-                  <FileText className="h-4 w-4 shrink-0 text-[#9499A6]" />
-                  <span className="hidden font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6] sm:inline">
-                    {APP_VERSION_LABEL}
-                  </span>
-                  {hasUnreadPatchNotes && (
-                    <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-[2px] bg-[#C76D6D] sm:static sm:ml-auto" />
-                  )}
-                </button>
-
-                {/* Mobile-only compact utilities */}
-                <div className="mt-0.5 flex flex-col gap-1 border-t border-white/[0.08] pt-1.5 md:hidden">
+                    <UserPlus className="h-4 w-4 text-[#0184FF]" />
+                    {totalSocialBadge > 0 && (
+                      <span className="absolute -right-1 -top-1 inline-flex min-w-[16px] items-center justify-center rounded-[3px] bg-[#C76D6D] px-1 text-[10px] font-semibold leading-[15px] text-white tabular-nums">
+                        {totalSocialBadge > 99 ? '99+' : totalSocialBadge}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx('modal_open');
+                      onOpenQuest?.();
+                    }}
+                    title="Quests"
+                    className="relative flex cursor-pointer items-center justify-center rounded-[4px] bg-black/45 p-2 text-white backdrop-blur-xs active:scale-[0.97]"
+                  >
+                    <Gift className="h-4 w-4 text-[#C8A97E]" />
+                    {canClaimMahoraga && (
+                      <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#C8A97E]" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx('modal_open');
+                      onOpenGuide?.();
+                    }}
+                    title="Codex"
+                    className="flex cursor-pointer items-center justify-center rounded-[4px] bg-black/45 p-2 text-white backdrop-blur-xs active:scale-[0.97]"
+                  >
+                    <BookOpen className="h-4 w-4 text-[#0184FF]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx('modal_open');
+                      onOpenPatchNotes?.();
+                    }}
+                    title="Patch Notes"
+                    className="relative flex cursor-pointer items-center justify-center rounded-[4px] bg-black/45 p-2 text-white backdrop-blur-xs active:scale-[0.97]"
+                  >
+                    <FileText className="h-4 w-4 text-white/85" />
+                    {hasUnreadPatchNotes && (
+                      <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#C76D6D]" />
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setMuted(toggleSoundMuted())}
-                    title={muted ? 'Aktifkan SFX' : 'Bisukan SFX'}
-                    className={`flex cursor-pointer items-center justify-center rounded-[4px] border p-2 transition ${
-                      muted
-                        ? 'border-[#C76D6D]/45 bg-[#C76D6D]/10 text-[#C76D6D]'
-                        : 'border-white/[0.08] bg-[#1A1C21] text-[#9499A6]'
-                    }`}
+                    title="Suara"
+                    className="flex cursor-pointer items-center justify-center rounded-[4px] bg-black/45 p-2 text-white backdrop-blur-xs active:scale-[0.97]"
                   >
-                    {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                    {muted ? (
+                      <VolumeX className="h-4 w-4 text-[#C76D6D]" />
+                    ) : (
+                      <Volume2 className="h-4 w-4" />
+                    )}
                   </button>
                   <button
                     type="button"
@@ -556,298 +734,416 @@ export default function MainMenu({
                       playCardSelect();
                       onLogout();
                     }}
-                    title="Logout"
-                    className="flex cursor-pointer items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-2 text-[#9499A6] hover:text-[#C76D6D]"
+                    title="Keluar"
+                    className="flex cursor-pointer items-center justify-center rounded-[4px] bg-black/45 p-2 text-white/85 backdrop-blur-xs hover:text-[#C76D6D] active:scale-[0.97]"
                   >
                     <LogOut className="h-4 w-4" />
                   </button>
                 </div>
-              </aside>
-            </div>
-
-            {/* Bottom Overlay Dock: Active Squad Strip + Dominant PLAY / DUEL Control */}
-            <div className="relative z-10 mt-auto grid gap-2.5 border-t border-white/[0.08] bg-[#121316]/90 p-3 backdrop-blur-xs sm:gap-3 sm:p-4 lg:grid-cols-[1.15fr_1fr] lg:items-end">
-              {/* Active Squad Strip */}
-              <div className="rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-2.5">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6] tabular-nums">
-                    Tim Aktif · {activeSquadChars.length}/4
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playCardSelect();
-                      setActiveTab('roster');
-                    }}
-                    className="cursor-pointer font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9] hover:text-[#ECEEF2]"
-                  >
-                    Atur Tim →
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                  {activeSquadChars.map((char) => {
-                    const visuals = resolveCharacterVisuals(char, player.equippedSkins);
-                    const isPreviewed = showcaseChar?.id === char.id;
-                    const el = ELEMENTS[char.element] || ELEMENTS.PUR;
-                    return (
-                      <button
-                        key={char.id}
-                        type="button"
-                        onClick={() => {
-                          playCardSelect();
-                          setFeaturedCharId(char.id);
-                        }}
-                        className={`cursor-pointer overflow-hidden rounded-[4px] border p-1 text-left transition ${
-                          isPreviewed
-                            ? 'border-[#5B8FB9] bg-[#23262E]'
-                            : 'border-white/[0.08] bg-[#121316] hover:border-white/20 hover:bg-[#23262E]'
-                        }`}
-                      >
-                        <div className="relative aspect-square overflow-hidden rounded-[2px] bg-[#121316]">
-                          <CharacterArt
-                            src={visuals.portrait}
-                            fallbackSrc={visuals.fallbackPortrait}
-                            alt={char.name}
-                            name={char.name}
-                            ambientColor={char.ambientColor}
-                          />
-                          <span
-                            className={`absolute left-1 top-1 rounded-[2px] border px-1 py-0 font-mono text-[7px] font-bold ${el.badgeClass}`}
-                          >
-                            {char.element}
-                          </span>
-                          {visuals.isAltSkin && (
-                            <span className="absolute bottom-1 right-1 rounded-[2px] bg-[#C8A97E] px-1 py-0 font-mono text-[6.5px] font-bold text-[#121316]">
-                              ALT
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 truncate text-center font-display text-[10.5px] font-bold text-[#ECEEF2]">
-                          {char.name.split(' ')[0]}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
-              {/* Dominant PLAY / DUEL Action Hub */}
-              <div className="rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-2.5 sm:p-3">
-                {/* Mode Toggle: VS AI vs PvP */}
-                <div className="mb-2 grid grid-cols-2 gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] p-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playCardSelect();
-                      setPlayMode('solo');
-                    }}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] py-1.5 font-display text-xs font-bold uppercase tracking-wider transition ${
-                      playMode === 'solo'
-                        ? 'border border-[#5B8FB9]/60 bg-[#23262E] text-[#ECEEF2]'
-                        : 'border border-transparent text-[#9499A6] hover:text-[#ECEEF2]'
-                    }`}
+              {/* Bottom Open Typography + Frameless 4-Character Strip */}
+              <div className="relative z-10 mt-auto flex flex-col gap-5 px-5 pb-6 sm:px-9 sm:pb-8 lg:flex-row lg:items-end lg:justify-between">
+                {/* Large Typographic Character Name & Subtitle Directly on Artwork */}
+                {showcaseChar && (
+                  <div
+                    className="max-w-xl space-y-1.5"
+                    style={{ textShadow: '0 2px 18px rgba(0, 0, 0, 0.78)' }}
                   >
-                    <Bot className="h-3.5 w-3.5 text-[#5B8FB9]" />
-                    <span>VS AI</span>
-                    <span className="font-mono text-[9px] tabular-nums text-[#9499A6]">+100</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playCardSelect();
-                      setPlayMode('pvp');
-                    }}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] py-1.5 font-display text-xs font-bold uppercase tracking-wider transition ${
-                      playMode === 'pvp'
-                        ? 'border border-[#C8A97E]/50 bg-[#23262E] text-[#ECEEF2]'
-                        : 'border border-transparent text-[#9499A6] hover:text-[#ECEEF2]'
-                    }`}
-                  >
-                    <Users className="h-3.5 w-3.5 text-[#C8A97E]" />
-                    <span>PvP Arena</span>
-                    <span className="font-mono text-[9px] tabular-nums text-[#C8A97E]">+135</span>
-                  </button>
-                </div>
+                    <p className="text-[13px] font-medium text-[#E2C69B]">
+                      {showcaseChar.pool === 'limited' ? 'S-Limited' : 'S-Standard'}
+                      {' · '}
+                      <span className="text-white/85">{showcaseElement.label}</span>
+                      {showcaseVisuals?.isAltSkin && (
+                        <span className="text-[#62B0FF]"> · Alt View</span>
+                      )}
+                    </p>
 
-                {playMode === 'solo' && !pvpRoomState?.active ? (
-                  <button
-                    type="button"
-                    onMouseEnter={playMenuHover}
-                    onClick={() => {
-                      playCardDrop();
-                      onStartSolo(resolvedActiveSquad);
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-[4px] bg-[#5B8FB9] px-4 py-3 text-left text-[#121316] transition hover:bg-[#6d9ec5] active:scale-[0.99]"
-                  >
-                    <div>
-                      <span className="block font-display text-base font-bold uppercase tracking-wider sm:text-lg">
-                        Play Duel
+                    <h1 className="font-display text-[30px] font-bold leading-[1.08] tracking-[-0.025em] text-white sm:text-[36px]">
+                      {showcaseChar.name}
+                    </h1>
+
+                    <p className="font-display text-[16px] font-semibold text-white/85">
+                      {showcaseVisuals?.skin ? showcaseVisuals.skin.name : showcaseChar.title}
+                    </p>
+
+                    <div className="flex items-center gap-5 pt-1 text-[13px] font-medium tabular-nums text-white/85">
+                      <span>
+                        <span className="text-white/60">HP </span>
+                        <strong className="text-[#86CFA4]">{showcaseChar.maxHp}</strong>
                       </span>
-                      <span className="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#121316]/80">
-                        Solo Draft · Normal & Hard AI
+                      <span>
+                        <span className="text-white/60">ATK </span>
+                        <strong className="text-[#E2C69B]">{showcaseChar.baseAtk}</strong>
+                      </span>
+                      <span>
+                        <span className="text-white/60">SPD </span>
+                        <strong className="text-[#62B0FF]">{showcaseChar.speed}</strong>
                       </span>
                     </div>
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-[#121316]/15">
-                      <Swords className="h-5 w-5" />
-                    </div>
-                  </button>
-                ) : pvpRoomState?.active && pvpRoomState.role === 'host' ? (
-                  <div className="space-y-2 rounded-[4px] border border-white/[0.08] bg-[#121316] p-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
-                        Room PvP Aktif
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playCardSelect();
-                          onCancelPvpRoom();
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-1 font-mono text-[10px] text-[#9499A6] hover:text-[#C76D6D]"
-                      >
-                        <X className="h-3 w-3" /> Tutup
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-3 py-2">
-                      <span className="font-mono text-base font-bold tracking-widest tabular-nums text-[#C8A97E]">
-                        {pvpRoomState.roomCode}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleCopyCode}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1 font-mono text-[10.5px] font-bold text-[#5B8FB9] hover:border-[#5B8FB9]/60"
-                      >
-                        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                        {copied ? 'Disalin' : 'Salin'}
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-2 font-mono text-[11px] text-[#9499A6]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5B8FB9]" />
-                      <span>Menunggu lawan bergabung...</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onMouseEnter={playMenuHover}
-                      onClick={handleCreateRoom}
-                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-[#5B8FB9] py-2.5 font-display text-sm font-bold uppercase tracking-wider text-[#121316] transition hover:bg-[#6d9ec5] active:scale-[0.99]"
-                    >
-                      <Swords className="h-4 w-4" />
-                      Buat Room PvP (+35% Shard)
-                    </button>
-                    <form onSubmit={handleJoinSubmit} className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={joinCodeInput}
-                        onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                        placeholder="Kode Room (ASTRAL-XXXX)"
-                        className="min-w-0 flex-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#ECEEF2] placeholder:text-[#9499A6]/50 focus:border-[#5B8FB9] focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={pvpRoomState?.connecting}
-                        className="cursor-pointer rounded-[4px] border border-[#5B8FB9]/50 bg-[#23262E] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider text-[#ECEEF2] transition hover:bg-[#5B8FB9] hover:text-[#121316] disabled:opacity-60"
-                      >
-                        {pvpRoomState?.connecting ? 'Masuk...' : 'Gabung'}
-                      </button>
-                    </form>
-                    {pvpRoomState?.error && (
-                      <p className="font-mono text-[11px] text-[#C76D6D]">
-                        {pvpRoomState.error}
-                      </p>
-                    )}
                   </div>
                 )}
+
+                {/* Frameless 4-Character Active Squad Strip */}
+                <div className="flex flex-col gap-2.5 sm:items-end">
+                  <div className="flex items-center justify-between gap-4 sm:justify-end">
+                    <span className="text-[13px] font-medium text-white/75">
+                      Tim Aktif
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playCardSelect();
+                        setActiveTab('roster');
+                      }}
+                      className="cursor-pointer text-[13px] font-semibold text-[#62B0FF] transition hover:text-white active:scale-[0.97]"
+                    >
+                      Atur Roster →
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-3 sm:w-[336px]">
+                    {activeSquadChars.map((char) => {
+                      const visuals = resolveCharacterVisuals(char, player.equippedSkins);
+                      const isPreviewed = showcaseChar?.id === char.id;
+                      return (
+                        <button
+                          key={char.id}
+                          type="button"
+                          onClick={() => {
+                            playCardSelect();
+                            setFeaturedCharId(char.id);
+                          }}
+                          className={`group cursor-pointer text-left transition-all duration-150 active:scale-[0.97] ${
+                            isPreviewed
+                              ? '-translate-y-0.5 opacity-100'
+                              : 'opacity-70 hover:opacity-100'
+                          }`}
+                        >
+                          <div className="relative aspect-square overflow-hidden rounded-[4px] bg-[#111317] shadow-lg">
+                            <CharacterArt
+                              src={visuals.portrait}
+                              fallbackSrc={visuals.fallbackPortrait}
+                              alt={char.name}
+                              name={char.name}
+                              ambientColor={char.ambientColor}
+                            />
+                            {isPreviewed && (
+                              <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#0184FF]" />
+                            )}
+                          </div>
+                          <p
+                            className={`mt-1.5 truncate text-center text-[13px] font-semibold ${
+                              isPreviewed ? 'text-white' : 'text-white/75'
+                            }`}
+                            style={{ textShadow: '0 1px 8px rgba(0, 0, 0, 0.85)' }}
+                          >
+                            {char.name.split(' ')[0]}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Mobile Single Start Duel Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playCardDrop();
+                      setShowDuelPicker(true);
+                    }}
+                    className="mt-1 flex w-full cursor-pointer items-center justify-between rounded-[4px] bg-[#ECEEF2] px-4 py-3 text-[#111317] transition hover:opacity-90 active:scale-[0.97] md:hidden"
+                  >
+                    <span className="font-display text-[15px] font-bold">
+                      {pvpRoomState?.active ? `PvP Room · ${pvpRoomState.roomCode}` : 'Start Duel'}
+                    </span>
+                    <Swords className="h-4 w-4 shrink-0" />
+                  </button>
+                </div>
               </div>
             </div>
+          )}
+
+          {activeTab === 'roster' && (
+            <div
+              key="stage-roster"
+              className="animate-tactical-enter flex min-h-0 flex-1 flex-col overflow-hidden"
+            >
+              <RosterBuilder
+                selectedIds={resolvedActiveSquad}
+                ownedCharacters={ownedCharacters}
+                equippedSkins={player.equippedSkins || {}}
+                ownedSkins={player.ownedSkins || []}
+                teamPresets={player.teamPresets || []}
+                compactCards
+                onChangeSelectedIds={(nextIds) => onUpdateActiveSquad?.(nextIds)}
+                onSelectSkin={onSelectSkin}
+                onSavePreset={onSavePreset}
+                onGoToShop={() => setActiveTab('shop')}
+                headerActions={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playCardDrop();
+                      setShowDuelPicker(true);
+                    }}
+                    className="cursor-pointer rounded-[4px] bg-[var(--cta-bg)] px-3.5 py-1.5 font-display text-[13px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
+                  >
+                    Start Duel →
+                  </button>
+                }
+              />
+            </div>
+          )}
+
+          {activeTab === 'summon' && (
+            <div
+              key="stage-summon"
+              className="animate-tactical-enter flex min-h-0 flex-1 flex-col overflow-hidden"
+            >
+              <SummonScreen
+                player={player}
+                embedded
+                onExchangeTicket={onExchangeTicket}
+                onSummon={onSummon}
+                onOpenTopUp={onOpenTopUp}
+              />
+            </div>
+          )}
+
+          {activeTab === 'shop' && (
+            <div
+              key="stage-shop"
+              className="animate-tactical-enter flex min-h-0 flex-1 flex-col overflow-hidden"
+            >
+              <ShopScreen
+                player={player}
+                onBuySkin={onBuySkin}
+                onToggleEquipSkin={onToggleEquipSkin}
+                onOpenTopUp={onOpenTopUp}
+              />
+            </div>
+          )}
+        </main>
+
+        {/* MOBILE BOTTOM NAVIGATION BAR (< md) */}
+        <nav
+          aria-label="Navigasi Mobile"
+          className="shrink-0 bg-[var(--bg-surface)] px-2 py-2 md:hidden"
+        >
+          <div className="mx-auto grid w-full grid-cols-4 gap-1.5">
+            {PRIMARY_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    playSfx('tab_switch');
+                    setActiveTab(tab.id);
+                  }}
+                  className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[4px] py-1.5 text-[12px] font-semibold transition active:scale-[0.97] ${
+                    isActive
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? 'text-[var(--accent-astral)]' : ''
+                    }`}
+                  />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
-        )}
+        </nav>
+      </div>
 
-        {activeTab === 'roster' && (
-          <RosterBuilder
-            selectedIds={resolvedActiveSquad}
-            ownedCharacters={ownedCharacters}
-            equippedSkins={player.equippedSkins || {}}
-            ownedSkins={player.ownedSkins || []}
-            teamPresets={player.teamPresets || []}
-            compactCards
-            onChangeSelectedIds={(nextIds) => onUpdateActiveSquad?.(nextIds)}
-            onSelectSkin={onSelectSkin}
-            onSavePreset={onSavePreset}
-            onGoToShop={() => setActiveTab('shop')}
-            headerActions={
+      {/* ================================================================
+          PLAY MODE SELECTOR MODAL (VS AI vs PvP Arena)
+         ================================================================ */}
+      {showDuelPicker && (
+        <div
+          className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] px-4 backdrop-blur-xs"
+          onClick={() => setShowDuelPicker(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-modal-enter w-full max-w-md overflow-hidden rounded-[4px] bg-[var(--bg-surface)] p-6 text-[var(--text-primary)] shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-[22px] font-bold text-[var(--text-primary)]">
+                  Pilih Mode Duel
+                </h2>
+                <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+                  Tim aktif siap bertempur ({activeSquadChars.length}/4 operatif).
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  playCardDrop();
-                  onStartSolo(resolvedActiveSquad);
-                }}
-                className="cursor-pointer rounded-[4px] bg-[#5B8FB9] px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-wider text-[#121316] transition hover:bg-[#6d9ec5]"
-              >
-                Mulai Duel →
-              </button>
-            }
-          />
-        )}
-
-        {activeTab === 'summon' && (
-          <SummonScreen
-            player={player}
-            embedded
-            onExchangeTicket={onExchangeTicket}
-            onSummon={onSummon}
-            onOpenTopUp={onOpenTopUp}
-          />
-        )}
-
-        {activeTab === 'shop' && (
-          <ShopScreen
-            player={player}
-            onBuySkin={onBuySkin}
-            onToggleEquipSkin={onToggleEquipSkin}
-            onOpenTopUp={onOpenTopUp}
-          />
-        )}
-      </main>
-
-      {/* 3. LOCKED BOTTOM TAB BAR */}
-      <nav
-        aria-label="Navigasi Utama"
-        className="shrink-0 border-t border-white/[0.08] bg-[#1A1C21] px-2 py-1.5 sm:px-5"
-      >
-        <div className="mx-auto grid w-full max-w-2xl grid-cols-4 gap-1.5">
-          {BOTTOM_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onMouseEnter={playMenuHover}
                 onClick={() => {
                   playCardSelect();
-                  setActiveTab(tab.id);
+                  setShowDuelPicker(false);
                 }}
-                className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[4px] py-1.5 font-display text-[10.5px] font-bold uppercase tracking-wider transition sm:flex-row sm:gap-2 sm:py-2 sm:text-xs ${
-                  isActive
-                    ? 'border border-[#5B8FB9]/60 bg-[#23262E] text-[#ECEEF2]'
-                    : 'border border-transparent text-[#9499A6] hover:bg-[#23262E]/60 hover:text-[#ECEEF2]'
+                className="cursor-pointer rounded-[4px] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] active:scale-[0.97]"
+                aria-label="Tutup Pemilih Mode"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tab_switch');
+                  setDuelPickerTab('solo');
+                }}
+                className={`flex cursor-pointer items-center justify-center gap-2 rounded-[3px] py-2.5 text-[13px] font-semibold transition active:scale-[0.97] ${
+                  duelPickerTab === 'solo'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    isActive ? 'text-[#5B8FB9]' : 'text-[#9499A6]'
-                  }`}
-                />
-                <span>{tab.label}</span>
+                <Bot className="h-4 w-4 text-[var(--accent-astral)]" />
+                <span>VS AI</span>
               </button>
-            );
-          })}
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tab_switch');
+                  setDuelPickerTab('pvp');
+                }}
+                className={`flex cursor-pointer items-center justify-center gap-2 rounded-[3px] py-2.5 text-[13px] font-semibold transition active:scale-[0.97] ${
+                  duelPickerTab === 'pvp'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Users className="h-4 w-4 text-[var(--accent-gold)]" />
+                <span>PvP Arena</span>
+              </button>
+            </div>
+
+            <div className="mt-4">
+              {duelPickerTab === 'solo' ? (
+                <div className="space-y-4">
+                  <div className="rounded-[4px] bg-[var(--bg-canvas)] p-4 text-[13px] text-[var(--text-secondary)]">
+                    <p className="font-display text-[15px] font-semibold text-[var(--text-primary)]">
+                      Solo Simulation (Normal & Hard AI)
+                    </p>
+                    <p className="mt-1">
+                      Menangkan duel untuk memperoleh{' '}
+                      <strong className="tabular-nums text-[var(--accent-astral)]">
+                        +100 Astral Shard
+                      </strong>{' '}
+                      dan progres misi Event Quest.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playCardDrop();
+                      setShowDuelPicker(false);
+                      onStartSolo(resolvedActiveSquad);
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-between rounded-[4px] bg-[var(--cta-bg)] px-4 py-3 font-display text-[15px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
+                  >
+                    <span>Masuk Solo Draft</span>
+                    <Swords className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : pvpRoomState?.active && pvpRoomState.role === 'host' ? (
+                <div className="space-y-3 rounded-[4px] bg-[var(--bg-canvas)] p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      Room PvP Aktif
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playCardSelect();
+                        onCancelPvpRoom();
+                      }}
+                      className="cursor-pointer text-[13px] font-medium text-[var(--accent-coral)] hover:underline"
+                    >
+                      Batalkan
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-[4px] bg-[var(--bg-surface)] px-3.5 py-2.5">
+                    <span className="font-display text-[18px] font-bold tracking-wide tabular-nums text-[var(--accent-gold)]">
+                      {pvpRoomState.roomCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyCode}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[var(--bg-elevated)] px-3 py-1.5 text-[13px] font-semibold text-[var(--accent-astral)] active:scale-[0.97]"
+                    >
+                      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copied ? 'Disalin' : 'Salin'}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+                    <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-astral)]" />
+                    <span>Menunggu lawan bergabung ke room...</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-[4px] bg-[var(--bg-canvas)] p-4 text-[13px] text-[var(--text-secondary)]">
+                    <p className="font-display text-[15px] font-semibold text-[var(--text-primary)]">
+                      PvP Realtime Arena
+                    </p>
+                    <p className="mt-1">
+                      Hadiah kemenangan +35% lebih besar:{' '}
+                      <strong className="tabular-nums text-[var(--accent-gold)]">
+                        +135 Astral Shard
+                      </strong>
+                      .
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCreateRoom}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[4px] bg-[var(--cta-bg)] py-3 font-display text-[15px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
+                  >
+                    <Swords className="h-4 w-4" />
+                    Buat Room PvP
+                  </button>
+
+                  <form onSubmit={handleJoinSubmit} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={joinCodeInput}
+                      onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                      placeholder="Masukkan kode room (ASTRAL-XXXX)"
+                      className="min-w-0 flex-1 rounded-[4px] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[13px] font-medium uppercase tracking-wide text-[var(--text-primary)] placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--text-secondary)]/65 focus:outline-none focus:ring-1 focus:ring-[var(--accent-astral)]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={pvpRoomState?.connecting}
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-elevated)] px-4 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] transition hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
+                    >
+                      {pvpRoomState?.connecting ? '...' : 'Gabung'}
+                    </button>
+                  </form>
+
+                  {pvpRoomState?.error && (
+                    <p className="text-[13px] text-[var(--accent-coral)]">
+                      {pvpRoomState.error}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </nav>
+      )}
     </div>
   );
 }

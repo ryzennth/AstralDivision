@@ -28,14 +28,14 @@ import {
   TICKET_COST_SHARDS,
   getBannerById,
 } from '../engine/gachaEngine.js';
+import { playSfx } from '../lib/sfx.js';
 import {
-  playCardDrop,
   playCardSelect,
   playMenuHover,
-  playUltimate,
 } from '../utils/soundFx.js';
 import { fetchSummonHistory } from '../lib/supabase.js';
 import CharacterArt from './CharacterArt.jsx';
+import SummonSequenceOverlay from './SummonSequenceOverlay.jsx';
 
 export default function SummonScreen({
   player,
@@ -101,7 +101,7 @@ export default function SummonScreen({
       setErrorBanner(res?.error || 'Penukaran tiket gagal.');
       return;
     }
-    playCardDrop();
+    playSfx('purchase');
     setInfoBanner(
       `Berhasil menukar ${qty} ${type === 'paid' ? 'Paid Ticket' : 'F2P Ticket'}!`
     );
@@ -115,19 +115,14 @@ export default function SummonScreen({
       setErrorBanner(res?.error || 'Summon gagal.');
       return;
     }
-    const hasSRank = res.results?.some((r) => r.rarity === 'S');
-    if (hasSRank) {
-      playUltimate();
-    } else {
-      playCardDrop();
-    }
     setPullResults(res);
   };
 
   const content = (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+      {/* 1. Header Standalone */}
       {!embedded && (
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3.5 sm:p-4">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[4px] bg-[var(--bg-surface)] p-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -136,19 +131,19 @@ export default function SummonScreen({
                 playCardSelect();
                 onBackToMenu?.();
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-2 font-mono text-xs font-bold text-[#ECEEF2] hover:bg-[#23262E]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-2 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-[0.97]"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Menu
             </button>
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
-                Event Summon · {EVENT_TITLE}
+              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
+                Event · {EVENT_TITLE}
               </p>
               <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-lg font-bold text-[#ECEEF2] sm:text-2xl">
+                <h1 className="font-display text-[20px] font-bold text-[var(--text-primary)] sm:text-[24px]">
                   Astral Resonance Summon
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#C8A97E]/40 bg-[#C8A97E]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#C8A97E]">
+                <span className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--accent-gold)]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[var(--accent-gold)]">
                   <Sparkles className="h-3 w-3" />
                   {BANNER_DURATION_BADGE}
                 </span>
@@ -157,11 +152,11 @@ export default function SummonScreen({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 tabular-nums">
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1.5 font-mono text-xs font-bold text-[#ECEEF2]">
-              <Coins className="h-3.5 w-3.5 text-[#5B8FB9]" />
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
+              <Coins className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
               {(player.astralShards || 0).toLocaleString()} Shard
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1.5 font-mono text-xs font-bold text-[#C8A97E]">
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-1.5 text-[13px] font-semibold text-[var(--accent-gold)]">
               <Gem className="h-3.5 w-3.5" />
               {(player.astralPrisms || 0).toLocaleString()} Prism
               <button
@@ -170,13 +165,13 @@ export default function SummonScreen({
                   playCardSelect();
                   onOpenTopUp?.();
                 }}
-                className="ml-1 inline-flex cursor-pointer items-center gap-0.5 rounded-[4px] bg-[#5B8FB9] px-1.5 py-0.5 text-[10px] text-[#121316] hover:bg-[#6d9ec5]"
+                className="ml-1 inline-flex cursor-pointer items-center gap-0.5 rounded-[3px] bg-[var(--cta-bg)] px-2 py-0.5 text-[11px] text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
               >
                 <Plus className="h-2.5 w-2.5" /> Top-Up
               </button>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1.5 font-mono text-xs font-bold text-[#ECEEF2]">
-              <Ticket className="h-3.5 w-3.5 text-[#5B8FB9]" />
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
+              <Ticket className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
               {player.f2pTickets || 0} F2P · {player.paidTickets || 0} Paid
             </span>
           </div>
@@ -200,27 +195,27 @@ export default function SummonScreen({
                 setErrorBanner('');
                 setInfoBanner('');
               }}
-              className={`cursor-pointer rounded-[4px] border px-3 py-2 text-left transition ${
+              className={`cursor-pointer rounded-[4px] px-3 py-2.5 text-left transition active:scale-[0.97] ${
                 selected
                   ? isLim
-                    ? 'border-[#C8A97E] bg-[#23262E] text-[#ECEEF2]'
-                    : 'border-[#5B8FB9] bg-[#23262E] text-[#ECEEF2]'
-                  : 'border-white/[0.08] bg-[#1A1C21] text-[#9499A6] hover:bg-[#23262E] hover:text-[#ECEEF2]'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-gold)]'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-astral)]'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
               }`}
             >
               <div className="flex items-center justify-between gap-1">
                 <span
-                  className={`font-mono text-[10px] font-semibold uppercase tracking-[0.15em] ${
-                    isLim ? 'text-[#C8A97E]' : 'text-[#5B8FB9]'
+                  className={`text-[11px] font-semibold ${
+                    isLim ? 'text-[var(--accent-gold)]' : 'text-[var(--accent-astral)]'
                   }`}
                 >
                   {isLim ? 'Limited' : 'Standard'}
                 </span>
-                <span className="hidden truncate font-mono text-[8.5px] text-[#9499A6]/70 sm:inline">
-                  {isLim ? 'Perm' : 'OG Pool'}
+                <span className="hidden truncate text-[11px] opacity-65 sm:inline">
+                  {isLim ? 'Permanent' : 'OG Pool'}
                 </span>
               </div>
-              <span className="mt-0.5 block truncate font-display text-xs font-bold sm:text-sm">
+              <span className="mt-0.5 block truncate font-display text-[14px] font-bold">
                 {b.shortTitle}
               </span>
             </button>
@@ -232,10 +227,10 @@ export default function SummonScreen({
       <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
         <div className="grid gap-3.5 pb-2 lg:grid-cols-[1.45fr_1fr]">
           {/* Left: Featured Banner Visual */}
-          <div className="flex flex-col justify-between rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-4 sm:p-5">
+          <div className="flex flex-col justify-between rounded-[4px] bg-[var(--bg-surface)] p-4 sm:p-5">
             {featuredChar ? (
               <>
-                <div className="relative aspect-video w-full overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#121316]">
+                <div className="relative aspect-video w-full overflow-hidden rounded-[4px] bg-[#121316]">
                   <CharacterArt
                     src={featuredChar.ultimateArt}
                     alt={featuredChar.name}
@@ -244,23 +239,29 @@ export default function SummonScreen({
                     className="h-full w-full object-cover object-center"
                   />
                   <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
-                    <span className="rounded-[2px] bg-[#C8A97E] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#121316]">
+                    <span className="rounded-[3px] bg-[#C8A97E] px-2 py-0.5 text-[11px] font-bold text-[#121316]">
                       S-Limited Rate Up
                     </span>
-                    <span className="rounded-[2px] border border-white/[0.12] bg-[#121316]/90 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#C8A97E]">
+                    <span className="rounded-[3px] bg-black/75 px-2 py-0.5 text-[11px] font-medium text-[#C8A97E]">
                       {banner.durationBadge || BANNER_DURATION_BADGE}
                     </span>
                     {(player.ownedCharacters || []).includes(featuredChar.id) && (
-                      <span className="rounded-[2px] border border-[#6BA384]/60 bg-[#121316]/90 px-2 py-0.5 font-mono text-[10px] font-bold text-[#6BA384]">
-                        DIMILIKI
+                      <span className="rounded-[3px] bg-black/75 px-2 py-0.5 text-[11px] font-bold text-[#6BA384]">
+                        Dimiliki
                       </span>
                     )}
                   </div>
-                  <div className="absolute inset-x-0 bottom-0 border-t border-white/[0.08] bg-[#121316]/90 px-3 py-2.5">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
+                  <div
+                    className="absolute inset-x-0 bottom-0 px-4 py-3"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, transparent 0%, rgba(12,14,18,0.88) 100%)',
+                    }}
+                  >
+                    <p className="text-[12px] font-medium text-[#C8A97E]">
                       {banner.name}
                     </p>
-                    <h2 className="font-display text-xl font-bold uppercase text-[#ECEEF2] sm:text-2xl">
+                    <h2 className="font-display text-[22px] font-bold text-white sm:text-[26px]">
                       {featuredChar.name}
                     </h2>
                   </div>
@@ -279,13 +280,13 @@ export default function SummonScreen({
                             playCardSelect();
                             setPreviewCharId(spirit.id);
                           }}
-                          className={`cursor-pointer overflow-hidden rounded-[4px] border p-1.5 text-left transition ${
+                          className={`cursor-pointer overflow-hidden rounded-[4px] p-1.5 text-left transition ${
                             activeSpirit
-                              ? 'border-[#C8A97E] bg-[#23262E]'
-                              : 'border-white/[0.08] bg-[#121316] hover:border-white/25'
+                              ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-gold)]'
+                              : 'bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)]'
                           }`}
                         >
-                          <div className="relative aspect-square overflow-hidden rounded-[2px]">
+                          <div className="relative aspect-square overflow-hidden rounded-[3px]">
                             <CharacterArt
                               src={spirit.portrait}
                               alt={spirit.name}
@@ -293,12 +294,12 @@ export default function SummonScreen({
                               ambientColor={spirit.ambientColor}
                             />
                             {spiritOwned && (
-                              <span className="absolute bottom-0.5 left-0.5 rounded-[2px] bg-[#6BA384] px-1 font-mono text-[7px] font-bold text-[#121316]">
-                                OWNED
+                              <span className="absolute bottom-1 left-1 rounded-[3px] bg-[#6BA384] px-1 text-[9px] font-bold text-[#121316]">
+                                Dimiliki
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 truncate text-center font-display text-[10.5px] font-bold text-[#ECEEF2]">
+                          <p className="mt-1 truncate text-center font-display text-[12px] font-bold text-[var(--text-primary)]">
                             {spirit.name.split(' ')[0]}
                           </p>
                         </button>
@@ -308,37 +309,37 @@ export default function SummonScreen({
                 )}
 
                 <div className="mt-4 space-y-2.5">
-                  <p className="text-xs leading-relaxed text-[#9499A6] sm:text-sm">
+                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] sm:text-[14px]">
                     {banner.desc}
                   </p>
-                  <div className="grid grid-cols-3 gap-2 rounded-[4px] border border-white/[0.08] bg-[#121316] p-2.5 text-center font-mono text-xs tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 rounded-[4px] bg-[var(--bg-canvas)] p-3 text-center text-[13px] tabular-nums">
                     <div>
-                      <span className="block text-[10px] uppercase tracking-[0.15em] text-[#9499A6]">
+                      <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
                         Max HP
                       </span>
-                      <span className="font-bold text-[#6BA384]">{featuredChar.maxHp}</span>
+                      <span className="font-bold text-[var(--accent-sage)]">{featuredChar.maxHp}</span>
                     </div>
                     <div>
-                      <span className="block text-[10px] uppercase tracking-[0.15em] text-[#9499A6]">
+                      <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
                         ATK
                       </span>
-                      <span className="font-bold text-[#C8A97E]">{featuredChar.baseAtk}</span>
+                      <span className="font-bold text-[var(--accent-gold)]">{featuredChar.baseAtk}</span>
                     </div>
                     <div>
-                      <span className="block text-[10px] uppercase tracking-[0.15em] text-[#9499A6]">
+                      <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
                         SPD
                       </span>
-                      <span className="font-bold text-[#5B8FB9]">{featuredChar.speed}</span>
+                      <span className="font-bold text-[var(--accent-astral)]">{featuredChar.speed}</span>
                     </div>
                   </div>
-                  <p className="rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-2 text-xs text-[#ECEEF2]">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#5B8FB9]">
+                  <p className="rounded-[4px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[13px] text-[var(--text-primary)]">
+                    <span className="font-semibold text-[var(--accent-astral)]">
                       Pasif:{' '}
                     </span>
                     {featuredChar.passiveDesc}
                   </p>
-                  <p className="rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-2 text-xs text-[#ECEEF2]">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#C8A97E]">
+                  <p className="rounded-[4px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[13px] text-[var(--text-primary)]">
+                    <span className="font-semibold text-[var(--accent-gold)]">
                       Ult · {featuredChar.ultimate.name}:{' '}
                     </span>
                     {featuredChar.ultimate.desc}
@@ -348,27 +349,28 @@ export default function SummonScreen({
             ) : (
               <>
                 <div>
-                  <span className="rounded-[4px] border border-[#5B8FB9]/45 bg-[#5B8FB9]/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
+                  <span className="rounded-[4px] bg-[var(--accent-astral)]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[var(--accent-astral)]">
                     {banner.durationBadge || 'Permanent Standard Pool'}
                   </span>
-                  <h2 className="mt-1.5 font-display text-2xl font-bold text-[#ECEEF2] sm:text-3xl">
+                  <h2 className="mt-1.5 font-display text-[22px] font-bold text-[var(--text-primary)] sm:text-[28px]">
                     {banner.name}
                   </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#9499A6] sm:text-sm">
+                  <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)] sm:text-[14px]">
                     {banner.desc}
                   </p>
                 </div>
 
                 <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {STANDARD_S_POOL.map((char) => {
+                  {STANDARD_S_POOL.map((char, idx) => {
                     const owned = (player.ownedCharacters || []).includes(char.id);
                     const el = ELEMENTS[char.element];
                     return (
                       <div
                         key={char.id}
-                        className="overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#121316] p-1.5"
+                        style={{ '--stagger-i': idx }}
+                        className="animate-stagger-item overflow-hidden rounded-[4px] bg-[var(--bg-canvas)] p-1.5"
                       >
-                        <div className="relative aspect-square overflow-hidden rounded-[2px]">
+                        <div className="relative aspect-square overflow-hidden rounded-[3px]">
                           <CharacterArt
                             src={char.portrait}
                             alt={char.name}
@@ -376,17 +378,17 @@ export default function SummonScreen({
                             ambientColor={char.ambientColor}
                           />
                           <span
-                            className={`absolute right-1 top-1 rounded-[2px] border px-1 font-mono text-[8px] font-bold ${el.badgeClass}`}
+                            className={`absolute right-1 top-1 rounded-[3px] px-1 text-[9px] font-bold ${el.badgeClass}`}
                           >
                             {char.element}
                           </span>
                           {owned && (
-                            <span className="absolute bottom-1 left-1 rounded-[2px] bg-[#6BA384] px-1 font-mono text-[7.5px] font-bold text-[#121316]">
-                              OWNED
+                            <span className="absolute bottom-1 left-1 rounded-[3px] bg-[#6BA384] px-1 text-[9px] font-bold text-[#111317]">
+                              Dimiliki
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 truncate text-center font-display text-[11px] font-bold text-[#ECEEF2]">
+                        <p className="mt-1 truncate text-center font-display text-[12px] font-bold text-[var(--text-primary)]">
                           {char.name}
                         </p>
                       </div>
@@ -398,12 +400,12 @@ export default function SummonScreen({
           </div>
 
           {/* Right: Pity, Ticket Exchange & Pull Controls */}
-          <div className="flex flex-col justify-between gap-4 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-4 sm:p-5">
+          <div className="flex flex-col justify-between gap-4 rounded-[4px] bg-[var(--bg-surface)] p-4 sm:p-5">
             <div className="space-y-3.5">
               {/* Pity & Rate-On Box */}
-              <div className="rounded-[4px] border border-white/[0.08] bg-[#121316] p-3.5">
+              <div className="rounded-[4px] bg-[var(--bg-canvas)] p-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
+                  <span className="text-[13px] font-medium text-[var(--text-secondary)]">
                     {isLimited ? 'Shared Limited Pity' : 'Standard Pity'}
                   </span>
                   <div className="flex items-center gap-2">
@@ -413,32 +415,32 @@ export default function SummonScreen({
                         playCardSelect();
                         setShowHistoryModal(true);
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2 py-0.5 font-mono text-[10px] font-bold text-[#9499A6] hover:border-[#5B8FB9]/60 hover:text-[#ECEEF2]"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] active:scale-[0.97]"
                     >
-                      <History className="h-3 w-3 text-[#5B8FB9]" />
+                      <History className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
                       History
                     </button>
-                    <span className="font-display text-base font-bold tabular-nums text-[#C8A97E]">
+                    <span className="font-display text-[16px] font-bold tabular-nums text-[var(--accent-gold)]">
                       {currentPity} / {HARD_PITY}
                     </span>
                   </div>
                 </div>
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-[2px] bg-[#23262E]">
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-[2px] bg-[var(--bg-elevated)]">
                   <div
-                    className="h-full bg-[#C8A97E] transition-all duration-300"
+                    className="h-full bg-[var(--accent-gold)] transition-all duration-300"
                     style={{ width: `${Math.min(100, (currentPity / HARD_PITY) * 100)}%` }}
                   />
                 </div>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10.5px] tabular-nums">
-                  <span className="text-[#9499A6]">
-                    Jaminan S-Rank dalam <strong className="text-[#ECEEF2]">{remainingToPity}</strong> pull
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[12px] tabular-nums">
+                  <span className="text-[var(--text-secondary)]">
+                    Jaminan S-Rank dalam <strong className="text-[var(--text-primary)]">{remainingToPity}</strong> pull
                   </span>
                   {isLimited && (
                     <span
-                      className={`inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 font-bold ${
+                      className={`inline-flex items-center gap-1 rounded-[4px] px-2 py-0.5 font-semibold ${
                         player.isGuaranteed
-                          ? 'border-[#6BA384]/50 bg-[#6BA384]/15 text-[#6BA384]'
-                          : 'border-[#C8A97E]/45 bg-[#C8A97E]/10 text-[#C8A97E]'
+                          ? 'bg-[var(--accent-sage)]/15 text-[var(--accent-sage)]'
+                          : 'bg-[var(--accent-gold)]/12 text-[var(--accent-gold)]'
                       }`}
                     >
                       <ShieldCheck className="h-3 w-3" />
@@ -450,7 +452,7 @@ export default function SummonScreen({
 
               {/* Ticket Selector */}
               <div className="space-y-2">
-                <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)]">
                   Pilih Tiket Summon
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -461,19 +463,19 @@ export default function SummonScreen({
                       playCardSelect();
                       setTicketType('f2p');
                     }}
-                    className={`cursor-pointer rounded-[4px] border p-2.5 text-left transition ${
+                    className={`cursor-pointer rounded-[4px] p-2.5 text-left transition active:scale-[0.97] ${
                       ticketType === 'f2p'
-                        ? 'border-[#5B8FB9] bg-[#23262E] text-[#ECEEF2]'
-                        : 'border-white/[0.08] bg-[#121316] text-[#9499A6] hover:border-white/20'
+                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-astral)]'
+                        : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-display text-xs font-bold">F2P Ticket</span>
-                      <span className="font-mono text-xs font-bold tabular-nums text-[#5B8FB9]">
+                      <span className="font-display text-[13px] font-bold">F2P Ticket</span>
+                      <span className="text-[13px] font-bold tabular-nums text-[var(--accent-astral)]">
                         {player.f2pTickets || 0}
                       </span>
                     </div>
-                    <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[#9499A6]">
+                    <p className="mt-0.5 text-[12px] tabular-nums text-[var(--text-secondary)]">
                       S-Rate: 1.6%
                     </p>
                   </button>
@@ -485,70 +487,70 @@ export default function SummonScreen({
                       playCardSelect();
                       setTicketType('paid');
                     }}
-                    className={`cursor-pointer rounded-[4px] border p-2.5 text-left transition ${
+                    className={`cursor-pointer rounded-[4px] p-2.5 text-left transition active:scale-[0.97] ${
                       ticketType === 'paid'
-                        ? 'border-[#C8A97E] bg-[#23262E] text-[#ECEEF2]'
-                        : 'border-white/[0.08] bg-[#121316] text-[#9499A6] hover:border-white/20'
+                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-gold)]'
+                        : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-display text-xs font-bold">Paid Ticket</span>
-                      <span className="font-mono text-xs font-bold tabular-nums text-[#C8A97E]">
+                      <span className="font-display text-[13px] font-bold">Paid Ticket</span>
+                      <span className="text-[13px] font-bold tabular-nums text-[var(--accent-gold)]">
                         {player.paidTickets || 0}
                       </span>
                     </div>
-                    <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[#C8A97E]">
+                    <p className="mt-0.5 text-[12px] tabular-nums text-[var(--accent-gold)]">
                       S-Rate: 6.6% (+5%)
                     </p>
                   </button>
                 </div>
-                <p className="font-mono text-[10px] tabular-nums text-[#9499A6]">
-                  Rate aktif: <span className="text-[#ECEEF2]">{activeRateLabel}</span> · Duplikat = +{DUPLICATE_S_SHARD_BONUS} Shard
+                <p className="text-[12px] tabular-nums text-[var(--text-secondary)]">
+                  Rate aktif: <span className="font-medium text-[var(--text-primary)]">{activeRateLabel}</span> · Duplikat = +{DUPLICATE_S_SHARD_BONUS} Shard
                 </p>
               </div>
 
               {/* Ticket Exchange */}
-              <div className="space-y-2 rounded-[4px] border border-white/[0.08] bg-[#121316] p-3">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
+              <div className="space-y-2 rounded-[4px] bg-[var(--bg-canvas)] p-3">
+                <p className="text-[13px] font-medium text-[var(--text-secondary)]">
                   Tukar Tiket (160 / Tiket)
                 </p>
-                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-                  <span className="font-mono text-[#ECEEF2]">
+                <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums">
+                  <span className="text-[var(--text-primary)]">
                     {TICKET_COST_SHARDS} Shard → 1 F2P
                   </span>
                   <div className="flex gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleExchange('f2p', 1)}
-                      className="cursor-pointer rounded-[4px] border border-[#5B8FB9]/45 bg-[#23262E] px-2.5 py-1 font-mono text-[10px] font-bold text-[#5B8FB9] hover:bg-[#5B8FB9] hover:text-[#121316]"
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white active:scale-[0.97]"
                     >
                       +1
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExchange('f2p', 10)}
-                      className="cursor-pointer rounded-[4px] border border-[#5B8FB9]/45 bg-[#23262E] px-2.5 py-1 font-mono text-[10px] font-bold text-[#5B8FB9] hover:bg-[#5B8FB9] hover:text-[#121316]"
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white active:scale-[0.97]"
                     >
                       +10
                     </button>
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-                  <span className="font-mono text-[#C8A97E]">
+                <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums">
+                  <span className="text-[var(--accent-gold)]">
                     {TICKET_COST_PRISMS} Prism → 1 Paid
                   </span>
                   <div className="flex gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleExchange('paid', 1)}
-                      className="cursor-pointer rounded-[4px] border border-[#C8A97E]/45 bg-[#23262E] px-2.5 py-1 font-mono text-[10px] font-bold text-[#C8A97E] hover:bg-[#C8A97E] hover:text-[#121316]"
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] active:scale-[0.97]"
                     >
                       +1
                     </button>
                     <button
                       type="button"
                       onClick={() => handleExchange('paid', 10)}
-                      className="cursor-pointer rounded-[4px] border border-[#C8A97E]/45 bg-[#23262E] px-2.5 py-1 font-mono text-[10px] font-bold text-[#C8A97E] hover:bg-[#C8A97E] hover:text-[#121316]"
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] active:scale-[0.97]"
                     >
                       +10
                     </button>
@@ -557,12 +559,12 @@ export default function SummonScreen({
               </div>
 
               {errorBanner && (
-                <div className="rounded-[4px] border border-[#C76D6D]/45 bg-[#C76D6D]/10 px-3 py-2 font-mono text-xs text-[#C76D6D]">
+                <div className="rounded-[4px] bg-[var(--accent-coral)]/12 px-3 py-2 text-[13px] text-[var(--accent-coral)]">
                   {errorBanner}
                 </div>
               )}
               {infoBanner && (
-                <div className="rounded-[4px] border border-[#6BA384]/45 bg-[#6BA384]/10 px-3 py-2 font-mono text-xs text-[#6BA384]">
+                <div className="rounded-[4px] bg-[var(--accent-sage)]/12 px-3 py-2 text-[13px] text-[var(--accent-sage)]">
                   {infoBanner}
                 </div>
               )}
@@ -574,16 +576,16 @@ export default function SummonScreen({
                 type="button"
                 onMouseEnter={playMenuHover}
                 onClick={() => handleSummonClick(1)}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-[4px] border py-3 font-display transition active:scale-95 ${
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-[4px] py-3 font-display transition active:scale-[0.97] ${
                   activeTicketCount >= 1
-                    ? 'border-[#5B8FB9] bg-[#23262E] text-[#ECEEF2] hover:bg-[#5B8FB9] hover:text-[#121316]'
-                    : 'border-white/[0.08] bg-[#121316] text-[#9499A6]/50'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:opacity-85'
+                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-60'
                 }`}
               >
-                <span className="text-sm font-bold uppercase tracking-wider">
+                <span className="text-[14px] font-bold">
                   Summon 1x
                 </span>
-                <span className="mt-0.5 font-mono text-[10px] tabular-nums opacity-80">
+                <span className="mt-0.5 text-[12px] tabular-nums opacity-80">
                   1 {ticketType === 'paid' ? 'Paid Ticket' : 'F2P Ticket'}
                 </span>
               </button>
@@ -592,16 +594,16 @@ export default function SummonScreen({
                 type="button"
                 onMouseEnter={playMenuHover}
                 onClick={() => handleSummonClick(10)}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-[4px] py-3 font-display transition active:scale-95 ${
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-[4px] py-3 font-display transition active:scale-[0.97] ${
                   activeTicketCount >= 10
-                    ? 'bg-[#5B8FB9] text-[#121316] hover:bg-[#6d9ec5]'
-                    : 'border border-white/[0.08] bg-[#121316] text-[#9499A6]/50'
+                    ? 'bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
+                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-60'
                 }`}
               >
-                <span className="text-sm font-bold uppercase tracking-wider">
+                <span className="text-[14px] font-bold">
                   Summon 10x
                 </span>
-                <span className="mt-0.5 font-mono text-[10px] font-bold tabular-nums opacity-85">
+                <span className="mt-0.5 text-[12px] font-semibold tabular-nums opacity-85">
                   10 {ticketType === 'paid' ? 'Paid Ticket' : 'F2P Ticket'}
                 </span>
               </button>
@@ -610,163 +612,29 @@ export default function SummonScreen({
         </div>
       </div>
 
-      {/* Pull Results Overlay */}
-      {pullResults && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 px-4 py-6 backdrop-blur-xs"
-          onClick={() => setPullResults(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[88dvh] w-full max-w-4xl overflow-y-auto rounded-[4px] border border-white/[0.08] bg-[#23262E] p-5 shadow-2xl sm:p-6"
-          >
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-              <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
-                  Hasil Summon · {pullResults.banner.shortTitle}
-                </p>
-                <h2 className="font-display text-xl font-bold text-[#ECEEF2] sm:text-2xl">
-                  {pullResults.results.length}x Resonance Pull
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playCardSelect();
-                  setPullResults(null);
-                }}
-                className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-1.5 text-[#9499A6] hover:text-[#ECEEF2]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {pullResults.totalDuplicateShards > 0 && (
-              <div className="mt-3 rounded-[4px] border border-[#5B8FB9]/45 bg-[#1A1C21] px-3 py-2 font-mono text-xs text-[#ECEEF2] tabular-nums">
-                Karakter S-Rank duplikat dikonversi menjadi{' '}
-                <strong className="text-[#C8A97E]">
-                  +{pullResults.totalDuplicateShards} Astral Shard
-                </strong>
-                !
-              </div>
-            )}
-
-            <div
-              className={`mt-4 grid gap-2.5 ${
-                pullResults.results.length === 1
-                  ? 'mx-auto max-w-xs grid-cols-1'
-                  : 'grid-cols-2 sm:grid-cols-5'
-              }`}
-            >
-              {pullResults.results.map((item) => {
-                const isS = item.rarity === 'S';
-                const char = item.character;
-                return (
-                  <div
-                    key={item.id}
-                    className={`rounded-[4px] border p-2.5 text-center ${
-                      isS
-                        ? 'border-[#C8A97E]/75 bg-[#1A1C21]'
-                        : item.rarity === 'A'
-                          ? 'border-[#5B8FB9]/45 bg-[#1A1C21]'
-                          : 'border-white/[0.08] bg-[#121316]'
-                    }`}
-                  >
-                    {isS && char ? (
-                      <>
-                        <div className="relative aspect-square overflow-hidden rounded-[2px] border border-[#C8A97E]/45">
-                          <CharacterArt
-                            src={char.portrait}
-                            alt={char.name}
-                            name={char.name}
-                            ambientColor={char.ambientColor}
-                          />
-                          <span className="absolute left-1 top-1 rounded-[2px] bg-[#C8A97E] px-1.5 py-0 font-mono text-[8.5px] font-bold text-[#121316]">
-                            S-RANK
-                          </span>
-                          {item.isNew ? (
-                            <span className="absolute right-1 top-1 rounded-[2px] bg-[#6BA384] px-1.5 py-0 font-mono text-[8px] font-bold text-[#121316]">
-                              BARU
-                            </span>
-                          ) : (
-                            <span className="absolute right-1 top-1 rounded-[2px] bg-[#5B8FB9] px-1 py-0 font-mono text-[8px] font-bold text-[#121316]">
-                              +320
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-2">
-                          <p className="truncate font-display text-xs font-bold text-[#ECEEF2]">
-                            {char.name}
-                          </p>
-                          <p className="mt-0.5 font-mono text-[9px] text-[#C8A97E]">
-                            {item.pityTriggered
-                              ? 'HARD PITY 90'
-                              : item.wasGuaranteed
-                                ? 'RATE ON GUARANTEED'
-                                : item.isRateOff
-                                  ? 'RATE OFF → RATE ON'
-                                  : 'FEATURED S-RANK'}
-                          </p>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="flex min-h-[120px] flex-col items-center justify-center gap-1.5 py-2">
-                        <Sparkles
-                          className={`h-6 w-6 ${
-                            item.rarity === 'A' ? 'text-[#5B8FB9]' : 'text-[#9499A6]/50'
-                          }`}
-                        />
-                        <span
-                          className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[9px] font-bold ${
-                            item.rarity === 'A'
-                              ? 'bg-[#5B8FB9]/20 text-[#5B8FB9]'
-                              : 'bg-[#23262E] text-[#9499A6]'
-                          }`}
-                        >
-                          {item.rarity}-RANK
-                        </span>
-                        <p className="font-display text-[11px] font-bold text-[#ECEEF2]">
-                          {item.itemName}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  playCardSelect();
-                  setPullResults(null);
-                }}
-                className="cursor-pointer rounded-[4px] bg-[#5B8FB9] px-6 py-2 font-display text-xs font-bold uppercase tracking-wider text-[#121316] hover:bg-[#6d9ec5]"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Cinematic 3-Stage Pull Results Overlay */}
+      <SummonSequenceOverlay
+        pullResults={pullResults}
+        equippedSkins={player?.equippedSkins || {}}
+        onClose={() => setPullResults(null)}
+      />
 
       {/* Summon History Modal */}
       {showHistoryModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-3 py-5 backdrop-blur-xs"
+          className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] px-3 py-5 backdrop-blur-xs"
           onClick={() => setShowHistoryModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[84dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#23262E] shadow-2xl"
+            className="animate-modal-enter flex max-h-[84dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[4px] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
           >
-            <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#1A1C21] px-4 py-3">
+            <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
               <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
-                  Resonance Log · Terbaru ke Terlama
+                <p className="text-[13px] font-medium text-[var(--accent-astral)]">
+                  Terbaru ke Terlama
                 </p>
-                <h2 className="font-display text-base font-bold text-[#ECEEF2] sm:text-lg">
+                <h2 className="font-display text-[18px] font-bold">
                   Riwayat Summon ({historyRows.length})
                 </h2>
               </div>
@@ -776,25 +644,25 @@ export default function SummonScreen({
                   playCardSelect();
                   setShowHistoryModal(false);
                 }}
-                className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-1.5 text-[#9499A6] hover:text-[#ECEEF2]"
+                className="cursor-pointer rounded-[4px] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-[0.97]"
                 aria-label="Tutup History Summon"
               >
                 <X className="h-4 w-4" />
               </button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto bg-[#121316] p-3 sm:p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-3 sm:p-4">
               {loadingHistory && historyRows.length === 0 ? (
-                <div className="flex items-center justify-center gap-2 py-8 font-mono text-xs text-[#9499A6]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#5B8FB9]" />
+                <div className="flex items-center justify-center gap-2 py-8 text-[13px] text-[var(--text-secondary)]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-astral)]" />
                   Mengambil riwayat dari Supabase...
                 </div>
               ) : historyRows.length === 0 ? (
-                <div className="rounded-[4px] border border-dashed border-white/[0.08] bg-[#1A1C21] px-4 py-8 text-center font-mono text-xs text-[#9499A6]">
+                <div className="rounded-[4px] bg-[var(--bg-surface)] px-4 py-8 text-center text-[13px] text-[var(--text-secondary)]">
                   Belum ada riwayat Summon tercatat.
                 </div>
               ) : (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {historyRows.map((item) => {
                     const isS = item.rarity === 'S';
                     const charName = item.characterName || item.character_name || item.name;
@@ -804,37 +672,37 @@ export default function SummonScreen({
                     return (
                       <div
                         key={item.id}
-                        className={`flex flex-wrap items-center justify-between gap-2 rounded-[4px] border px-3 py-2 ${
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-[4px] px-3.5 py-2.5 ${
                           isS
-                            ? 'border-[#C8A97E]/55 bg-[#23262E]'
-                            : 'border-white/[0.08] bg-[#1A1C21]'
+                            ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-gold)]/55'
+                            : 'bg-[var(--bg-surface)]'
                         }`}
                       >
                         <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                            className={`rounded-[3px] px-2 py-0.5 text-[11px] font-bold ${
                               isS
-                                ? 'bg-[#C8A97E] text-[#121316]'
+                                ? 'bg-[#C8A97E] text-[#111317]'
                                 : item.rarity === 'A'
-                                  ? 'bg-[#5B8FB9]/20 text-[#5B8FB9]'
-                                  : 'bg-[#121316] text-[#9499A6]'
+                                  ? 'bg-[#0184FF]/18 text-[#0184FF]'
+                                  : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
                             }`}
                           >
-                            {item.rarity}-RANK
+                            {item.rarity}-Rank
                           </span>
-                          <span className="font-display text-xs font-bold text-[#ECEEF2] sm:text-sm">
+                          <span className="font-display text-[14px] font-bold text-[var(--text-primary)]">
                             {charName}
                           </span>
                           {item.isNew && (
-                            <span className="rounded-[2px] bg-[#6BA384]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#6BA384]">
-                              NEW
+                            <span className="rounded-[3px] bg-[#6BA384]/20 px-1.5 py-0.5 text-[11px] font-semibold text-[#6BA384]">
+                              Baru
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tabular-nums text-[#9499A6]">
+                        <div className="flex flex-wrap items-center gap-2 text-[12px] tabular-nums text-[var(--text-secondary)]">
                           <span>{bannerName}</span>
                           {pityCount > 0 && (
-                            <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[#C8A97E]">
+                            <span className="rounded-[3px] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-semibold text-[var(--accent-gold)]">
                               Pity #{pityCount}
                             </span>
                           )}
