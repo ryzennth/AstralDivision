@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bot,
   Users,
@@ -14,7 +14,20 @@ import {
   ArrowRight,
   Sparkles,
   X,
+  Coins,
+  Gem,
+  Ticket,
+  Gift,
+  Plus,
+  Clock,
 } from 'lucide-react';
+import {
+  APP_VERSION_LABEL,
+  EVENT_QUESTS_CONFIG,
+  EVENT_TITLE,
+  areAllEventQuestsComplete,
+  getEventCountdown,
+} from '../engine/gachaEngine.js';
 import {
   isSoundMuted,
   toggleSoundMuted,
@@ -28,6 +41,9 @@ export default function MainMenu({
   player,
   pvpRoomState,
   onStartSolo,
+  onOpenSummon,
+  onOpenQuests,
+  onOpenTopUp,
   onCreatePvpRoom,
   onJoinPvpRoom,
   onCancelPvpRoom,
@@ -39,6 +55,19 @@ export default function MainMenu({
   const [copied, setCopied] = useState(false);
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [refreshing, setRefreshing] = useState(false);
+  const [countdown, setCountdown] = useState(() => getEventCountdown());
+
+  useEffect(() => {
+    const id = setInterval(() => setCountdown(getEventCountdown()), 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  const questDoneCount = EVENT_QUESTS_CONFIG.filter(
+    (q) => (player.eventQuests?.[q.key] || 0) >= q.target
+  ).length;
+  const canClaimMahoraga =
+    areAllEventQuestsComplete(player.eventQuests) &&
+    !player.eventQuests?.mahoragaClaimed;
 
   const totalMatches = player.wins + player.losses;
   const winrate =
@@ -164,6 +193,86 @@ export default function MainMenu({
             </button>
           </div>
         </header>
+
+        {/* Economy & Event Collaboration Strip */}
+        <section className="rounded-xl border border-fuchsia-500/35 bg-gradient-to-r from-[#140a24]/90 via-[#0d101d]/95 to-[#091522]/90 p-3.5 backdrop-blur-md shadow-xl sm:p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="chaos-glitch-text rounded-xs border border-fuchsia-400/60 bg-purple-950/80 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-fuchsia-200">
+                  EVENT KOLABORASI • {EVENT_TITLE}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-xs border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 font-mono text-[9.5px] font-bold text-amber-300">
+                  <Clock className="h-3 w-3" />
+                  {countdown.ended
+                    ? 'Event Berakhir'
+                    : `${countdown.days} Hari ${countdown.hours} Jam`}
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/35 bg-cyan-950/35 px-2.5 py-1 font-mono text-xs font-bold text-cyan-200">
+                  <Coins className="h-3.5 w-3.5 text-cyan-400" />
+                  {(player.astralShards || 0).toLocaleString()} Shard
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-fuchsia-500/40 bg-fuchsia-950/35 px-2.5 py-1 font-mono text-xs font-bold text-fuchsia-200">
+                  <Gem className="h-3.5 w-3.5 text-fuchsia-400" />
+                  {(player.astralPrisms || 0).toLocaleString()} Prism
+                  <button
+                    type="button"
+                    onMouseEnter={playMenuHover}
+                    onClick={() => {
+                      playCardSelect();
+                      onOpenTopUp?.();
+                    }}
+                    className="ml-1 inline-flex cursor-pointer items-center gap-0.5 rounded bg-fuchsia-500/35 px-1.5 py-0.5 text-[10px] text-white hover:bg-fuchsia-500/55"
+                  >
+                    <Plus className="h-2.5 w-2.5" /> Top-Up
+                  </button>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/35 bg-sky-950/35 px-2.5 py-1 font-mono text-xs font-bold text-sky-200">
+                  <Ticket className="h-3.5 w-3.5 text-sky-400" />
+                  {player.f2pTickets || 0} F2P • {player.paidTickets || 0} Paid
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => {
+                  playCardDrop();
+                  onOpenQuests?.();
+                }}
+                className={`clip-tag-chamfer inline-flex cursor-pointer items-center gap-1.5 border px-3.5 py-2.5 font-display text-xs font-extrabold uppercase tracking-wider transition hover:brightness-110 active:scale-95 ${
+                  canClaimMahoraga
+                    ? 'border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 shadow-[0_0_20px_rgba(250,204,21,0.5)]'
+                    : 'border-amber-400/50 bg-amber-950/40 text-amber-200'
+                }`}
+              >
+                <Gift className="h-4 w-4" />
+                {player.eventQuests?.mahoragaClaimed
+                  ? 'Event Quest (Selesai)'
+                  : canClaimMahoraga
+                    ? 'Klaim Mahoraga!'
+                    : `Event Quest (${questDoneCount}/4)`}
+              </button>
+
+              <button
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => {
+                  playCardDrop();
+                  onOpenSummon?.();
+                }}
+                className="clip-tag-chamfer inline-flex cursor-pointer items-center gap-1.5 bg-gradient-to-r from-fuchsia-600 via-purple-600 to-cyan-500 px-4 py-2.5 font-display text-xs font-extrabold uppercase tracking-wider text-white shadow-[0_0_24px_rgba(217,70,239,0.4)] transition hover:brightness-110 active:scale-95"
+              >
+                <Sparkles className="h-4 w-4" />
+                Summon Banner
+              </button>
+            </div>
+          </div>
+        </section>
 
         {/* Center Hero Title */}
         <div className="text-center space-y-2">
@@ -339,8 +448,8 @@ export default function MainMenu({
           </div>
         </div>
 
-        <footer className="text-center font-mono text-[10px] text-slate-600">
-          ASTRAL DIVISION v1.1 • SHARED CHAOS DECK ENGINE • SUPABASE REALTIME READY
+        <footer className="text-center font-mono text-[10px] text-slate-500">
+          ASTRAL DIVISION {APP_VERSION_LABEL} • SHARED CHAOS DECK ENGINE • SUPABASE REALTIME READY
         </footer>
       </div>
     </div>

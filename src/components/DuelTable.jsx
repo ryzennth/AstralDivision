@@ -664,6 +664,7 @@ function getPerspectiveView(state, isPvp, isHost) {
 
 export default function DuelTable({
   mode = 'solo',
+  aiDifficulty = 'normal',
   playerCharIds,
   initialDuelState = null,
   pvpRole = 'host',
@@ -680,7 +681,7 @@ export default function DuelTable({
   const isHost = !isPvp || pvpRole === 'host';
 
   const [gameState, setGameState] = useState(
-    () => initialDuelState || createDuelState(playerCharIds)
+    () => initialDuelState || createDuelState(playerCharIds, aiDifficulty)
   );
   const [selectedCardId, setSelectedCardId] = useState(null);
   const [draggingCard, setDraggingCard] = useState(null);
@@ -705,9 +706,11 @@ export default function DuelTable({
   const [hitUids, setHitUids] = useState([]);
   const [popupsByUnit, setPopupsByUnit] = useState({});
   const [clashLabel, setClashLabel] = useState(null);
+  const [matchRewardShards, setMatchRewardShards] = useState(0);
 
   const runTokenRef = useRef(0);
   const matchRecordedRef = useRef(false);
+  const playerUltimatesUsedRef = useRef(0);
   const guestTimeoutRef = useRef(null);
   const hostActionQueueRef = useRef(Promise.resolve());
   const pvpUpdateQueueRef = useRef(Promise.resolve());
@@ -929,6 +932,8 @@ export default function DuelTable({
     if (!animation || animation.kind === 'REMATCH') {
       runTokenRef.current += 1;
       matchRecordedRef.current = false;
+      playerUltimatesUsedRef.current = 0;
+      setMatchRewardShards(0);
       setSelectedCardId(null);
       setPendingUltimateCaster(null);
       setPendingSoulSwap(null);
@@ -979,6 +984,9 @@ export default function DuelTable({
     if (animation.kind === 'ULTIMATE') {
       const token = ++runTokenRef.current;
       setIsPlayingSequence(true);
+      if (animation.actorRole === localRole) {
+        playerUltimatesUsedRef.current += 1;
+      }
       setUltimateCutIn({
         character: animation.casterUnit,
         actorLabel:
@@ -1231,6 +1239,7 @@ export default function DuelTable({
     const res = activateUltimate(prevState, casterUnit.uid, targetUid);
     if (!res.ok) return;
 
+    playerUltimatesUsedRef.current += 1;
     setUltimateCutIn({
       character: casterUnit,
       actorLabel: 'ALLY ULTIMATE',
@@ -1319,16 +1328,42 @@ export default function DuelTable({
       gameState.phase === 'FINISHED' &&
       !matchRecordedRef.current &&
       playerProfile?.id &&
-      gameState.winner &&
-      gameState.winner !== 'draw'
+      gameState.winner
     ) {
       matchRecordedRef.current = true;
-      const didWin = gameState.winner === mySide;
-      recordPlayerMatchResult(playerProfile.id, didWin).then((updated) => {
-        if (updated) onMatchRecorded?.(updated);
+      const isDraw = gameState.winner === 'draw';
+      const didWin = !isDraw && gameState.winner === mySide;
+      const usedOgChar = view.bottomTeam.some(
+        (u) => getCharacterById(u.id)?.pool === 'standard'
+      );
+      recordPlayerMatchResult(playerProfile.id, {
+        didWin,
+        isDraw,
+        mode,
+        aiDifficulty: gameState.aiDifficulty || aiDifficulty,
+        usedOgChar,
+        ultimatesUsed: playerUltimatesUsedRef.current,
+      }).then((result) => {
+        if (!result) return;
+        if (result.shardsEarned > 0) {
+          setMatchRewardShards(result.shardsEarned);
+        }
+        if (result.player) {
+          onMatchRecorded?.(result.player);
+        }
       });
     }
-  }, [gameState.phase, gameState.winner, mySide, playerProfile?.id, onMatchRecorded]);
+  }, [
+    gameState.phase,
+    gameState.winner,
+    gameState.aiDifficulty,
+    mySide,
+    mode,
+    aiDifficulty,
+    view.bottomTeam,
+    playerProfile?.id,
+    onMatchRecorded,
+  ]);
 
   const handleExecuteTurnAndClash = async () => {
     if (isPlayerBusy) return;
@@ -1472,6 +1507,8 @@ export default function DuelTable({
 
     runTokenRef.current += 1;
     matchRecordedRef.current = false;
+    playerUltimatesUsedRef.current = 0;
+    setMatchRewardShards(0);
     setSelectedCardId(null);
     setPendingUltimateCaster(null);
     setPendingSoulSwap(null);
@@ -1481,7 +1518,7 @@ export default function DuelTable({
     setPlayedCardShowcase(null);
     setClashLabel(null);
     setIsPlayingSequence(false);
-    setGameState(createDuelState(playerCharIds));
+    setGameState(createDuelState(playerCharIds, aiDifficulty));
   };
 
   const handleQuickRandomSoulSwap = () => {
@@ -1638,7 +1675,12 @@ export default function DuelTable({
               Duel berakhir pada Ronde {gameState.turn}.
               {playerProfile && gameState.winner !== 'draw' && (
                 <span className="mt-1 block text-cyan-300">
-                  Rekor akun {playerProfile.username} diperbarui!
+                  Rekor akun {playerProfile.username} & progres Event Quest diperbarui!
+                </span>
+              )}
+              {matchRewardShards > 0 && (
+                <span className="mt-2 inline-block rounded-md border border-amber-400/50 bg-amber-500/15 px-3 py-1 font-mono text-xs font-extrabold text-amber-300">
+                  +{matchRewardShards} Astral Shard ({isPvp ? 'PvP +35% Bonus' : 'VS AI'})
                 </span>
               )}
             </p>

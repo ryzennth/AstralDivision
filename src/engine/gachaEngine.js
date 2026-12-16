@@ -1,0 +1,471 @@
+import {
+  CHARACTER_MAP,
+  STANDARD_S_POOL,
+  STARTER_CHARACTER_IDS,
+  getCharacterById,
+} from '../data/characters.js';
+
+export const APP_VERSION_LABEL = 'v1.2 — Exorcist x Sorcerer';
+export const EVENT_TITLE = 'Exorcist x Sorcerer';
+export const EVENT_DURATION_DAYS = 40;
+export const EVENT_START_ISO = '2026-12-16T00:00:00+07:00';
+export const EVENT_END_MS =
+  Date.parse(EVENT_START_ISO) + EVENT_DURATION_DAYS * 24 * 60 * 60 * 1000;
+
+export const DUEL_REWARD_AI_SHARDS = 100;
+export const DUEL_REWARD_PVP_SHARDS = 135;
+export const TICKET_COST_SHARDS = 160;
+export const TICKET_COST_PRISMS = 160;
+export const F2P_S_RATE = 0.016; // 1.6%
+export const PAID_S_RATE = 0.066; // 6.6% (1.6% + 5%)
+export const HARD_PITY = 90;
+export const DUPLICATE_S_SHARD_BONUS = 320;
+
+export const TOPUP_PACKAGES = [
+  {
+    id: 'pack_160',
+    name: 'Exorcist Starter Pouch',
+    prisms: 160,
+    priceLabel: 'Rp 15.000',
+    tag: '1 Paid Pull',
+  },
+  {
+    id: 'pack_800',
+    name: 'Outer Rift Supply',
+    prisms: 800,
+    priceLabel: 'Rp 75.000',
+    tag: '5 Paid Pulls',
+  },
+  {
+    id: 'pack_1600',
+    name: 'Sorcerer Resonance Box',
+    prisms: 1600,
+    priceLabel: 'Rp 149.000',
+    tag: '10 Paid Pulls • Popular',
+  },
+  {
+    id: 'pack_3200',
+    name: 'Domain Expansion Vault',
+    prisms: 3200,
+    priceLabel: 'Rp 289.000',
+    tag: '20 Paid Pulls',
+  },
+  {
+    id: 'pack_8000',
+    name: 'Sovereign Treasury',
+    prisms: 8000,
+    priceLabel: 'Rp 699.000',
+    tag: '50 Paid Pulls • Best Value',
+  },
+];
+
+export const BANNERS = [
+  {
+    id: 'limited_sukuna',
+    name: 'Limited Banner I — Ryomen Sukuna',
+    shortTitle: 'Sukuna',
+    subtitle: 'King of Curses • Outer Rift Limited',
+    type: 'limited',
+    featuredId: 'sukuna',
+    accentHex: '#dc2626',
+    secondaryHex: '#f43f5e',
+    desc: 'Rate-Up S-Limited Ryomen Sukuna. Pity 90 dibagikan dengan Banner Gojo Satoru. 50/50 Rate Off mengaktifkan Rate On untuk S-Rank berikutnya.',
+  },
+  {
+    id: 'limited_gojo',
+    name: 'Limited Banner II — Gojo Satoru',
+    shortTitle: 'Gojo Satoru',
+    subtitle: 'The Honored Anomaly • Outer Rift Limited',
+    type: 'limited',
+    featuredId: 'gojo',
+    accentHex: '#6366f1',
+    secondaryHex: '#38bdf8',
+    desc: 'Rate-Up S-Limited Gojo Satoru. Pity 90 dibagikan dengan Banner Ryomen Sukuna. 50/50 Rate Off mengaktifkan Rate On untuk S-Rank berikutnya.',
+  },
+  {
+    id: 'standard_astral',
+    name: 'Standard Banner — Astral Division',
+    shortTitle: 'Standard OG',
+    subtitle: '8 Karakter S-Standard Astral Division',
+    type: 'standard',
+    featuredId: null,
+    accentHex: '#eab308',
+    secondaryHex: '#38bdf8',
+    desc: 'Pool permanen berisi seluruh 8 Karakter OG Astral Division (Riku, Hannah, Rihan, Arthur, Laura, Kaito, Reina, Damian). Jaminan S-Rank pada Pity 90.',
+  },
+];
+
+export const EVENT_QUESTS_CONFIG = [
+  {
+    key: 'duelsPlayed',
+    title: 'Pertempuran Lintas Dimensi',
+    desc: 'Selesaikan 5 Duel (Solo VS AI atau PvP).',
+    target: 5,
+  },
+  {
+    key: 'ogWins',
+    title: 'Tekad Divisi Astral',
+    desc: 'Menangkan 3 Duel dengan minimal 1 Karakter OG Astral Division di squad.',
+    target: 3,
+  },
+  {
+    key: 'ultimatesUsed',
+    title: 'Pelepasan Domain',
+    desc: 'Aktifkan Ultimate sebanyak 5 kali di dalam duel.',
+    target: 5,
+  },
+  {
+    key: 'pvpOrHardWins',
+    title: 'Ujian Penyihir Tertinggi',
+    desc: 'Menangkan 1 Duel PvP atau Solo VS AI (Hard Mode).',
+    target: 1,
+  },
+];
+
+export function getBannerById(bannerId) {
+  return BANNERS.find((b) => b.id === bannerId) || BANNERS[0];
+}
+
+export function getEventCountdown(nowMs = Date.now()) {
+  const maxMs = EVENT_DURATION_DAYS * 24 * 60 * 60 * 1000;
+  const rawDiff = EVENT_END_MS - nowMs;
+  const remainingMs = Math.max(0, Math.min(maxMs, rawDiff));
+  const totalSeconds = Math.floor(remainingMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return {
+    remainingMs,
+    days,
+    hours,
+    minutes,
+    seconds,
+    ended: rawDiff <= 0,
+  };
+}
+
+export function createDefaultEventQuests() {
+  return {
+    duelsPlayed: 0,
+    ogWins: 0,
+    ultimatesUsed: 0,
+    pvpOrHardWins: 0,
+    mahoragaClaimed: false,
+  };
+}
+
+export function normalizeOwnedCharacters(rawOwned) {
+  const set = new Set(STARTER_CHARACTER_IDS);
+  if (Array.isArray(rawOwned)) {
+    rawOwned.forEach((id) => {
+      if (typeof id === 'string' && CHARACTER_MAP[id]) {
+        set.add(id);
+      }
+    });
+  }
+  return Array.from(set);
+}
+
+export function normalizeEventQuests(rawQuests) {
+  const base = createDefaultEventQuests();
+  if (!rawQuests || typeof rawQuests !== 'object') return base;
+  return {
+    duelsPlayed: Math.max(0, Number(rawQuests.duelsPlayed || 0)),
+    ogWins: Math.max(0, Number(rawQuests.ogWins || 0)),
+    ultimatesUsed: Math.max(0, Number(rawQuests.ultimatesUsed || 0)),
+    pvpOrHardWins: Math.max(0, Number(rawQuests.pvpOrHardWins || 0)),
+    mahoragaClaimed: Boolean(rawQuests.mahoragaClaimed),
+  };
+}
+
+export function createDefaultProgression() {
+  return {
+    astralShards: 0,
+    astralPrisms: 0,
+    f2pTickets: 0,
+    paidTickets: 0,
+    ownedCharacters: [...STARTER_CHARACTER_IDS],
+    pityCounter: 0,
+    standardPityCounter: 0,
+    isGuaranteed: false,
+    eventQuests: createDefaultEventQuests(),
+  };
+}
+
+export function normalizeProgression(raw = {}) {
+  return {
+    astralShards: Math.max(0, Number(raw.astralShards ?? raw.astral_shards ?? 0)),
+    astralPrisms: Math.max(0, Number(raw.astralPrisms ?? raw.astral_prisms ?? 0)),
+    f2pTickets: Math.max(0, Number(raw.f2pTickets ?? raw.f2p_tickets ?? 0)),
+    paidTickets: Math.max(0, Number(raw.paidTickets ?? raw.paid_tickets ?? 0)),
+    ownedCharacters: normalizeOwnedCharacters(
+      raw.ownedCharacters ?? raw.owned_characters
+    ),
+    pityCounter: Math.max(
+      0,
+      Math.min(HARD_PITY - 1, Number(raw.pityCounter ?? raw.pity_counter ?? 0))
+    ),
+    standardPityCounter: Math.max(
+      0,
+      Math.min(
+        HARD_PITY - 1,
+        Number(raw.standardPityCounter ?? raw.standard_pity_counter ?? 0)
+      )
+    ),
+    isGuaranteed: Boolean(raw.isGuaranteed ?? raw.is_guaranteed ?? false),
+    eventQuests: normalizeEventQuests(raw.eventQuests ?? raw.event_quests),
+  };
+}
+
+/**
+ * Tukar Astral Shard -> F2P Ticket atau Astral Prism -> Paid Ticket (160 per tiket).
+ */
+export function exchangeTickets(progression, ticketType, quantity = 1) {
+  const cleanQty = Math.max(1, Math.floor(Number(quantity) || 1));
+  const next = normalizeProgression(progression);
+
+  if (ticketType === 'f2p') {
+    const cost = TICKET_COST_SHARDS * cleanQty;
+    if (next.astralShards < cost) {
+      return {
+        ok: false,
+        error: `Astral Shard tidak cukup (butuh ${cost}, tersedia ${next.astralShards}).`,
+      };
+    }
+    next.astralShards -= cost;
+    next.f2pTickets += cleanQty;
+    return { ok: true, nextProgression: next, spent: cost, gained: cleanQty };
+  }
+
+  if (ticketType === 'paid') {
+    const cost = TICKET_COST_PRISMS * cleanQty;
+    if (next.astralPrisms < cost) {
+      return {
+        ok: false,
+        error: `Astral Prism tidak cukup (butuh ${cost}, tersedia ${next.astralPrisms}).`,
+      };
+    }
+    next.astralPrisms -= cost;
+    next.paidTickets += cleanQty;
+    return { ok: true, nextProgression: next, spent: cost, gained: cleanQty };
+  }
+
+  return { ok: false, error: 'Jenis tiket tidak valid.' };
+}
+
+/**
+ * Dummy Top-Up instan untuk Astral Prism.
+ */
+export function grantDummyTopUp(progression, packageId) {
+  const pkg = TOPUP_PACKAGES.find((p) => p.id === packageId);
+  if (!pkg) {
+    return { ok: false, error: 'Paket Top-Up tidak ditemukan.' };
+  }
+  const next = normalizeProgression(progression);
+  next.astralPrisms += pkg.prisms;
+  return { ok: true, nextProgression: next, package: pkg };
+}
+
+/**
+ * Eksekusi gacha pull (1x atau 10x) dengan F2P Ticket (1.6%) atau Paid Ticket (6.6%),
+ * Hard Pity 90, 50/50 Rate Off -> Rate On, serta konversi duplikat +320 Astral Shard.
+ */
+export function performBannerSummon(
+  progression,
+  bannerId,
+  ticketType = 'f2p',
+  count = 1
+) {
+  const banner = getBannerById(bannerId);
+  const pullCount = count === 10 ? 10 : 1;
+  const next = normalizeProgression(progression);
+
+  if (ticketType === 'f2p') {
+    if (next.f2pTickets < pullCount) {
+      return {
+        ok: false,
+        error: `F2P Ticket tidak cukup (butuh ${pullCount}, tersedia ${next.f2pTickets}).`,
+      };
+    }
+    next.f2pTickets -= pullCount;
+  } else if (ticketType === 'paid') {
+    if (next.paidTickets < pullCount) {
+      return {
+        ok: false,
+        error: `Paid Ticket tidak cukup (butuh ${pullCount}, tersedia ${next.paidTickets}).`,
+      };
+    }
+    next.paidTickets -= pullCount;
+  } else {
+    return { ok: false, error: 'Jenis tiket tidak valid.' };
+  }
+
+  const sRate = ticketType === 'paid' ? PAID_S_RATE : F2P_S_RATE;
+  const ownedSet = new Set(next.ownedCharacters);
+  const results = [];
+  let totalDuplicateShards = 0;
+
+  let currentPity =
+    banner.type === 'limited' ? next.pityCounter : next.standardPityCounter;
+  let guaranteed = next.isGuaranteed;
+
+  for (let i = 0; i < pullCount; i += 1) {
+    const attemptPity = currentPity + 1;
+    const hitPity = attemptPity >= HARD_PITY;
+    const isSRank = hitPity || Math.random() < sRate;
+
+    if (isSRank) {
+      currentPity = 0;
+      let pulledChar = null;
+      let isRateOff = false;
+      let wasGuaranteed = false;
+
+      if (banner.type === 'limited') {
+        if (guaranteed) {
+          pulledChar = getCharacterById(banner.featuredId);
+          wasGuaranteed = true;
+          isRateOff = false;
+          guaranteed = false;
+        } else {
+          const won5050 = Math.random() < 0.5;
+          if (won5050) {
+            pulledChar = getCharacterById(banner.featuredId);
+            isRateOff = false;
+          } else {
+            pulledChar =
+              STANDARD_S_POOL[Math.floor(Math.random() * STANDARD_S_POOL.length)];
+            isRateOff = true;
+            guaranteed = true; // Rate On aktif untuk S-Rank Limited berikutnya
+          }
+        }
+      } else {
+        pulledChar =
+          STANDARD_S_POOL[Math.floor(Math.random() * STANDARD_S_POOL.length)];
+      }
+
+      const isDuplicate = ownedSet.has(pulledChar.id);
+      if (isDuplicate) {
+        next.astralShards += DUPLICATE_S_SHARD_BONUS;
+        totalDuplicateShards += DUPLICATE_S_SHARD_BONUS;
+      } else {
+        ownedSet.add(pulledChar.id);
+      }
+
+      results.push({
+        id: `pull-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        rarity: 'S',
+        character: pulledChar,
+        isNew: !isDuplicate,
+        isDuplicate,
+        shardBonus: isDuplicate ? DUPLICATE_S_SHARD_BONUS : 0,
+        isRateOff,
+        wasGuaranteed,
+        pityTriggered: hitPity,
+        pullNumberInBatch: i + 1,
+      });
+    } else {
+      currentPity = attemptPity;
+      const isARank = Math.random() < 0.22;
+      results.push({
+        id: `pull-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        rarity: isARank ? 'A' : 'B',
+        itemName: isARank ? 'Astral Resonance Core' : 'Cursed Seal Fragment',
+        character: null,
+        isNew: false,
+        isDuplicate: false,
+        shardBonus: 0,
+        isRateOff: false,
+        wasGuaranteed: false,
+        pityTriggered: false,
+        pullNumberInBatch: i + 1,
+      });
+    }
+  }
+
+  next.ownedCharacters = Array.from(ownedSet);
+  if (banner.type === 'limited') {
+    next.pityCounter = currentPity;
+    next.isGuaranteed = guaranteed;
+  } else {
+    next.standardPityCounter = currentPity;
+  }
+
+  return {
+    ok: true,
+    nextProgression: next,
+    results,
+    totalDuplicateShards,
+    banner,
+    ticketType,
+  };
+}
+
+export function areAllEventQuestsComplete(eventQuests) {
+  const q = normalizeEventQuests(eventQuests);
+  return EVENT_QUESTS_CONFIG.every((item) => q[item.key] >= item.target);
+}
+
+/**
+ * Klaim Mahoraga (S-Limited) gratis setelah seluruh misi Event Quest selesai.
+ */
+export function claimMahoragaReward(progression) {
+  const next = normalizeProgression(progression);
+  if (next.eventQuests.mahoragaClaimed) {
+    return { ok: false, error: 'Mahoraga sudah pernah diklaim.' };
+  }
+  if (!areAllEventQuestsComplete(next.eventQuests)) {
+    return { ok: false, error: 'Selesaikan semua misi Event Quest terlebih dahulu.' };
+  }
+
+  const alreadyOwned = next.ownedCharacters.includes('mahoraga');
+  let shardBonus = 0;
+  if (alreadyOwned) {
+    next.astralShards += DUPLICATE_S_SHARD_BONUS;
+    shardBonus = DUPLICATE_S_SHARD_BONUS;
+  } else {
+    next.ownedCharacters = [...next.ownedCharacters, 'mahoraga'];
+  }
+  next.eventQuests.mahoragaClaimed = true;
+
+  return {
+    ok: true,
+    nextProgression: next,
+    alreadyOwned,
+    shardBonus,
+  };
+}
+
+/**
+ * Hitung reward Astral Shard & progres Event Quest setelah duel selesai.
+ */
+export function applyMatchRewardsToProgression(
+  progression,
+  { mode = 'solo', didWin = false, isDraw = false, aiDifficulty = 'normal', usedOgChar = false, ultimatesUsed = 0 }
+) {
+  const next = normalizeProgression(progression);
+  const shardsEarned =
+    didWin && !isDraw
+      ? mode === 'pvp'
+        ? DUEL_REWARD_PVP_SHARDS
+        : DUEL_REWARD_AI_SHARDS
+      : 0;
+
+  next.astralShards += shardsEarned;
+  next.eventQuests.duelsPlayed += 1;
+  next.eventQuests.ultimatesUsed += Math.max(0, Number(ultimatesUsed || 0));
+
+  if (didWin && !isDraw) {
+    if (usedOgChar) {
+      next.eventQuests.ogWins += 1;
+    }
+    if (mode === 'pvp' || aiDifficulty === 'hard') {
+      next.eventQuests.pvpOrHardWins += 1;
+    }
+  }
+
+  return {
+    nextProgression: next,
+    shardsEarned,
+  };
+}

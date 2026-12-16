@@ -63,7 +63,7 @@ export default function AuthScreen({ onAuthenticated }) {
                 Chaos Card Duel
               </h1>
               <p className="mt-1 font-mono text-[11px] text-slate-400">
-                // TERMINAL AKSES OPERATIF • v1.1
+                // TERMINAL AKSES OPERATIF • v1.2 — Exorcist x Sorcerer
               </p>
             </div>
 

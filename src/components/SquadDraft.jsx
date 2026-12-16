@@ -9,8 +9,14 @@ import {
   VolumeX,
   ArrowLeft,
   Loader2,
+  Lock,
 } from 'lucide-react';
-import { CHARACTERS, ELEMENTS } from '../data/characters.js';
+import {
+  CHARACTERS,
+  ELEMENTS,
+  STARTER_CHARACTER_IDS,
+  getCharacterObtainLabel,
+} from '../data/characters.js';
 import { pickRandomDraftIds } from '../engine/cardDuelEngine.js';
 import {
   isSoundMuted,
@@ -26,6 +32,7 @@ export default function SquadDraft({
   roomCode = '',
   playerName = 'Pemain',
   opponentName = 'AI Lawan',
+  ownedCharacters = STARTER_CHARACTER_IDS,
   pvpLocalReady = false,
   pvpOpponentReady = false,
   pvpOpponentCount = 0,
@@ -35,10 +42,17 @@ export default function SquadDraft({
   onBackToMenu,
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
+  const [aiDifficulty, setAiDifficulty] = useState('normal'); // 'normal' | 'hard'
   const [muted, setMuted] = useState(() => isSoundMuted());
 
   const isPvp = mode === 'pvp';
   const selectionLocked = isPvp && pvpLocalReady;
+  const visibleRoster = CHARACTERS.filter(
+    (c) => c.isAvailable !== false || ownedCharacters.includes(c.id)
+  );
+  const ownedAvailableIds = visibleRoster
+    .filter((c) => ownedCharacters.includes(c.id))
+    .map((c) => c.id);
 
   const updateSelection = (nextIds) => {
     setSelectedIds(nextIds);
@@ -48,7 +62,7 @@ export default function SquadDraft({
   };
 
   const toggleCharacter = (id) => {
-    if (selectionLocked) return;
+    if (selectionLocked || !ownedCharacters.includes(id)) return;
     playCardSelect();
     const nextIds = selectedIds.includes(id)
       ? selectedIds.filter((item) => item !== id)
@@ -61,11 +75,11 @@ export default function SquadDraft({
   const handleRandomSquad = () => {
     if (selectionLocked) return;
     playCardSelect();
-    const { playerIds } = pickRandomDraftIds();
+    const { playerIds } = pickRandomDraftIds(ownedAvailableIds);
     updateSelection(playerIds);
   };
 
-  const aiCharacters = CHARACTERS.filter((c) => !selectedIds.includes(c.id));
+  const aiCharacters = visibleRoster.filter((c) => !selectedIds.includes(c.id));
   const isReady = selectedIds.length === 4;
 
   return (
@@ -106,10 +120,8 @@ export default function SquadDraft({
                 </>
               ) : (
                 <>
-                  Pilih <span className="font-semibold text-amber-300">4 Karakter</span> dari{' '}
-                  {CHARACTERS.length} roster (termasuk anomali{' '}
-                  <span className="font-semibold text-fuchsia-300">Another Dimension</span>). AI
-                  otomatis memilih 4 karakter dari kandidat sisanya.
+                  Pilih <span className="font-semibold text-amber-300">4 Karakter</span> yang kamu miliki dari{' '}
+                  {visibleRoster.length} roster aktif (menang VS AI = <span className="font-semibold text-cyan-300">+100 Shard</span>, menang PvP = <span className="font-semibold text-fuchsia-300">+135 Shard</span>).
                 </>
               )}
             </p>
@@ -130,6 +142,39 @@ export default function SquadDraft({
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               {muted ? 'Muted' : 'SFX'}
             </button>
+
+            {!isPvp && (
+              <div className="inline-flex rounded-xl border border-slate-700 bg-slate-900/90 p-0.5 font-mono text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playCardSelect();
+                    setAiDifficulty('normal');
+                  }}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 font-bold transition ${
+                    aiDifficulty === 'normal'
+                      ? 'bg-cyan-500/25 text-cyan-200'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Normal AI
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playCardSelect();
+                    setAiDifficulty('hard');
+                  }}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 font-bold transition ${
+                    aiDifficulty === 'hard'
+                      ? 'bg-rose-500/30 text-rose-200'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Hard AI
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -187,7 +232,7 @@ export default function SquadDraft({
                 onClick={() => {
                   if (isReady) {
                     playCardDrop();
-                    onStartDuel(selectedIds);
+                    onStartDuel(selectedIds, aiDifficulty);
                   }
                 }}
                 className={`inline-flex flex-1 touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition sm:flex-none sm:px-5 sm:py-2.5 sm:text-sm ${
@@ -316,11 +361,15 @@ export default function SquadDraft({
 
         {/* Roster Cards */}
         <section className="grid grid-cols-2 justify-items-center gap-2.5 sm:gap-4 lg:grid-cols-4">
-          {CHARACTERS.map((char) => {
+          {visibleRoster.map((char) => {
+            const isOwned = ownedCharacters.includes(char.id);
             const isSelected = selectedIds.includes(char.id);
-            const isAnotherDim = char.origin === 'Another Dimension';
+            const isAnotherDim =
+              char.origin === 'Outer Rift' || char.origin === 'Another Dimension';
             const el = ELEMENTS[char.element];
-            const disabled = selectionLocked || (!isSelected && selectedIds.length >= 4);
+            const obtainLabel = getCharacterObtainLabel(char);
+            const disabled =
+              !isOwned || selectionLocked || (!isSelected && selectedIds.length >= 4);
 
             return (
               <button
@@ -334,11 +383,13 @@ export default function SquadDraft({
                 className={`clip-card-chamfer group relative flex w-full max-w-[260px] min-h-[250px] touch-manipulation flex-col justify-between p-[1.5px] text-left transition-transform duration-150 sm:min-h-[340px] ${
                   isSelected
                     ? 'cursor-pointer bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 shadow-xl shadow-amber-500/15 -translate-y-0.5'
-                    : disabled
-                      ? 'cursor-not-allowed bg-slate-800/70 opacity-45'
-                      : isAnotherDim
-                        ? 'cursor-pointer bg-gradient-to-br from-fuchsia-500/90 via-purple-600/80 to-fuchsia-400/90 shadow-[0_0_24px_rgba(217,70,239,0.2)] hover:scale-[1.01]'
-                        : 'cursor-pointer bg-gradient-to-br from-slate-700/80 via-slate-800 to-slate-700/80 hover:from-fuchsia-400/60 hover:to-cyan-400/50'
+                    : !isOwned
+                      ? 'cursor-not-allowed bg-slate-800/80 opacity-75'
+                      : disabled
+                        ? 'cursor-not-allowed bg-slate-800/70 opacity-45'
+                        : isAnotherDim
+                          ? 'cursor-pointer bg-gradient-to-br from-fuchsia-500/90 via-purple-600/80 to-fuchsia-400/90 shadow-[0_0_24px_rgba(217,70,239,0.2)] hover:scale-[1.01]'
+                          : 'cursor-pointer bg-gradient-to-br from-slate-700/80 via-slate-800 to-slate-700/80 hover:from-fuchsia-400/60 hover:to-cyan-400/50'
                 }`}
               >
                 <div
@@ -352,7 +403,7 @@ export default function SquadDraft({
                   {isAnotherDim && (
                     <div className="-mt-0.5 flex items-center justify-between border border-fuchsia-400/55 bg-gradient-to-r from-purple-950/90 via-fuchsia-900/60 to-purple-950/90 px-1.5 py-0.5 sm:-mt-1 sm:px-2">
                       <span className="chaos-glitch-text truncate font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-fuchsia-200 sm:text-[9.5px] sm:tracking-[0.18em]">
-                        // OUTER RIFT • ANOTHER DIMENSION
+                        // {char.origin?.toUpperCase()} • {char.pool === 'limited' ? 'S-LIMITED' : 'S-RANK'}
                       </span>
                     </div>
                   )}
@@ -361,9 +412,22 @@ export default function SquadDraft({
                     <img
                       src={char.portrait}
                       alt={char.name}
-                      className="h-full w-full object-cover object-top"
+                      className={`h-full w-full object-cover object-top ${
+                        !isOwned ? 'grayscale contrast-75 brightness-75' : ''
+                      }`}
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+
+                    {!isOwned && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-slate-950/55 p-2 text-center backdrop-blur-[1px]">
+                        <span className="inline-flex items-center gap-1 rounded-xs border border-amber-400/60 bg-slate-950/90 px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-amber-300">
+                          <Lock className="h-3 w-3" /> TERKUNCI
+                        </span>
+                        <span className="rounded-xs border border-fuchsia-400/50 bg-fuchsia-950/85 px-1.5 py-0.5 font-mono text-[8px] font-bold text-fuchsia-200 sm:text-[9px]">
+                          {obtainLabel}
+                        </span>
+                      </div>
+                    )}
 
                     <div className="absolute inset-x-1.5 top-1.5 flex items-center justify-between gap-1">
                       <span

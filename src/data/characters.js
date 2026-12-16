@@ -32,15 +32,21 @@ export const ELEMENTS = {
   },
 };
 
+export const STARTER_CHARACTER_IDS = ['riku-mugen', 'hannah', 'rihan', 'arthur'];
+
 /**
- * Database 15 Karakter Utama (8 Astral Division + 7 Another Dimension).
- * Pemain & AI masing-masing membawa 4 unit ke arena.
+ * Database 15 Karakter Utama (8 Astral Division + 3 Outer Rift + 4 Another Dimension [Upcoming]).
+ * Pemain & Enemy masing-masing membawa 4 unit ke arena.
  */
 export const CHARACTERS = [
   {
     id: 'riku-mugen',
     name: 'Riku Mugen',
     title: 'Ouroboros Sovereign',
+    rarity: 'S',
+    pool: 'standard',
+    obtainMethod: 'starter',
+    isAvailable: true,
     portrait: '/portraits/riku.jpg',
     ultimateArt: '/ultimates/riku_ult.webp',
     element: 'ABY',
@@ -66,6 +72,10 @@ export const CHARACTERS = [
     id: 'hannah',
     name: 'Hannah',
     title: 'Astral Architect',
+    rarity: 'S',
+    pool: 'standard',
+    obtainMethod: 'starter',
+    isAvailable: true,
     portrait: '/portraits/hannah.jpg',
     ultimateArt: '/ultimates/hannah_ult.webp',
     element: 'TEC',
@@ -91,6 +101,10 @@ export const CHARACTERS = [
     id: 'rihan',
     name: 'Rihan',
     title: 'Keeper of Seals',
+    rarity: 'S',
+    pool: 'standard',
+    obtainMethod: 'starter',
+    isAvailable: true,
     portrait: '/portraits/rihan.jpg',
     ultimateArt: '/ultimates/rihan_ult.webp',
     element: 'ARC',
@@ -116,6 +130,10 @@ export const CHARACTERS = [
     id: 'arthur',
     name: 'Arthur',
     title: 'Valkyrie Bastion',
+    rarity: 'S',
+    pool: 'standard',
+    obtainMethod: 'starter',
+    isAvailable: true,
     portrait: '/portraits/arthur.jpg',
     ultimateArt: '/ultimates/arthur_ult.webp',
     element: 'PUR',
@@ -142,6 +160,10 @@ export const CHARACTERS = [
     id: 'laura',
     name: 'Laura',
     title: 'Banner of Sanctuary',
+    rarity: 'S',
+    pool: 'standard',
+    obtainMethod: 'standard_banner',
+    isAvailable: true,
     portrait: '/portraits/laura.jpg',
     ultimateArt: '/ultimates/laura_ult.webp',
     element: 'PUR',
@@ -167,6 +189,10 @@ export const CHARACTERS = [
     id: 'kaito',
     name: 'Kaito',
     title: 'First-Gen Exorcist',
+    rarity: 'S',
+    pool: 'standard',
+    obtainMethod: 'standard_banner',
+    isAvailable: true,
     portrait: '/portraits/kaito.jpg',
     ultimateArt: '/ultimates/kaito_ult.webp',
     element: 'PUR',
@@ -192,6 +218,10 @@ export const CHARACTERS = [
     id: 'reina',
     name: 'Reina',
     title: 'SHOE Squad Commander',
+    rarity: 'S',
+    pool: 'standard',
+    obtainMethod: 'standard_banner',
+    isAvailable: true,
     portrait: '/portraits/reina.jpg',
     ultimateArt: '/ultimates/reina_ult.webp',
     element: 'TEC',
@@ -217,6 +247,10 @@ export const CHARACTERS = [
     id: 'damian',
     name: 'Damian',
     title: 'Ex-Opposition Elder',
+    rarity: 'S',
+    pool: 'standard',
+    obtainMethod: 'standard_banner',
+    isAvailable: true,
     portrait: '/portraits/damian.jpg',
     ultimateArt: '/ultimates/damian_ult.webp',
     element: 'ABY',
@@ -239,13 +273,17 @@ export const CHARACTERS = [
     },
   },
   // ==========================================
-  // ANOTHER DIMENSION ANOMALIES
+  // OUTER RIFT ANOMALIES (EXORCIST x SORCERER)
   // ==========================================
   {
     id: 'gojo',
     name: 'Gojo Satoru',
     title: 'The Honored Anomaly',
-    origin: 'Another Dimension',
+    rarity: 'S',
+    pool: 'limited',
+    origin: 'Outer Rift',
+    obtainMethod: 'limited_banner',
+    isAvailable: true,
     portrait: '/portraits/gojo.jpg',
     ultimateArt: '/ultimates/gojo_ult.webp',
     element: 'ARC',
@@ -272,7 +310,11 @@ export const CHARACTERS = [
     id: 'sukuna',
     name: 'Ryomen Sukuna',
     title: 'King of Curses',
-    origin: 'Another Dimension',
+    rarity: 'S',
+    pool: 'limited',
+    origin: 'Outer Rift',
+    obtainMethod: 'limited_banner',
+    isAvailable: true,
     portrait: '/portraits/sukuna.jpg',
     ultimateArt: '/ultimates/sukuna_ult.webp',
     element: 'ABY',
@@ -299,7 +341,11 @@ export const CHARACTERS = [
     id: 'mahoraga',
     name: 'Mahoraga',
     title: 'The Adaptive Calamity',
-    origin: 'Another Dimension',
+    rarity: 'S',
+    pool: 'limited',
+    origin: 'Outer Rift',
+    obtainMethod: 'event',
+    isAvailable: true,
     portrait: '/portraits/mahoraga.jpg',
     ultimateArt: '/ultimates/mahoraga_ult.webp',
     element: 'ABY',
@@ -326,7 +372,11 @@ export const CHARACTERS = [
     id: 'kurumi',
     name: 'Kurumi Tokisaki',
     title: 'Time Nightmare',
+    rarity: 'S',
+    pool: 'limited',
     origin: 'Another Dimension',
+    obtainMethod: 'limited_banner',
+    isAvailable: false,
     portrait: '/portraits/kurumi.jpeg',
     ultimateArt: '/ultimates/kurumi_ult.webp',
     element: 'ABY',
@@ -353,7 +403,11 @@ export const CHARACTERS = [
     id: 'mio',
     name: 'Mio Takamiya',
     title: 'Origin Spirit',
+    rarity: 'S',
+    pool: 'limited',
     origin: 'Another Dimension',
+    obtainMethod: 'limited_banner',
+    isAvailable: false,
     portrait: '/portraits/mio.jpeg',
     ultimateArt: '/ultimates/mio_ult.webp',
     element: 'ARC',
@@ -380,7 +434,11 @@ export const CHARACTERS = [
     id: 'origami',
     name: 'Origami Tobiichi',
     title: 'Angel Metatron',
+    rarity: 'S',
+    pool: 'limited',
     origin: 'Another Dimension',
+    obtainMethod: 'limited_banner',
+    isAvailable: false,
     portrait: '/portraits/origami.jpeg',
     ultimateArt: '/ultimates/origami_ult.webp',
     element: 'PUR',
@@ -407,7 +465,11 @@ export const CHARACTERS = [
     id: 'tohka',
     name: 'Tohka Yatogami',
     title: 'Sandalphon Sovereign',
+    rarity: 'S',
+    pool: 'limited',
     origin: 'Another Dimension',
+    obtainMethod: 'limited_banner',
+    isAvailable: false,
     portrait: '/portraits/tohka.jpeg',
     ultimateArt: '/ultimates/tohka_ult.webp',
     element: 'ARC',
@@ -436,6 +498,25 @@ export const CHARACTER_MAP = Object.fromEntries(
   CHARACTERS.map((char) => [char.id, char])
 );
 
+export const AVAILABLE_CHARACTERS = CHARACTERS.filter(
+  (char) => char.isAvailable !== false
+);
+
+export const STANDARD_S_POOL = AVAILABLE_CHARACTERS.filter(
+  (char) => char.pool === 'standard'
+);
+
+export const LIMITED_S_POOL = AVAILABLE_CHARACTERS.filter(
+  (char) => char.pool === 'limited'
+);
+
 export function getCharacterById(id) {
   return CHARACTER_MAP[id] ?? null;
+}
+
+export function getCharacterObtainLabel(char) {
+  if (!char) return 'Standard Banner';
+  if (char.obtainMethod === 'event') return 'Event Exorcist x Sorcerer';
+  if (char.pool === 'limited') return 'Limited Banner';
+  return 'Standard Banner';
 }

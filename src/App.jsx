@@ -5,11 +5,21 @@ import AuthScreen from './components/AuthScreen.jsx';
 import MainMenu from './components/MainMenu.jsx';
 import SquadDraft from './components/SquadDraft.jsx';
 import DuelTable from './components/DuelTable.jsx';
+import SummonScreen from './components/SummonScreen.jsx';
+import EventQuestModal from './components/EventQuestModal.jsx';
+import TopUpModal from './components/TopUpModal.jsx';
 import {
   clearPlayerSession,
   fetchPlayerProfile,
   getStoredPlayerSession,
+  savePlayerProgression,
 } from './lib/supabase.js';
+import {
+  claimMahoragaReward,
+  exchangeTickets,
+  grantDummyTopUp,
+  performBannerSummon,
+} from './engine/gachaEngine.js';
 import { createPvpDuelState } from './engine/cardDuelEngine.js';
 import { createPvpRoomSession } from './engine/pvpSync.js';
 
@@ -21,6 +31,13 @@ function App() {
 
   // Solo state
   const [soloDraftedIds, setSoloDraftedIds] = useState(null);
+  const [soloAiDifficulty, setSoloAiDifficulty] = useState('normal');
+
+  // Event / Summon / TopUp modals
+  const [showQuestModal, setShowQuestModal] = useState(false);
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [topUpFeedback, setTopUpFeedback] = useState('');
+  const [questFeedback, setQuestFeedback] = useState('');
 
   // PvP state
   const [pvpRoom, setPvpRoom] = useState({
@@ -265,7 +282,53 @@ function App() {
     clearPlayerSession();
     setPlayer(null);
     setSoloDraftedIds(null);
+    setShowQuestModal(false);
+    setShowTopUpModal(false);
     setScreen('AUTH');
+  };
+
+  const persistProgression = (nextProg) => {
+    if (!player) return;
+    const optimistic = { ...player, ...nextProg };
+    setPlayer(optimistic);
+    savePlayerProgression(optimistic, nextProg).then((synced) => {
+      if (synced) setPlayer(synced);
+    });
+  };
+
+  const handleDummyTopUp = (packageId) => {
+    const res = grantDummyTopUp(player, packageId);
+    if (!res.ok) return;
+    persistProgression(res.nextProgression);
+    setTopUpFeedback(`Berhasil menambah +${res.package.prisms} Astral Prism (${res.package.name})!`);
+  };
+
+  const handleExchangeTicket = (ticketType, qty) => {
+    const res = exchangeTickets(player, ticketType, qty);
+    if (!res.ok) return res;
+    persistProgression(res.nextProgression);
+    return res;
+  };
+
+  const handleBannerSummon = (bannerId, ticketType, count) => {
+    const res = performBannerSummon(player, bannerId, ticketType, count);
+    if (!res.ok) return res;
+    persistProgression(res.nextProgression);
+    return res;
+  };
+
+  const handleClaimMahoraga = () => {
+    const res = claimMahoragaReward(player);
+    if (!res.ok) {
+      setQuestFeedback(res.error || 'Gagal mengklaim Mahoraga.');
+      return;
+    }
+    persistProgression(res.nextProgression);
+    setQuestFeedback(
+      res.alreadyOwned
+        ? `Mahoraga sudah dimiliki — dikonversi menjadi +${res.shardBonus} Astral Shard!`
+        : 'Mahoraga (S-Limited) berhasil diklaim dan ditambahkan ke koleksimu!'
+    );
   };
 
   if (screen === 'AUTH' || !player) {
@@ -281,22 +344,72 @@ function App() {
 
   if (screen === 'MENU') {
     return (
-      <MainMenu
-        player={player}
-        pvpRoomState={pvpRoom}
-        onStartSolo={() => {
-          setSoloDraftedIds(null);
-          setScreen('SOLO_DRAFT');
-        }}
-        onCreatePvpRoom={(code) => startPvpConnection(code, 'host')}
-        onJoinPvpRoom={(code) => startPvpConnection(code, 'guest')}
-        onCancelPvpRoom={cleanupPvpSession}
-        onRefreshStats={async () => {
-          const fresh = await fetchPlayerProfile(player.id);
-          if (fresh) setPlayer(fresh);
-        }}
-        onLogout={handleLogout}
-      />
+      <>
+        <MainMenu
+          player={player}
+          pvpRoomState={pvpRoom}
+          onStartSolo={() => {
+            setSoloDraftedIds(null);
+            setScreen('SOLO_DRAFT');
+          }}
+          onOpenSummon={() => setScreen('SUMMON')}
+          onOpenQuests={() => {
+            setQuestFeedback('');
+            setShowQuestModal(true);
+          }}
+          onOpenTopUp={() => {
+            setTopUpFeedback('');
+            setShowTopUpModal(true);
+          }}
+          onCreatePvpRoom={(code) => startPvpConnection(code, 'host')}
+          onJoinPvpRoom={(code) => startPvpConnection(code, 'guest')}
+          onCancelPvpRoom={cleanupPvpSession}
+          onRefreshStats={async () => {
+            const fresh = await fetchPlayerProfile(player.id);
+            if (fresh) setPlayer(fresh);
+          }}
+          onLogout={handleLogout}
+        />
+        <EventQuestModal
+          isOpen={showQuestModal}
+          eventQuests={player.eventQuests}
+          ownedCharacters={player.ownedCharacters}
+          feedbackMessage={questFeedback}
+          onClaimMahoraga={handleClaimMahoraga}
+          onClose={() => setShowQuestModal(false)}
+        />
+        <TopUpModal
+          isOpen={showTopUpModal}
+          astralPrisms={player.astralPrisms}
+          feedbackMessage={topUpFeedback}
+          onPurchasePackage={handleDummyTopUp}
+          onClose={() => setShowTopUpModal(false)}
+        />
+      </>
+    );
+  }
+
+  if (screen === 'SUMMON') {
+    return (
+      <>
+        <SummonScreen
+          player={player}
+          onExchangeTicket={handleExchangeTicket}
+          onSummon={handleBannerSummon}
+          onOpenTopUp={() => {
+            setTopUpFeedback('');
+            setShowTopUpModal(true);
+          }}
+          onBackToMenu={() => setScreen('MENU')}
+        />
+        <TopUpModal
+          isOpen={showTopUpModal}
+          astralPrisms={player.astralPrisms}
+          feedbackMessage={topUpFeedback}
+          onPurchasePackage={handleDummyTopUp}
+          onClose={() => setShowTopUpModal(false)}
+        />
+      </>
     );
   }
 
@@ -305,9 +418,11 @@ function App() {
       <SquadDraft
         mode="solo"
         playerName={player.username}
+        ownedCharacters={player.ownedCharacters}
         onBackToMenu={() => setScreen('MENU')}
-        onStartDuel={(ids) => {
+        onStartDuel={(ids, difficulty = 'normal') => {
           setSoloDraftedIds(ids);
+          setSoloAiDifficulty(difficulty);
           setScreen('SOLO_DUEL');
         }}
       />
@@ -318,6 +433,7 @@ function App() {
     return (
       <DuelTable
         mode="solo"
+        aiDifficulty={soloAiDifficulty}
         playerCharIds={soloDraftedIds}
         playerProfile={player}
         onMatchRecorded={(updated) => setPlayer(updated)}
@@ -337,6 +453,7 @@ function App() {
         roomCode={pvpRoom.roomCode}
         playerName={player.username}
         opponentName={pvpRoom.opponentName}
+        ownedCharacters={player.ownedCharacters}
         pvpLocalReady={pvpDraft.localReady}
         pvpOpponentReady={pvpDraft.opponentReady}
         pvpOpponentCount={pvpDraft.opponentCount}

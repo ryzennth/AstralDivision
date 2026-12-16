@@ -1,4 +1,8 @@
-import { CHARACTERS, getCharacterById } from '../data/characters.js';
+import {
+  AVAILABLE_CHARACTERS,
+  CHARACTERS,
+  getCharacterById,
+} from '../data/characters.js';
 import {
   CARDS,
   CHAOS_CARDS,
@@ -64,13 +68,21 @@ export function createUnitState(charTemplate, side, slot) {
 }
 
 /**
- * Pilih 4 karakter acak & sisanya untuk AI.
+ * Pilih 4 karakter acak & sisanya untuk Enemy (hanya karakter isAvailable !== false).
  */
-export function pickRandomDraftIds() {
-  const shuffled = shuffleArray(CHARACTERS).map((c) => c.id);
+export function pickRandomDraftIds(allowedPlayerIds = null) {
+  const playerPool =
+    allowedPlayerIds && allowedPlayerIds.length >= 4
+      ? AVAILABLE_CHARACTERS.filter((c) => allowedPlayerIds.includes(c.id))
+      : AVAILABLE_CHARACTERS;
+  const shuffledPlayer = shuffleArray(playerPool).map((c) => c.id);
+  const playerIds = shuffledPlayer.slice(0, 4);
+  const aiPool = shuffleArray(
+    AVAILABLE_CHARACTERS.filter((c) => !playerIds.includes(c.id))
+  ).map((c) => c.id);
   return {
-    playerIds: shuffled.slice(0, 4),
-    aiIds: shuffled.slice(4, 8),
+    playerIds,
+    aiIds: aiPool.slice(0, 4),
   };
 }
 
@@ -107,14 +119,14 @@ export function drawFromSharedDeck(deck, discardPile, count) {
 /**
  * Inisialisasi match 4v4 baru dari daftar 4 ID karakter pemain.
  */
-export function createDuelState(playerCharIds) {
+export function createDuelState(playerCharIds, aiDifficulty = 'normal') {
   const validPlayerIds =
     playerCharIds && playerCharIds.length === 4
       ? playerCharIds
       : pickRandomDraftIds().playerIds;
 
   const aiCharIds = shuffleArray(
-    CHARACTERS.filter((c) => !validPlayerIds.includes(c.id))
+    AVAILABLE_CHARACTERS.filter((c) => !validPlayerIds.includes(c.id))
   )
     .slice(0, 4)
     .map((c) => c.id);
@@ -122,9 +134,15 @@ export function createDuelState(playerCharIds) {
   const playerUnits = validPlayerIds.map((id, idx) =>
     createUnitState(getCharacterById(id), 'player', idx)
   );
-  const aiUnits = aiCharIds.map((id, idx) =>
-    createUnitState(getCharacterById(id), 'ai', idx)
-  );
+  const aiUnits = aiCharIds.map((id, idx) => {
+    const unit = createUnitState(getCharacterById(id), 'ai', idx);
+    if (aiDifficulty === 'hard') {
+      unit.maxHp = Math.round(unit.maxHp * 1.15);
+      unit.hp = unit.maxHp;
+      unit.baseAtk = Math.round(unit.baseAtk * 1.15);
+    }
+    return unit;
+  });
 
   let deck = shuffleArray(buildActionDeck(2));
   let discardPile = [];
@@ -139,6 +157,7 @@ export function createDuelState(playerCharIds) {
 
   return {
     turn: 1,
+    aiDifficulty,
     phase: 'PLAYER_ACTION', // PLAYER_ACTION | AI_ACTION | CLASH | FINISHED
     winner: null,
     deck,
@@ -155,8 +174,8 @@ export function createDuelState(playerCharIds) {
     ai: {
       units: aiUnits,
       hand: aiDraw.drawn,
-      ap: MAX_AP_PER_TURN,
-      maxAp: MAX_AP_PER_TURN,
+      ap: aiDifficulty === 'hard' ? MAX_AP_PER_TURN + 1 : MAX_AP_PER_TURN,
+      maxAp: aiDifficulty === 'hard' ? MAX_AP_PER_TURN + 1 : MAX_AP_PER_TURN,
       bonusApNextTurn: 0,
       apPenaltyNextTurn: 0,
       usedFirstBuffDiscount: false,
@@ -166,7 +185,7 @@ export function createDuelState(playerCharIds) {
         id: `log-init-${uidSuffix()}`,
         turn: 1,
         tone: 'system',
-        text: 'Duel dimulai! Shared Chaos Deck dikocok. Giliran taktis Pemain (3 AP).',
+        text: `Duel dimulai${aiDifficulty === 'hard' ? ' (HARD MODE)' : ''}! Shared Action Deck dikocok. Giliran taktis Pemain (3 AP).`,
       },
     ],
   };
@@ -1980,11 +1999,12 @@ export function resolveEndTurnPhase(state) {
     next.activeTurn = 'HOST';
   }
 
-  const prepareSideForNewTurn = (sideState) => {
+  const prepareSideForNewTurn = (sideState, isHardAiSide = false) => {
+    const baseAp = isHardAiSide ? MAX_AP_PER_TURN + 1 : MAX_AP_PER_TURN;
     const rawAp =
-      MAX_AP_PER_TURN + sideState.bonusApNextTurn - sideState.apPenaltyNextTurn;
+      baseAp + sideState.bonusApNextTurn - sideState.apPenaltyNextTurn;
     sideState.ap = Math.max(0, rawAp);
-    sideState.maxAp = Math.max(MAX_AP_PER_TURN, sideState.ap);
+    sideState.maxAp = Math.max(baseAp, sideState.ap);
     sideState.bonusApNextTurn = 0;
     sideState.apPenaltyNextTurn = 0;
     sideState.usedFirstBuffDiscount = false;
@@ -2000,8 +2020,11 @@ export function resolveEndTurnPhase(state) {
     return newlyDrawnStartIdx;
   };
 
-  const playerNewStartIdx = prepareSideForNewTurn(next.player);
-  const aiNewStartIdx = prepareSideForNewTurn(next.ai);
+  const playerNewStartIdx = prepareSideForNewTurn(next.player, false);
+  const aiNewStartIdx = prepareSideForNewTurn(
+    next.ai,
+    next.mode !== 'pvp' && next.aiDifficulty === 'hard'
+  );
 
   // Atur kemunculan Chaos Card sesuai nomor ronde (R1: 0, R2: tepat 1, R3+: 2-3 dengan batas maks 3)
   let spawnedChaosCount = 0;
