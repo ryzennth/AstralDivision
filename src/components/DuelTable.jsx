@@ -26,6 +26,7 @@ import { ELEMENTS, getCharacterById } from '../data/characters.js';
 import { CARD_CATEGORIES } from '../data/cards.js';
 import FloatingCombatText from './FloatingCombatText.jsx';
 import UltimateCutIn, { ULTIMATE_CUTIN_DURATION_MS } from './UltimateCutIn.jsx';
+import ActionCard, { FannedCardBody } from './ActionCard.jsx';
 import { recordPlayerMatchResult } from '../lib/supabase.js';
 import { triggerHeavyHaptic } from '../utils/haptics.js';
 import {
@@ -191,6 +192,8 @@ function TacticalUnitCard({
       <FloatingCombatText popups={floatingPopups} />
 
       <div
+        data-unit-uid={unit.uid}
+        data-unit-side={side}
         onMouseEnter={() => {
           if (unit.alive) playCardHover();
         }}
@@ -445,127 +448,6 @@ function TacticalUnitCard({
   );
 }
 
-function TacticalHandCard({
-  card,
-  effectiveApCost,
-  canAfford,
-  isSelected,
-  disabled,
-  onSelect,
-  onDragStartCard,
-  onDragEndCard,
-}) {
-  const cat = CARD_CATEGORIES[card.category];
-  const isChaos = card.category === 'CHAOS';
-  const isDiscounted = effectiveApCost < card.apCost;
-  const Icon =
-    card.category === 'BUFF'
-      ? Shield
-      : card.category === 'DEBUFF'
-        ? Skull
-        : Sparkles;
-
-  return (
-    <div
-      draggable={!disabled && canAfford}
-      onDragStart={(e) => {
-        if (disabled || !canAfford) {
-          e.preventDefault();
-          return;
-        }
-        e.dataTransfer.setData('text/plain', card.instanceId);
-        e.dataTransfer.effectAllowed = 'move';
-        onDragStartCard?.(card);
-      }}
-      onDragEnd={() => onDragEndCard?.()}
-      onMouseEnter={() => {
-        if (!disabled && canAfford) playCardHover();
-      }}
-      onClick={() => {
-        if (!disabled && canAfford) onSelect?.(card);
-      }}
-      title={`${card.name} (${effectiveApCost} AP): ${card.desc}`}
-      className={`group relative min-h-[84px] w-full min-w-0 touch-manipulation select-none overflow-hidden rounded-lg border bg-[#111827] transition-transform duration-150 sm:min-h-[96px] lg:min-h-[146px] xl:min-h-[160px] ${
-        isChaos
-          ? 'border-amber-400/60'
-          : card.category === 'BUFF'
-            ? 'border-cyan-400/35'
-            : 'border-rose-400/40'
-      } ${
-        disabled || !canAfford
-          ? 'cursor-not-allowed opacity-45 grayscale-[40%]'
-          : 'cursor-pointer lg:cursor-grab lg:active:cursor-grabbing hover:-translate-y-1'
-      } ${
-        isSelected
-          ? '-translate-y-1.5 border-amber-400 ring-1 ring-amber-400/70'
-          : ''
-      }`}
-    >
-      <div className="relative flex h-full w-full flex-col justify-between gap-0.5 overflow-hidden p-1.5 lg:p-2">
-        {isChaos && (
-          <div
-            className={`holo-foil-sheen pointer-events-none absolute -inset-4 z-0 transition-opacity duration-300 ${
-              isSelected ? 'opacity-85' : 'opacity-25 group-hover:opacity-75'
-            }`}
-          />
-        )}
-
-        {/* Top Row: Category + AP */}
-        <div className="relative z-10 flex items-center justify-between gap-0.5">
-          <span
-            className={`inline-flex items-center gap-0.5 rounded-xs border px-1 py-0 font-mono text-[6.5px] font-bold uppercase lg:text-[8.5px] ${cat.badgeClass}`}
-          >
-            <Icon className="h-2.5 w-2.5" />
-            <span className="hidden lg:inline">
-              {card.category === 'CHAOS' ? 'CHAOS' : cat.name}
-            </span>
-          </span>
-          <span
-            className={`inline-flex items-center gap-0.5 rounded-xs px-1 py-0 font-display text-[8.5px] font-bold sm:text-[9.5px] lg:px-1.5 lg:text-[10.5px] ${
-              isDiscounted
-                ? 'bg-emerald-500/25 text-emerald-300 ring-1 ring-emerald-400/50'
-                : canAfford
-                  ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40'
-                  : 'bg-rose-950/80 text-rose-400 ring-1 ring-rose-500/40'
-            }`}
-          >
-            <Zap className="h-2 w-2 lg:h-2.5 lg:w-2.5" />
-            {effectiveApCost}
-          </span>
-        </div>
-
-        {/* Title */}
-        <h4
-          className={`relative z-10 line-clamp-2 font-display text-[9px] font-bold leading-tight sm:text-[10px] lg:text-[11px] ${
-            isChaos ? 'chaos-glitch-text text-fuchsia-100' : 'text-white'
-          }`}
-        >
-          {card.name}
-        </h4>
-
-        {/* Description (responsif line-clamp-3 agar tidak terpotong di mobile & desktop) */}
-        <p className="relative z-10 line-clamp-3 text-[8px] leading-tight text-slate-300 sm:text-[10px] sm:leading-tight lg:text-[10px] lg:leading-tight">
-          {card.desc}
-        </p>
-
-        {/* Footer */}
-        <div className="relative z-10 flex items-center justify-between border-t border-slate-800/80 pt-0.5 font-mono text-[6.5px] uppercase text-slate-400 lg:text-[8px]">
-          <span className="truncate">
-            {card.category === 'BUFF'
-              ? 'ALLY'
-              : card.category === 'DEBUFF'
-                ? 'FOE'
-                : card.effectKey === 'swap_hp_percent'
-                  ? 'SWAP'
-                  : 'ARENA'}
-          </span>
-          {isSelected && <span className="font-bold text-amber-300">●</span>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /**
  * Pemetaan perspektif tampilan lokal berdasarkan isHost (Host-Authoritative Perspective Flipping).
  */
@@ -655,8 +537,9 @@ export default function DuelTable({
     () => initialDuelState || createDuelState(playerCharIds, aiDifficulty)
   );
   const [selectedCardId, setSelectedCardId] = useState(null);
-  const [draggingCard, setDraggingCard] = useState(null);
-  const [isChaosZoneOver, setIsChaosZoneOver] = useState(false);
+  const [hoveredCardId, setHoveredCardId] = useState(null);
+  const [pointerDrag, setPointerDrag] = useState(null);
+  const [isHoveringDropZone, setIsHoveringDropZone] = useState(false);
 
   // Pending target states
   const [pendingUltimateCaster, setPendingUltimateCaster] = useState(null);
@@ -686,11 +569,14 @@ export default function DuelTable({
   const hostActionQueueRef = useRef(Promise.resolve());
   const pvpUpdateQueueRef = useRef(Promise.resolve());
   const lastInitialDuelStateRef = useRef(initialDuelState);
+  const tableDropZoneRef = useRef(null);
+  const pointerCleanupRef = useRef(null);
 
   useEffect(() => {
     return () => {
       runTokenRef.current += 1;
       if (guestTimeoutRef.current) clearTimeout(guestTimeoutRef.current);
+      pointerCleanupRef.current?.();
     };
   }, []);
 
@@ -755,7 +641,7 @@ export default function DuelTable({
   }, [rosterIdsKey]);
 
   const activeCard =
-    draggingCard ||
+    (pointerDrag?.isDragging ? pointerDrag.card : null) ||
     view.hand.find((c) => c.instanceId === selectedCardId) ||
     null;
 
@@ -1155,12 +1041,16 @@ export default function DuelTable({
     ) {
       setPendingSoulSwap({ cardInstanceId, allyUid: null });
       setSelectedCardId(null);
-      setDraggingCard(null);
+      setHoveredCardId(null);
+      setPointerDrag(null);
+      setIsHoveringDropZone(false);
       return;
     }
 
     setSelectedCardId(null);
-    setDraggingCard(null);
+    setHoveredCardId(null);
+    setPointerDrag(null);
+    setIsHoveringDropZone(false);
     setPendingSoulSwap(null);
 
     if (isPvp) {
@@ -1199,21 +1089,164 @@ export default function DuelTable({
     }
   };
 
-  const handleDropOnChaosZone = (e) => {
-    e.preventDefault();
-    setIsChaosZoneOver(false);
-    if (isPlayerBusy) return;
-    const cardInstanceId = e.dataTransfer.getData('text/plain');
-    const card = view.hand.find((c) => c.instanceId === cardInstanceId);
-    if (!card || card.category !== 'CHAOS') return;
-    handlePlayCard(cardInstanceId);
-  };
-
   const handleClickChaosZone = () => {
     if (isPlayerBusy || !selectedCardId) return;
     const card = view.hand.find((c) => c.instanceId === selectedCardId);
     if (!card || card.category !== 'CHAOS') return;
     handlePlayCard(selectedCardId);
+  };
+
+  const handlePlayCardRef = useRef(handlePlayCard);
+  handlePlayCardRef.current = handlePlayCard;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const isPlayerBusyRef = useRef(isPlayerBusy);
+  isPlayerBusyRef.current = isPlayerBusy;
+
+  const isInsideTableDropZone = (clientX, clientY) => {
+    const rect = tableDropZoneRef.current?.getBoundingClientRect();
+    if (!rect) return false;
+    const pad = 16;
+    return (
+      clientX >= rect.left - pad &&
+      clientX <= rect.right + pad &&
+      clientY >= rect.top - pad &&
+      clientY <= rect.bottom + pad
+    );
+  };
+
+  const handleCardPointerDown = (e, card) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const currView = viewRef.current;
+    const effCost = getEffectiveApCost(stateRef.current, currView.mySide, card);
+    const canUseCard = !isPlayerBusyRef.current && currView.ap >= effCost;
+
+    // Preview saat disentuh / ditahan pada layar sentuh maupun desktop
+    setHoveredCardId(card.instanceId);
+
+    if (!canUseCard) {
+      if (e.pointerType !== 'mouse') {
+        const clearDisabledPreview = () => {
+          setHoveredCardId((prev) => (prev === card.instanceId ? null : prev));
+          window.removeEventListener('pointerup', clearDisabledPreview);
+          window.removeEventListener('pointercancel', clearDisabledPreview);
+        };
+        window.addEventListener('pointerup', clearDisabledPreview);
+        window.addEventListener('pointercancel', clearDisabledPreview);
+      }
+      return;
+    }
+
+    pointerCleanupRef.current?.();
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const session = {
+      pointerId: e.pointerId,
+      card,
+      effCost,
+      startX: e.clientX,
+      startY: e.clientY,
+      width: rect.width,
+      height: rect.height,
+      isDragging: false,
+    };
+
+    const handleMove = (ev) => {
+      if (ev.pointerId !== session.pointerId) return;
+      const dist = Math.hypot(ev.clientX - session.startX, ev.clientY - session.startY);
+      if (!session.isDragging && dist > 8) {
+        session.isDragging = true;
+        playCardSelect();
+      }
+      if (session.isDragging) {
+        setPointerDrag({
+          card: session.card,
+          effectiveApCost: session.effCost,
+          x: ev.clientX,
+          y: ev.clientY,
+          width: session.width,
+          height: session.height,
+          isDragging: true,
+        });
+        setIsHoveringDropZone(isInsideTableDropZone(ev.clientX, ev.clientY));
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleEnd);
+      window.removeEventListener('pointercancel', handleEnd);
+      pointerCleanupRef.current = null;
+    };
+
+    const handleEnd = (ev) => {
+      if (ev.pointerId !== session.pointerId) return;
+      cleanup();
+      setPointerDrag(null);
+      setIsHoveringDropZone(false);
+
+      if (session.isDragging) {
+        setHoveredCardId(null);
+        if (isInsideTableDropZone(ev.clientX, ev.clientY)) {
+          if (session.card.category === 'CHAOS') {
+            handlePlayCardRef.current?.(session.card.instanceId);
+          } else {
+            // Tahan kartu di meja tengah dalam status Menunggu Target
+            setPendingUltimateCaster(null);
+            setPendingSoulSwap(null);
+            setSelectedCardId(session.card.instanceId);
+          }
+          return;
+        }
+
+        // Dukungan tambahan: lepas langsung tepat di atas unit target yang valid
+        const hitEls = document.elementsFromPoint(ev.clientX, ev.clientY);
+        const unitEl = hitEls.find((el) => el?.dataset?.unitUid);
+        if (unitEl) {
+          const targetUid = unitEl.dataset.unitUid;
+          const allUnits = [
+            ...viewRef.current.bottomTeam,
+            ...viewRef.current.topTeam,
+          ];
+          const unit = allUnits.find((u) => u.uid === targetUid);
+          if (unit && unit.alive) {
+            if (
+              session.card.category === 'BUFF' &&
+              unit.side === viewRef.current.mySide &&
+              unit.id !== 'gojo'
+            ) {
+              handlePlayCardRef.current?.(session.card.instanceId, { targetUid });
+              return;
+            }
+            if (
+              session.card.category === 'DEBUFF' &&
+              unit.side === viewRef.current.oppSide
+            ) {
+              handlePlayCardRef.current?.(session.card.instanceId, { targetUid });
+              return;
+            }
+          }
+        }
+        // Jika dilepas di luar meja & bukan target valid -> kembali mulus ke kipas
+        return;
+      }
+
+      // Tap / Klik singkat (tanpa drag): toggle held targeting mode di meja tengah
+      if (ev.pointerType !== 'mouse') {
+        setHoveredCardId(null);
+      }
+      playCardSelect();
+      setPendingUltimateCaster(null);
+      setPendingSoulSwap(null);
+      setSelectedCardId((prev) =>
+        prev === session.card.instanceId ? null : session.card.instanceId
+      );
+    };
+
+    pointerCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleEnd);
+    window.addEventListener('pointercancel', handleEnd);
   };
 
   const executePlayerUltimateWithCutin = async (casterUnit, targetUid) => {
@@ -2022,23 +2055,20 @@ export default function DuelTable({
             </div>
           )}
 
-          {/* Center Action Stage (order-3 flex-1 min-h-0 on mobile, middle of col-2 on desktop) */}
-          <div className="order-3 flex min-h-0 flex-1 flex-col justify-between gap-1.5 rounded-lg border border-slate-800/90 bg-[#090d16]/75 p-1.5 backdrop-blur-md sm:p-2 lg:order-none lg:gap-2 lg:rounded-xl lg:p-3">
-            {/* Chaos Drop Zone + Played Card Showcase + Clash Stage */}
+          {/* Center Table Play Zone (order-3 flex-1 min-h-0 on mobile, middle of col-2 on desktop) */}
+          <div className="order-3 flex min-h-[112px] flex-1 flex-col justify-between gap-2 rounded-xl border border-white/10 bg-[#0D1321] p-2 sm:p-2.5 lg:order-none lg:p-3">
+            {/* Table Surface / Center Drop Zone */}
             <div
-              onMouseEnter={() => {
-                if (!isPlayerBusy && isChaosActive) playCardHover();
-              }}
-              onDragOver={(e) => {
-                if (isPlayerBusy || !isChaosActive) return;
-                e.preventDefault();
-                setIsChaosZoneOver(true);
-              }}
-              onDragLeave={() => setIsChaosZoneOver(false)}
-              onDrop={handleDropOnChaosZone}
+              ref={tableDropZoneRef}
               onClick={handleClickChaosZone}
-              className={`relative flex min-h-0 flex-1 touch-manipulation flex-col items-center justify-center rounded-md border-2 border-dashed p-1.5 text-center transition-all sm:p-2 lg:rounded-lg lg:p-3 ${
-                isDragOverChaos(isChaosZoneOver, isChaosActive, isPlayerBusy)
+              className={`relative flex min-h-0 flex-1 touch-manipulation flex-col items-center justify-center rounded-lg border-2 border-dashed p-2 text-center transition-all duration-150 lg:p-4 ${
+                getCenterDropZoneClass({
+                  isDragging: Boolean(pointerDrag?.isDragging),
+                  isHoveringDropZone,
+                  isChaosCard: activeCard?.category === 'CHAOS',
+                  hasHeldCard: Boolean(selectedCardId && activeCard),
+                  isPlayerBusy,
+                })
               }`}
             >
               {clashLabel ? (
@@ -2048,12 +2078,30 @@ export default function DuelTable({
                     {clashLabel}
                   </p>
                 </div>
+              ) : pointerDrag?.isDragging ? (
+                <div className="pointer-events-none flex flex-col items-center gap-1">
+                  <Sparkles
+                    className={`h-6 w-6 lg:h-8 lg:w-8 ${
+                      isHoveringDropZone ? 'animate-pulse text-amber-300' : 'text-cyan-300'
+                    }`}
+                  />
+                  <p className="font-display text-xs font-extrabold uppercase tracking-wider text-white sm:text-sm">
+                    {pointerDrag.card.category === 'CHAOS'
+                      ? `Lepas di Meja: Aktifkan ${pointerDrag.card.name}`
+                      : `Lepas di Meja: Pilih Target ${pointerDrag.card.name}`}
+                  </p>
+                  <p className="font-mono text-[10px] text-cyan-200">
+                    {isHoveringDropZone
+                      ? 'Siap dilepaskan di Table Play Zone!'
+                      : 'Seret masuk ke area meja tengah'}
+                  </p>
+                </div>
               ) : pendingSoulSwap ? (
-                <div className="w-full max-w-sm space-y-1.5 rounded-md border border-fuchsia-400/50 bg-fuchsia-950/45 p-2 lg:p-2.5">
-                  <p className="font-display text-[11px] font-bold text-fuchsia-200 lg:text-xs">
+                <div className="w-full max-w-sm space-y-1.5 rounded-lg border border-amber-400/50 bg-[#111827] p-2.5">
+                  <p className="font-display text-[11px] font-bold text-amber-200 lg:text-xs">
                     {!pendingSoulSwap.allyUid
-                      ? 'Soul Swap (1/2): Tap 1 Karaktermu'
-                      : 'Soul Swap (2/2): Tap 1 Lawan'}
+                      ? 'Soul Swap (1/2): Ketuk 1 Karaktermu'
+                      : 'Soul Swap (2/2): Ketuk 1 Lawan'}
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-1.5">
                     <button
@@ -2062,7 +2110,7 @@ export default function DuelTable({
                         e.stopPropagation();
                         handleQuickRandomSoulSwap();
                       }}
-                      className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded bg-fuchsia-500/30 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-fuchsia-500/50 lg:text-[11px]"
+                      className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded bg-cyan-500/20 px-2.5 py-1 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/35 lg:text-[11px]"
                     >
                       <Shuffle className="h-3 w-3" /> Acak
                     </button>
@@ -2072,16 +2120,16 @@ export default function DuelTable({
                         e.stopPropagation();
                         setPendingSoulSwap(null);
                       }}
-                      className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded bg-slate-800 px-2.5 py-1 text-[10px] font-semibold text-slate-300 hover:bg-slate-700 lg:text-[11px]"
+                      className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border border-white/10 bg-[#0A0E17] px-2.5 py-1 text-[10px] font-semibold text-slate-300 hover:text-white lg:text-[11px]"
                     >
                       <X className="h-3 w-3" /> Batal
                     </button>
                   </div>
                 </div>
               ) : pendingUltimateCaster ? (
-                <div className="flex w-full max-w-sm flex-col items-center gap-1.5 rounded-md border border-amber-400/60 bg-amber-950/35 p-2">
+                <div className="flex w-full max-w-sm flex-col items-center gap-1.5 rounded-lg border border-amber-400/50 bg-[#111827] p-2.5">
                   <p className="font-display text-[11px] font-bold text-amber-200 lg:text-xs">
-                    Tap 1 Lawan untuk{' '}
+                    Ketuk 1 Lawan untuk{' '}
                     <span className="text-white">{pendingUltimateCaster.ultimate.name}</span>
                   </p>
                   <button
@@ -2090,34 +2138,68 @@ export default function DuelTable({
                       e.stopPropagation();
                       setPendingUltimateCaster(null);
                     }}
-                    className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded bg-slate-800 px-2.5 py-1 text-[10px] font-semibold text-slate-300 hover:bg-slate-700 lg:text-[11px]"
+                    className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border border-white/10 bg-[#0A0E17] px-2.5 py-1 text-[10px] font-semibold text-slate-300 hover:text-white lg:text-[11px]"
                   >
                     <X className="h-3 w-3" /> Batal
                   </button>
                 </div>
-              ) : isChaosActive ? (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleClickChaosZone();
-                  }}
-                  className="clip-tag-chamfer inline-flex touch-manipulation cursor-pointer items-center gap-1.5 bg-gradient-to-r from-fuchsia-600 via-purple-500 to-cyan-500 px-3.5 py-2 font-display text-[11px] font-bold uppercase tracking-wider text-white shadow-[0_0_24px_rgba(217,70,239,0.6)] transition hover:brightness-110 active:scale-95 lg:px-4 lg:text-sm"
+              ) : selectedCardId && activeCard ? (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex w-full max-w-md flex-col items-center gap-1.5 rounded-lg border border-cyan-400/45 bg-[#111827] p-2.5 shadow-xl sm:p-3"
                 >
-                  <Sparkles className="h-4 w-4 animate-spin" />
-                  <span className="truncate">Activate Chaos: {activeCard?.name}</span>
-                </button>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span
+                      className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                        CARD_CATEGORIES[activeCard.category].badgeClass
+                      }`}
+                    >
+                      {activeCard.category === 'CHAOS'
+                        ? 'CHAOS READY'
+                        : 'MENUNGGU TARGET'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCardId(null)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-white/15 bg-[#0A0E17] px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300 hover:border-rose-400/50 hover:text-rose-200"
+                    >
+                      <X className="h-3 w-3" /> Batal
+                    </button>
+                  </div>
+                  <p className="font-display text-xs font-extrabold text-white sm:text-sm">
+                    {activeCard.name}
+                  </p>
+                  <p className="line-clamp-2 text-[10px] text-slate-300 sm:text-xs">
+                    {activeCard.desc}
+                  </p>
+                  {isChaosActive ? (
+                    <button
+                      type="button"
+                      onClick={handleClickChaosZone}
+                      className="mt-0.5 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-amber-400 px-3.5 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-300"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Aktifkan Chaos Card
+                    </button>
+                  ) : (
+                    <p className="font-mono text-[10px] font-bold text-cyan-300">
+                      {isBuffActive
+                        ? 'Ketuk 1 Unit Timmu yang disorot!'
+                        : 'Ketuk 1 Unit Lawan yang disorot!'}
+                    </p>
+                  )}
+                </div>
               ) : activeStageShowcase ? (
                 <div
-                  className={`w-full max-w-md space-y-0.5 rounded-md border p-1.5 sm:p-2 lg:space-y-1 lg:p-3 ${
+                  className={`w-full max-w-md space-y-0.5 rounded-lg border p-2 lg:space-y-1 lg:p-3 ${
                     aiShowcase
-                      ? 'border-rose-500/45 bg-rose-950/50'
-                      : 'border-sky-500/45 bg-sky-950/45'
+                      ? 'border-rose-500/40 bg-rose-950/35'
+                      : 'border-cyan-500/40 bg-cyan-950/30'
                   }`}
                 >
                   <p
                     className={`font-mono text-[8.5px] font-extrabold uppercase tracking-[0.18em] lg:text-[10px] ${
-                      aiShowcase ? 'text-rose-300' : 'text-sky-300'
+                      aiShowcase ? 'text-rose-300' : 'text-cyan-300'
                     }`}
                   >
                     {aiShowcase
@@ -2132,84 +2214,39 @@ export default function DuelTable({
                   </p>
                 </div>
               ) : (
-                <div className="flex flex-col items-center gap-0.5 lg:gap-1">
-                  <Sparkles className="h-4 w-4 text-fuchsia-400/75 lg:h-6 lg:w-6" />
-                  <p className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-fuchsia-200 lg:text-xs lg:tracking-[0.22em]">
-                    Chaos Drop Zone
+                <div className="flex flex-col items-center gap-1">
+                  <Sparkles className="h-4 w-4 text-cyan-400/75 lg:h-6 lg:w-6" />
+                  <p className="font-display text-[10px] font-bold uppercase tracking-[0.18em] text-slate-200 lg:text-xs">
+                    Table Play Zone
                   </p>
-                  <p className="font-mono text-[9.5px] text-slate-400 lg:text-[10px]">
-                    {selectedCardId
-                      ? isBuffActive
-                        ? 'Tap karaktermu untuk Buff!'
-                        : isDebuffActive
-                          ? 'Tap karakter lawan untuk Debuff!'
-                          : 'Tap zona ini untuk mengaktifkan Chaos!'
-                      : 'Drag atau tap kartu di Deck bawah, lalu tap target.'}
+                  <p className="font-mono text-[9.5px] text-slate-400 lg:text-[10.5px]">
+                    Seret kartu dari kipas ke meja tengah untuk memainkannya.
                   </p>
                 </div>
               )}
             </div>
-
-            {/* Tombol Besar [EXECUTE CLASH / END TURN] */}
-            <button
-              type="button"
-              disabled={isPlayerBusy}
-              onMouseEnter={() => {
-                if (!isPlayerBusy) playMenuHover();
-              }}
-              onClick={handleExecuteTurnAndClash}
-              className={`flex w-full shrink-0 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-display text-[11px] font-extrabold uppercase tracking-wider transition sm:py-2.5 lg:gap-2 lg:px-4 lg:py-3 lg:text-sm ${
-                isPlayerBusy
-                  ? 'cursor-not-allowed border border-white/10 bg-[#0A0E17] text-slate-500'
-                  : 'cursor-pointer bg-cyan-500 text-slate-950 hover:bg-cyan-400 active:scale-[0.99]'
-              }`}
-            >
-              <Swords className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" />
-              {isAwaitingHost ? (
-                <span>Awaiting Host...</span>
-              ) : isWaitingForOpponent ? (
-                <span>Menunggu Lawan...</span>
-              ) : (
-                <span>Execute Clash / End Turn</span>
-              )}
-            </button>
           </div>
 
-          {/* Bagian Bawah: DECK / Hand (order-6 full-width 5 cards on mobile, bottom of col-2 on desktop) */}
+          {/* Bagian Bawah 1: Fanned Card Hand (order-6 pada mobile, di atas tombol End Turn) */}
           <div
             aria-label="Player Hand Fan"
-            className="order-6 relative shrink-0 rounded-lg border border-slate-800/85 bg-[#080c15]/90 p-1 lg:order-none lg:p-2"
+            className="order-6 relative shrink-0 overflow-visible rounded-xl border border-white/10 bg-[#0A0E17]/95 px-2 pb-1.5 pt-2 lg:order-none lg:px-3 lg:pb-2 lg:pt-2.5"
           >
             <div className="mb-1 flex items-center justify-between gap-1 px-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider text-slate-400 lg:text-[10px]">
-              <span>DECK ({view.hand.length})</span>
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate font-normal text-slate-400">
-                  {isWaitingForOpponent
-                    ? `Menunggu ${opponentName}...`
-                    : selectedCardId
-                      ? isBuffActive
-                        ? 'Tap karaktermu'
-                        : isDebuffActive
-                          ? 'Tap musuh'
-                          : 'Tap Chaos Zone'
-                      : 'Tap / Drag kartu'}
-                </span>
-                {selectedCardId && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCardId(null)}
-                    className="shrink-0 cursor-pointer text-amber-300 hover:underline"
-                  >
-                    Batal
-                  </button>
-                )}
-              </div>
+              <span>KIPAS KARTU ({view.hand.length})</span>
+              <span className="truncate font-normal text-slate-400">
+                {isWaitingForOpponent
+                  ? `Menunggu ${opponentName}...`
+                  : selectedCardId
+                    ? 'Pilih target di arena atau Batal'
+                    : 'Sentuh untuk pratinjau • Seret ke meja tengah'}
+              </span>
             </div>
 
-            <div className="relative">
+            <div className="relative overflow-visible">
               {isWaitingForOpponent && (
-                <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-md bg-slate-950/70 backdrop-blur-[1px]">
-                  <span className="clip-tag-chamfer inline-flex items-center gap-1.5 border border-rose-400/60 bg-rose-950/90 px-3 py-1 font-mono text-[9.5px] font-bold uppercase tracking-widest text-rose-200 lg:text-xs">
+                <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-lg bg-[#0A0E17]/75 backdrop-blur-[1px]">
+                  <span className="inline-flex items-center gap-1.5 rounded border border-rose-400/50 bg-rose-950/90 px-3 py-1 font-mono text-[9.5px] font-bold uppercase tracking-widest text-rose-200 lg:text-xs">
                     <Lock className="h-3 w-3" />
                     MENUNGGU LAWAN...
                   </span>
@@ -2217,36 +2254,39 @@ export default function DuelTable({
               )}
 
               {view.hand.length === 0 ? (
-                <div className="flex min-h-[84px] items-center justify-center rounded-md border border-dashed border-slate-800 text-[10px] text-slate-500 sm:min-h-[96px] lg:min-h-[146px] xl:min-h-[160px]">
+                <div className="flex min-h-[112px] items-center justify-center rounded-lg border border-dashed border-white/10 text-[10px] text-slate-500 sm:min-h-[144px] lg:min-h-[164px]">
                   Tidak ada kartu tersisa pada giliran ini.
                 </div>
               ) : (
-                <div className="grid grid-cols-5 gap-1 sm:gap-1.5 lg:gap-2">
-                  {view.hand.map((card) => {
+                <div className="flex min-h-[118px] items-end justify-center overflow-visible pb-2 pt-2 sm:min-h-[152px] lg:min-h-[172px]">
+                  {view.hand.map((card, index) => {
                     const effCost = getEffectiveApCost(gameState, view.mySide, card);
                     const canAfford = view.ap >= effCost;
                     const isSelected = selectedCardId === card.instanceId;
+                    const isHovered = hoveredCardId === card.instanceId;
+                    const isBeingDragged =
+                      Boolean(pointerDrag?.isDragging) &&
+                      pointerDrag?.card?.instanceId === card.instanceId;
 
                     return (
-                      <TacticalHandCard
+                      <ActionCard
                         key={card.instanceId}
                         card={card}
                         effectiveApCost={effCost}
                         canAfford={canAfford}
                         isSelected={isSelected}
+                        isHovered={isHovered}
+                        isBeingDragged={isBeingDragged}
+                        index={index}
+                        total={view.hand.length}
                         disabled={isPlayerBusy}
-                        onSelect={(c) => {
-                          playCardSelect();
-                          setSelectedCardId((prev) =>
-                            prev === c.instanceId ? null : c.instanceId
-                          );
-                        }}
-                        onDragStartCard={(c) => {
-                          playCardSelect();
-                          setDraggingCard(c);
-                          setSelectedCardId(c.instanceId);
-                        }}
-                        onDragEndCard={() => setDraggingCard(null)}
+                        onPointerDownCard={handleCardPointerDown}
+                        onHoverStart={(c) => setHoveredCardId(c.instanceId)}
+                        onHoverEnd={(c) =>
+                          setHoveredCardId((prev) =>
+                            prev === c.instanceId ? null : prev
+                          )
+                        }
                       />
                     );
                   })}
@@ -2254,6 +2294,30 @@ export default function DuelTable({
               )}
             </div>
           </div>
+
+          {/* Bagian Bawah 2: Tombol End Turn tepat di bawah susunan kipas kartu */}
+          <button
+            type="button"
+            disabled={isPlayerBusy}
+            onMouseEnter={() => {
+              if (!isPlayerBusy) playMenuHover();
+            }}
+            onClick={handleExecuteTurnAndClash}
+            className={`order-7 flex min-h-[44px] w-full shrink-0 touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-display text-xs font-extrabold uppercase tracking-wider transition sm:py-3 sm:text-sm lg:order-none ${
+              isPlayerBusy
+                ? 'cursor-not-allowed border border-white/10 bg-[#111827] text-slate-500'
+                : 'cursor-pointer bg-cyan-500 text-slate-950 hover:bg-cyan-400 active:scale-[0.99]'
+            }`}
+          >
+            <Swords className="h-4 w-4 shrink-0" />
+            {isAwaitingHost ? (
+              <span>Awaiting Host...</span>
+            ) : isWaitingForOpponent ? (
+              <span>Menunggu Lawan...</span>
+            ) : (
+              <span>Execute Clash / End Turn</span>
+            )}
+          </button>
         </section>
 
         {/* 3. KOLOM KANAN (DESKTOP lg+) / BARIS 2 ENEMY SQUAD (MOBILE <lg) */}
@@ -2331,19 +2395,51 @@ export default function DuelTable({
           </div>
         </section>
       </main>
+
+      {/* Floating Card Ghost saat Pointer/Touch Dragging */}
+      {pointerDrag?.isDragging && (
+        <div
+          className="pointer-events-none fixed left-0 top-0 z-[60]"
+          style={{
+            width: pointerDrag.width,
+            height: pointerDrag.height,
+            transform: `translate3d(${pointerDrag.x - pointerDrag.width / 2}px, ${pointerDrag.y - pointerDrag.height / 2}px, 0) scale(1.06)`,
+          }}
+        >
+          <FannedCardBody
+            card={pointerDrag.card}
+            effectiveApCost={pointerDrag.effectiveApCost}
+            canAfford
+            isFloatingGhost
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-function isDragOverChaos(isChaosZoneOver, isChaosActive, isPlayerBusy) {
+function getCenterDropZoneClass({
+  isDragging,
+  isHoveringDropZone,
+  isChaosCard,
+  hasHeldCard,
+  isPlayerBusy,
+}) {
   if (isPlayerBusy) {
     return 'border-white/5 bg-[#0A0E17]/60';
   }
-  if (isChaosZoneOver && isChaosActive) {
-    return 'border-amber-400 bg-[#182030] ring-2 ring-amber-400/50 scale-[1.01] cursor-pointer';
+  if (isDragging && isHoveringDropZone) {
+    return isChaosCard
+      ? 'border-amber-400 bg-amber-950/25 ring-2 ring-amber-400/50 scale-[1.01]'
+      : 'border-cyan-400 bg-cyan-950/30 ring-2 ring-cyan-400/50 scale-[1.01]';
   }
-  if (isChaosActive) {
-    return 'border-cyan-400/60 bg-[#111827] cursor-pointer ring-1 ring-cyan-400/30';
+  if (isDragging) {
+    return 'border-cyan-400/65 bg-cyan-950/15 animate-pulse';
   }
-  return 'border-white/10 bg-[#0A0E17]/60';
+  if (hasHeldCard) {
+    return isChaosCard
+      ? 'border-amber-400/60 bg-[#111827] cursor-pointer'
+      : 'border-cyan-400/50 bg-[#111827]';
+  }
+  return 'border-white/10 bg-[#0A0E17]/75';
 }
