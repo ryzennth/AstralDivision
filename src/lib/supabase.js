@@ -321,31 +321,12 @@ export async function loginPlayer(username, password) {
 
   let { data, error } = await supabase
     .from('players')
-    .select(`password, ${V14_SELECT_COLUMNS}`)
+    .select('*')
     .eq('username', cleanUser)
     .maybeSingle();
 
-  if (error && isMissingColumnError(error)) {
-    const v12Res = await supabase
-      .from('players')
-      .select(`password, ${V12_SELECT_COLUMNS}`)
-      .eq('username', cleanUser)
-      .maybeSingle();
-    data = v12Res.data;
-    error = v12Res.error;
-  }
-
-  if (error && isMissingColumnError(error)) {
-    const fallbackRes = await supabase
-      .from('players')
-      .select(`password, ${BASE_SELECT_COLUMNS}`)
-      .eq('username', cleanUser)
-      .maybeSingle();
-    data = fallbackRes.data;
-    error = fallbackRes.error;
-  }
-
   if (error) {
+    console.error('[Supabase] loginPlayer error:', error);
     return { ok: false, error: formatSupabaseError(error) };
   }
   if (!data || data.password !== passwordHash) {
@@ -363,89 +344,134 @@ export async function loginPlayer(username, password) {
 export async function fetchPlayerProfile(playerId) {
   if (!isSupabaseConfigured || !playerId) return null;
 
-  let { data, error } = await supabase
+  const { data, error } = await supabase
     .from('players')
-    .select(V14_SELECT_COLUMNS)
+    .select('*')
     .eq('id', playerId)
     .maybeSingle();
 
-  if (error && isMissingColumnError(error)) {
-    const v12Res = await supabase
-      .from('players')
-      .select(V12_SELECT_COLUMNS)
-      .eq('id', playerId)
-      .maybeSingle();
-    data = v12Res.data;
-    error = v12Res.error;
+  if (error) {
+    console.error('[Supabase] fetchPlayerProfile error:', error);
+    return null;
   }
-
-  if (error && isMissingColumnError(error)) {
-    const fallbackRes = await supabase
-      .from('players')
-      .select(BASE_SELECT_COLUMNS)
-      .eq('id', playerId)
-      .maybeSingle();
-    data = fallbackRes.data;
-    error = fallbackRes.error;
-  }
-
-  if (error || !data) return null;
+  if (!data) return null;
   const built = buildPlayerObject(data);
   return savePlayerSession(built);
 }
 
 /**
- * Ambil profil publik teman berdasarkan username untuk mode View-Only di ProfileModal.
+ * Ambil data profil publik terbaru pemain lain langsung dari Supabase berdasarkan username.
+ * Selalu mengambil kolom lengkap (*) termasuk showcase_characters, equipped_skins, profile_avatar, profile_banner.
  */
 export async function fetchPublicPlayerProfile(username) {
   if (!isSupabaseConfigured || !username) {
     return { ok: false, error: supabaseConfigError || 'Username tidak valid.' };
   }
 
+  const cleanUsername = String(username).trim();
   let { data, error } = await supabase
     .from('players')
-    .select(V14_SELECT_COLUMNS)
-    .eq('username', username)
+    .select('*')
+    .eq('username', cleanUsername)
     .maybeSingle();
 
-  if (error && isMissingColumnError(error)) {
-    const v12Res = await supabase
+  if (!error && !data) {
+    const ciRes = await supabase
       .from('players')
-      .select(V12_SELECT_COLUMNS)
-      .eq('username', username)
+      .select('*')
+      .ilike('username', cleanUsername)
+      .limit(1)
       .maybeSingle();
-    data = v12Res.data;
-    error = v12Res.error;
-  }
-
-  if (error && isMissingColumnError(error)) {
-    const baseRes = await supabase
-      .from('players')
-      .select(BASE_SELECT_COLUMNS)
-      .eq('username', username)
-      .maybeSingle();
-    data = baseRes.data;
-    error = baseRes.error;
+    data = ciRes.data;
+    error = ciRes.error;
   }
 
   if (error) {
+    console.error('[Supabase] fetchPublicPlayerProfile error:', error);
     return { ok: false, error: formatSupabaseError(error) };
   }
   if (!data) {
     return { ok: false, error: 'Profil pemain tidak ditemukan.' };
   }
 
-  const normalized = normalizeProgression(data);
+  const { password: _omittedPassword, ...publicRow } = data;
+  const rawEquipped =
+    publicRow.equipped_skins && typeof publicRow.equipped_skins === 'object'
+      ? publicRow.equipped_skins
+      : {};
+  const rawOwnedChars = Array.isArray(publicRow.owned_characters)
+    ? publicRow.owned_characters
+    : [];
+  const rawShowcaseChars = Array.isArray(publicRow.showcase_characters)
+    ? publicRow.showcase_characters
+    : [];
+  const normalized = normalizeProgression({
+    ...publicRow,
+    owned_characters: Array.from(new Set([...rawOwnedChars, ...rawShowcaseChars])),
+    // Jika row memiliki equipped_skins tapi owned_skins null/kosong, pastikan skin terpasang tetap terbaca
+    owned_skins:
+      Array.isArray(publicRow.owned_skins) && publicRow.owned_skins.length > 0
+        ? publicRow.owned_skins
+        : Object.values(rawEquipped),
+  });
+
   return {
     ok: true,
     profile: {
-      id: data.id,
-      username: data.username,
-      wins: Number(data.wins || 0),
-      losses: Number(data.losses || 0),
+      id: publicRow.id,
+      username: publicRow.username,
+      wins: Number(publicRow.wins || 0),
+      losses: Number(publicRow.losses || 0),
       ...normalized,
     },
   };
+}
+
+/**
+ * Simpan langsung showcase_characters, profile_avatar, profile_banner, dan equipped_skins ke tabel players berdasarkan username.
+ */
+export async function updatePlayerCosmeticsByUsername(username, progression) {
+  const cleanUsername = String(username || '').trim();
+  const normProg = normalizeProgression(progression);
+  if (!isSupabaseConfigured || !cleanUsername) {
+    return { ok: false, error: supabaseConfigError || 'Username tidak valid.' };
+  }
+
+  const coreCosmeticPayload = {
+    showcase_characters: normProg.showcaseCharacters,
+    profile_avatar: normProg.profileAvatar,
+    profile_banner: normProg.profileBanner,
+    equipped_skins: normProg.equippedSkins,
+  };
+
+  let { data, error } = await supabase
+    .from('players')
+    .update({
+      ...coreCosmeticPayload,
+      owned_skins: normProg.ownedSkins,
+    })
+    .eq('username', cleanUsername)
+    .select('*')
+    .maybeSingle();
+
+  if (error && isMissingColumnError(error)) {
+    console.error('[Supabase] Gagal update kosmetik penuh (coba 4 kolom inti):', error);
+    const retryRes = await supabase
+      .from('players')
+      .update(coreCosmeticPayload)
+      .eq('username', cleanUsername)
+      .select('*')
+      .maybeSingle();
+    data = retryRes.data;
+    error = retryRes.error;
+  }
+
+  if (error) {
+    console.error('[Supabase] Gagal update profil/showcase/skin:', error);
+    return { ok: false, error: formatSupabaseError(error) };
+  }
+
+  return { ok: true, row: data };
 }
 
 /**
@@ -475,29 +501,44 @@ export async function savePlayerProgression(playerOrId, nextProgression) {
     return localUpdated;
   }
 
+  const fullPayload = progressionToDbPayload(normProg);
   let { data, error } = await supabase
     .from('players')
-    .update(progressionToDbPayload(normProg))
+    .update(fullPayload)
     .eq('id', playerId)
-    .select(V14_SELECT_COLUMNS)
+    .select('*')
     .single();
 
   if (error && isMissingColumnError(error)) {
+    console.error('[Supabase] Gagal sync kolom V14 penuh (fallback tanpa kolom baru):', error);
+    const { team_presets: _omitPresets, ...v14WithoutPresets } = fullPayload;
+    const v14BaseRes = await supabase
+      .from('players')
+      .update(v14WithoutPresets)
+      .eq('id', playerId)
+      .select('*')
+      .single();
+    data = v14BaseRes.data;
+    error = v14BaseRes.error;
+  }
+
+  if (error && isMissingColumnError(error)) {
+    console.error('[Supabase] Gagal sync kolom V14 (fallback ke V12 + kosmetik):', error);
     const v12Res = await supabase
       .from('players')
       .update(progressionToV12Payload(normProg))
       .eq('id', playerId)
-      .select(V12_SELECT_COLUMNS)
+      .select('*')
       .single();
     data = v12Res.data;
     error = v12Res.error;
+    if (basePlayer.username) {
+      await updatePlayerCosmeticsByUsername(basePlayer.username, normProg);
+    }
   }
 
   if (error) {
-    if (isMissingColumnError(error)) {
-      return localUpdated;
-    }
-    console.warn('[Supabase] Gagal sync progres:', error.message);
+    console.error('[Supabase] Gagal sync progres:', error);
     return localUpdated;
   }
 

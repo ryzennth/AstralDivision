@@ -26,6 +26,7 @@ import {
   subscribeToDuelInvites,
   subscribeToFriendMessages,
   subscribeToFriendships,
+  updatePlayerCosmeticsByUsername,
 } from './lib/supabase.js';
 import {
   buySkinWithPrisms,
@@ -520,6 +521,9 @@ function App() {
     const res = toggleEquipSkin(player, skinId);
     if (!res.ok) return res;
     persistProgression(res.nextProgression);
+    if (player?.username) {
+      updatePlayerCosmeticsByUsername(player.username, res.nextProgression);
+    }
     return res;
   };
 
@@ -527,6 +531,9 @@ function App() {
     const res = selectCharacterSkin(player, characterId, skinId);
     if (!res.ok) return res;
     persistProgression(res.nextProgression);
+    if (player?.username) {
+      updatePlayerCosmeticsByUsername(player.username, res.nextProgression);
+    }
     return res;
   };
 
@@ -541,6 +548,9 @@ function App() {
     const res = updatePlayerProfileCustomization(player, customization);
     if (!res.ok) return;
     persistProgression(res.nextProgression);
+    if (player?.username) {
+      updatePlayerCosmeticsByUsername(player.username, res.nextProgression);
+    }
   };
 
   const handleOpenOwnProfile = () => {

@@ -774,6 +774,21 @@ export default function FriendsModal({
                         </p>
                       </div>
 
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onMouseEnter={playMenuHover}
+                          onClick={() => {
+                            playCardSelect();
+                            onViewProfile?.(p.username);
+                          }}
+                          title="Lihat Profil & Pajangan Pemain"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-[#0A0E17] px-2.5 py-1.5 font-display text-xs font-bold text-slate-200 transition hover:border-amber-400/50 hover:text-amber-200"
+                        >
+                          <User className="h-3.5 w-3.5 text-amber-300" />
+                          <span>Profil</span>
+                        </button>
+
                       {isFriend ? (
                         <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 font-mono text-[11px] font-bold text-emerald-300">
                           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -809,6 +824,7 @@ export default function FriendsModal({
                           Add Friend
                         </button>
                       )}
+                      </div>
                     </div>
                   );
                 })}
