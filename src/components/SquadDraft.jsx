@@ -76,7 +76,7 @@ export default function SquadDraft({
   const isReady = selectedIds.length === 4;
 
   return (
-    <div className="cyber-duel-bg flex h-[100dvh] flex-col overflow-hidden px-3 py-2.5 text-[#ECEEF2] sm:px-5 sm:py-4">
+    <div className="cyber-duel-bg roster-no-select select-none flex h-[100dvh] flex-col overflow-hidden px-3 py-2.5 text-[#ECEEF2] sm:px-5 sm:py-4">
       <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-2.5">
         <header className="flex shrink-0 flex-col gap-2.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4">
           <div className="min-w-0">

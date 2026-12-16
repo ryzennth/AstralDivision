@@ -54,6 +54,8 @@ export default function CharacterArt({
     <img
       src={activeSrc}
       alt={alt}
+      draggable={false}
+      onDragStart={(e) => e.preventDefault()}
       onError={() => {
         if (stage === 'primary' && fallbackSrc && fallbackSrc !== src) {
           setStage('fallback');
@@ -61,7 +63,7 @@ export default function CharacterArt({
           setStage('placeholder');
         }
       }}
-      className={className}
+      className={`select-none ${className}`}
     />
   );
 }

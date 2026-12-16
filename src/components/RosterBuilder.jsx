@@ -62,8 +62,17 @@ export default function RosterBuilder({
   const [pointerDrag, setPointerDrag] = useState(null);
   const [hoveredSlotIdx, setHoveredSlotIdx] = useState(null);
   const pointerCleanupRef = useRef(null);
+  const suppressNextClickRef = useRef(false);
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
+
+  const clearBrowserSelection = () => {
+    try {
+      window.getSelection()?.removeAllRanges();
+    } catch {
+      // ignore if unsupported
+    }
+  };
 
   useEffect(() => {
     const incoming = (selectedIds || []).filter(Boolean);
@@ -112,23 +121,78 @@ export default function RosterBuilder({
     return null;
   };
 
-  const startPointerDrag = (e, { source, charId, fromSlotIdx = null }) => {
+  const startPointerDrag = (
+    e,
+    { source, charId, fromSlotIdx = null, touchMode = 'instant' }
+  ) => {
     if (selectionLocked || !charId || (e.pointerType === 'mouse' && e.button !== 0)) {
       return;
     }
     e.stopPropagation();
+    clearBrowserSelection();
+
+    const isInstantTouch = e.pointerType === 'mouse' || touchMode === 'instant';
+    if (isInstantTouch) {
+      e.preventDefault();
+    }
+
     pointerCleanupRef.current?.();
 
+    const pointerId = e.pointerId;
     const startX = e.clientX;
     const startY = e.clientY;
     let hasDragged = false;
+    let scrollCancelledHold = false;
+    let holdTimer = null;
+
+    const activateDrag = (x, y) => {
+      if (hasDragged) return;
+      hasDragged = true;
+      suppressNextClickRef.current = true;
+      clearBrowserSelection();
+      setPointerDrag({
+        isDragging: true,
+        source,
+        charId,
+        fromSlotIdx,
+        x,
+        y,
+      });
+      setHoveredSlotIdx(findSlotIndexAtPoint(x, y));
+    };
+
+    if (!isInstantTouch && touchMode === 'hold') {
+      holdTimer = window.setTimeout(() => {
+        if (!scrollCancelledHold) {
+          activateDrag(startX, startY);
+        }
+      }, 180);
+    }
 
     const handleMove = (moveEvent) => {
+      if (pointerId != null && moveEvent.pointerId !== pointerId) return;
       const dx = moveEvent.clientX - startX;
       const dy = moveEvent.clientY - startY;
-      if (!hasDragged && Math.hypot(dx, dy) < 8) return;
-      hasDragged = true;
+      const dist = Math.hypot(dx, dy);
 
+      if (!hasDragged) {
+        if (!isInstantTouch && touchMode === 'hold') {
+          if (dist >= 6) {
+            // Finger moved before hold timer elapsed -> let normal list scroll happen
+            scrollCancelledHold = true;
+            if (holdTimer) {
+              window.clearTimeout(holdTimer);
+              holdTimer = null;
+            }
+          }
+          return;
+        }
+        if (dist < 6) return;
+        activateDrag(moveEvent.clientX, moveEvent.clientY);
+        return;
+      }
+
+      clearBrowserSelection();
       setPointerDrag({
         isDragging: true,
         source,
@@ -140,11 +204,31 @@ export default function RosterBuilder({
       setHoveredSlotIdx(findSlotIndexAtPoint(moveEvent.clientX, moveEvent.clientY));
     };
 
+    const blockTouchScrollWhileDragging = (touchEv) => {
+      if (hasDragged) {
+        touchEv.preventDefault();
+      }
+    };
+
     const finish = (upEvent, cancelled = false) => {
+      if (pointerId != null && upEvent.pointerId != null && upEvent.pointerId !== pointerId) {
+        return;
+      }
+      if (holdTimer) {
+        window.clearTimeout(holdTimer);
+        holdTimer = null;
+      }
       pointerCleanupRef.current?.();
       pointerCleanupRef.current = null;
       setPointerDrag(null);
       setHoveredSlotIdx(null);
+
+      if (hasDragged) {
+        suppressNextClickRef.current = true;
+        window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 60);
+      }
 
       if (cancelled || !hasDragged) return;
 
@@ -185,19 +269,29 @@ export default function RosterBuilder({
     window.addEventListener('pointermove', onMoveHandler);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('touchmove', blockTouchScrollWhileDragging, { passive: false });
 
     function onMoveHandler(ev) {
       handleMove(ev);
     }
 
     pointerCleanupRef.current = () => {
+      if (holdTimer) {
+        window.clearTimeout(holdTimer);
+        holdTimer = null;
+      }
       window.removeEventListener('pointermove', onMoveHandler);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('touchmove', blockTouchScrollWhileDragging);
     };
   };
 
   const handleToggleCollectionChar = (charId) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
     if (selectionLocked || !ownedCharacters.includes(charId)) return;
     playCardSelect();
     const curr = [...slots];
@@ -266,7 +360,10 @@ export default function RosterBuilder({
     : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
+    <div
+      onDragStart={(e) => e.preventDefault()}
+      className="roster-no-select select-none flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
+    >
       {/* STICKY TOP CONTROL PANEL: Team Presets + 4 Formation Slots + Faction Filter */}
       <section className="shrink-0 space-y-2.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -403,9 +500,16 @@ export default function RosterBuilder({
                   data-roster-drop-slot={slotIdx}
                   onPointerDown={
                     char && !selectionLocked
-                      ? (e) => startPointerDrag(e, { source: 'slot', charId, fromSlotIdx: slotIdx })
+                      ? (e) =>
+                          startPointerDrag(e, {
+                            source: 'slot',
+                            charId,
+                            fromSlotIdx: slotIdx,
+                            touchMode: 'instant',
+                          })
                       : undefined
                   }
+                  onDragStart={(e) => e.preventDefault()}
                   className={`relative flex items-center gap-1.5 rounded-[4px] border p-1.5 transition sm:p-2 ${
                     char ? 'touch-none select-none' : ''
                   } ${
@@ -511,7 +615,11 @@ export default function RosterBuilder({
       </section>
 
       {/* SCROLLABLE COLLECTION GRID */}
-      <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+      <div
+        className={`roster-no-select select-none min-h-0 flex-1 pr-0.5 ${
+          pointerDrag?.isDragging ? 'overflow-hidden touch-none' : 'overflow-y-auto'
+        }`}
+      >
         <div
           className={`grid gap-2.5 pb-2 sm:gap-3 ${
             compactCards
@@ -539,12 +647,15 @@ export default function RosterBuilder({
                 onPointerDown={
                   isOwned && !selectionLocked
                     ? (e) => {
-                        if (e.pointerType === 'mouse') {
-                          startPointerDrag(e, { source: 'collection', charId: char.id });
-                        }
+                        startPointerDrag(e, {
+                          source: 'collection',
+                          charId: char.id,
+                          touchMode: e.pointerType === 'mouse' ? 'instant' : 'hold',
+                        });
                       }
                     : undefined
                 }
+                onDragStart={(e) => e.preventDefault()}
                 onClick={() => handleToggleCollectionChar(char.id)}
                 className={`relative flex flex-col justify-between rounded-[4px] border p-2 text-left transition ${
                   isEquippedInTeam
@@ -602,11 +713,16 @@ export default function RosterBuilder({
                       {isOwned && !selectionLocked && (
                         <span
                           onPointerDown={(e) =>
-                            startPointerDrag(e, { source: 'collection', charId: char.id })
+                            startPointerDrag(e, {
+                              source: 'collection',
+                              charId: char.id,
+                              touchMode: 'instant',
+                            })
                           }
+                          onDragStart={(e) => e.preventDefault()}
                           onClick={(e) => e.stopPropagation()}
                           title="Seret ke Formasi"
-                          className="touch-none inline-flex cursor-grab items-center rounded-[2px] border border-white/[0.08] bg-[#121316] p-0.5 text-[#9499A6] hover:border-[#5B8FB9]/55 hover:text-[#ECEEF2] active:cursor-grabbing"
+                          className="touch-none select-none inline-flex cursor-grab items-center rounded-[2px] border border-white/[0.08] bg-[#121316] p-1 text-[#9499A6] hover:border-[#5B8FB9]/55 hover:text-[#ECEEF2] active:cursor-grabbing"
                         >
                           <GripVertical className="h-3.5 w-3.5" />
                         </span>
@@ -703,7 +819,7 @@ export default function RosterBuilder({
       {/* Floating Drag Ghost */}
       {pointerDrag?.isDragging && draggingChar && draggingVisuals && (
         <div
-          className="pointer-events-none fixed left-0 top-0 z-[70] flex w-40 items-center gap-2 rounded-[4px] border border-[#5B8FB9] bg-[#23262E] p-1.5 shadow-2xl"
+          className="roster-no-select select-none pointer-events-none fixed left-0 top-0 z-50 flex w-40 items-center gap-2 rounded-[4px] border border-[#5B8FB9] bg-[#23262E] p-1.5 shadow-2xl will-change-transform"
           style={{
             transform: `translate3d(${pointerDrag.x - 80}px, ${pointerDrag.y - 28}px, 0)`,
           }}

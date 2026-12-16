@@ -41,6 +41,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.roster-no-select,
+.roster-no-select * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.roster-no-select img {
+  -webkit-user-drag: none;
+}
+
 /* Soft Matte Tactical Minimalist Backdrop (#121316) */
 .cyber-duel-bg {
   background-color: #121316;
