@@ -60,23 +60,23 @@ export default function ShopScreen({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       {/* Sticky Boutique Header */}
-      <section className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#111622] p-3.5 sm:p-4">
+      <section className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3.5 sm:p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#F59E0B]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] border border-[#C8A97E]/40 bg-[#C8A97E]/10 text-[#C8A97E]">
             <ShoppingBag className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#F59E0B]">
-              Cosmetic Boutique · Date A Live
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
+              Cosmetic Archive · Date A Live
             </p>
-            <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+            <h2 className="font-display text-lg font-bold text-[#ECEEF2] sm:text-xl">
               Silent Night Christmas Edition
             </h2>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#090C12] px-3 py-1.5 font-mono text-xs font-bold tabular-nums text-[#F59E0B]">
+          <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-1.5 font-mono text-xs font-semibold tabular-nums text-[#C8A97E]">
             <Gem className="h-3.5 w-3.5" />
             {astralPrisms.toLocaleString()} Prism
           </span>
@@ -87,7 +87,7 @@ export default function ShopScreen({
               playCardSelect();
               onOpenTopUp?.();
             }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#0184FF] px-3 py-1.5 font-display text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#1a92ff]"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[#5B8FB9] px-3 py-1.5 font-display text-xs font-bold uppercase tracking-wider text-[#121316] transition hover:bg-[#6d9ec5]"
           >
             <Plus className="h-3.5 w-3.5" />
             Top-Up
@@ -97,12 +97,12 @@ export default function ShopScreen({
 
       {feedback.text && (
         <div
-          className={`shrink-0 rounded-xl border px-3.5 py-2.5 font-mono text-xs ${
+          className={`shrink-0 rounded-[4px] border px-3.5 py-2.5 font-mono text-xs ${
             feedback.tone === 'error'
-              ? 'border-rose-500/40 bg-rose-950/35 text-rose-200'
+              ? 'border-[#C76D6D]/45 bg-[#C76D6D]/10 text-[#C76D6D]'
               : feedback.tone === 'success'
-                ? 'border-emerald-500/40 bg-emerald-950/35 text-emerald-200'
-                : 'border-[#0184FF]/40 bg-[#182030] text-sky-200'
+                ? 'border-[#6BA384]/45 bg-[#6BA384]/10 text-[#6BA384]'
+                : 'border-[#5B8FB9]/45 bg-[#23262E] text-[#ECEEF2]'
           }`}
         >
           {feedback.text}
@@ -123,37 +123,36 @@ export default function ShopScreen({
             return (
               <article
                 key={skin.id}
-                className={`flex flex-col justify-between gap-3.5 rounded-2xl border p-4 transition ${
+                className={`flex flex-col justify-between gap-3.5 rounded-[4px] border p-4 transition ${
                   isEquipped
-                    ? 'border-[#F59E0B]/65 bg-[#182030]'
-                    : 'border-white/[0.08] bg-[#111622]'
+                    ? 'border-[#C8A97E]/65 bg-[#23262E]'
+                    : 'border-white/[0.08] bg-[#1A1C21]'
                 }`}
               >
-                {/* Header */}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#F59E0B]">
+                      <span className="rounded-[4px] border border-[#C8A97E]/35 bg-[#C8A97E]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#C8A97E]">
                         {skin.edition}
                       </span>
                       <span
-                        className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ${el.badgeClass}`}
+                        className={`rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${el.badgeClass}`}
                       >
                         {baseChar?.name}
                       </span>
                       {isEquipped && (
-                        <span className="inline-flex items-center gap-1 rounded bg-[#F59E0B] px-1.5 py-0.5 font-mono text-[9px] font-black text-slate-950">
+                        <span className="inline-flex items-center gap-1 rounded-[4px] bg-[#C8A97E] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#121316]">
                           <CheckCircle2 className="h-2.5 w-2.5" /> EQUIPPED
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-1.5 font-display text-base font-bold text-white sm:text-lg">
+                    <h3 className="mt-1.5 font-display text-base font-bold text-[#ECEEF2] sm:text-lg">
                       {skin.name}
                     </h3>
                   </div>
 
                   {/* Preview Mode Switcher */}
-                  <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#090C12] p-0.5 font-mono text-[10px]">
+                  <div className="inline-flex rounded-[4px] border border-white/[0.08] bg-[#121316] p-0.5 font-mono text-[10px]">
                     {[
                       { id: 'split', label: 'Split' },
                       { id: 'portrait', label: '1:1' },
@@ -169,10 +168,10 @@ export default function ShopScreen({
                             [skin.id]: modeOpt.id,
                           }));
                         }}
-                        className={`cursor-pointer rounded-md px-2 py-1 font-bold transition ${
+                        className={`cursor-pointer rounded-[4px] px-2 py-1 font-bold transition ${
                           previewMode === modeOpt.id
-                            ? 'bg-[#0184FF]/20 text-white'
-                            : 'text-slate-400 hover:text-white'
+                            ? 'bg-[#23262E] text-[#ECEEF2]'
+                            : 'text-[#9499A6] hover:text-[#ECEEF2]'
                         }`}
                       >
                         {modeOpt.label}
@@ -181,10 +180,9 @@ export default function ShopScreen({
                   </div>
                 </div>
 
-                {/* Preview Stage */}
                 {previewMode === 'split' ? (
                   <div className="grid grid-cols-[1fr_1.78fr] gap-2.5">
-                    <div className="relative aspect-square overflow-hidden rounded-xl border border-white/[0.08] bg-[#090C12]">
+                    <div className="relative aspect-square overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#121316]">
                       <CharacterArt
                         src={skin.portraitUrl}
                         fallbackSrc={baseChar?.portrait}
@@ -192,11 +190,11 @@ export default function ShopScreen({
                         name={baseChar?.name}
                         ambientColor={baseChar?.ambientColor}
                       />
-                      <span className="absolute bottom-1 left-1 rounded bg-[#090C12]/85 px-1.5 py-0.5 font-mono text-[8px] font-bold text-sky-200">
+                      <span className="absolute bottom-1 left-1 rounded-[4px] bg-[#121316]/90 px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#ECEEF2]">
                         CARD 1:1
                       </span>
                     </div>
-                    <div className="relative aspect-video self-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#090C12]">
+                    <div className="relative aspect-video self-center overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#121316]">
                       <CharacterArt
                         src={skin.ultimateUrl}
                         fallbackSrc={baseChar?.ultimateArt}
@@ -205,14 +203,14 @@ export default function ShopScreen({
                         ambientColor={baseChar?.ambientColor}
                         className="h-full w-full object-cover object-center"
                       />
-                      <span className="absolute bottom-1 left-1 rounded bg-[#090C12]/85 px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#F59E0B]">
+                      <span className="absolute bottom-1 left-1 rounded-[4px] bg-[#121316]/90 px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#C8A97E]">
                         ULT 16:9
                       </span>
                     </div>
                   </div>
                 ) : previewMode === 'portrait' ? (
                   <div className="mx-auto w-full max-w-[240px]">
-                    <div className="relative aspect-square overflow-hidden rounded-xl border border-white/[0.08] bg-[#090C12]">
+                    <div className="relative aspect-square overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#121316]">
                       <CharacterArt
                         src={skin.portraitUrl}
                         fallbackSrc={baseChar?.portrait}
@@ -220,13 +218,13 @@ export default function ShopScreen({
                         name={baseChar?.name}
                         ambientColor={baseChar?.ambientColor}
                       />
-                      <span className="absolute bottom-2 left-2 rounded bg-[#090C12]/85 px-2 py-0.5 font-mono text-[9px] font-bold text-sky-200">
+                      <span className="absolute bottom-2 left-2 rounded-[4px] bg-[#121316]/90 px-2 py-0.5 font-mono text-[9px] font-bold text-[#ECEEF2]">
                         CARD PORTRAIT (1:1)
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#090C12]">
+                  <div className="relative aspect-video w-full overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#121316]">
                     <CharacterArt
                       src={skin.ultimateUrl}
                       fallbackSrc={baseChar?.ultimateArt}
@@ -235,35 +233,34 @@ export default function ShopScreen({
                       ambientColor={baseChar?.ambientColor}
                       className="h-full w-full object-cover object-center"
                     />
-                    <span className="absolute bottom-2 left-2 rounded bg-[#090C12]/85 px-2 py-0.5 font-mono text-[9px] font-bold text-[#F59E0B]">
+                    <span className="absolute bottom-2 left-2 rounded-[4px] bg-[#121316]/90 px-2 py-0.5 font-mono text-[9px] font-bold text-[#C8A97E]">
                       ULTIMATE CUT-IN (16:9)
                     </span>
                   </div>
                 )}
 
-                <p className="text-xs leading-relaxed text-slate-300">
+                <p className="text-xs leading-relaxed text-[#9499A6]">
                   {skin.desc}
                 </p>
 
                 {!isCharOwned && (
-                  <div className="flex items-start gap-2 rounded-xl border border-[#F59E0B]/25 bg-[#090C12] px-3 py-2 font-mono text-[10.5px] text-amber-200/90">
-                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />
+                  <div className="flex items-start gap-2 rounded-[4px] border border-[#C8A97E]/30 bg-[#121316] px-3 py-2 font-mono text-[10.5px] text-[#C8A97E]">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>
                       Karakter dasar <strong>{baseChar?.name}</strong> belum dimiliki. Skin tetap bisa dikoleksi dan aktif otomatis setelah karakter didapat.
                     </span>
                   </div>
                 )}
 
-                {/* Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
                   <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums">
                     {isSkinOwned ? (
-                      <span className="inline-flex items-center gap-1 font-bold text-emerald-300">
+                      <span className="inline-flex items-center gap-1 font-bold text-[#6BA384]">
                         <Layers className="h-3.5 w-3.5" />
                         Dimiliki
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 font-extrabold text-[#F59E0B]">
+                      <span className="inline-flex items-center gap-1 font-bold text-[#C8A97E]">
                         <Gem className="h-3.5 w-3.5" />
                         {skin.pricePrisms} Prism
                       </span>
@@ -275,10 +272,10 @@ export default function ShopScreen({
                       type="button"
                       onMouseEnter={playMenuHover}
                       onClick={() => handleToggleEquip(skin)}
-                      className={`cursor-pointer rounded-xl px-4 py-2 font-display text-xs font-bold uppercase tracking-wider transition active:scale-95 ${
+                      className={`cursor-pointer rounded-[4px] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider transition active:scale-95 ${
                         isEquipped
-                          ? 'border border-[#F59E0B]/50 bg-[#090C12] text-[#F59E0B] hover:bg-[#F59E0B]/10'
-                          : 'bg-[#0184FF] text-white hover:bg-[#1a92ff]'
+                          ? 'border border-[#C8A97E]/50 bg-[#121316] text-[#C8A97E] hover:bg-[#23262E]'
+                          : 'bg-[#5B8FB9] text-[#121316] hover:bg-[#6d9ec5]'
                       }`}
                     >
                       {isEquipped ? 'Unequip' : 'Equip Skin'}
@@ -288,10 +285,10 @@ export default function ShopScreen({
                       type="button"
                       onMouseEnter={playMenuHover}
                       onClick={() => handleBuy(skin)}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 font-display text-xs font-bold uppercase tracking-wider transition active:scale-95 ${
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider transition active:scale-95 ${
                         astralPrisms >= skin.pricePrisms
-                          ? 'bg-[#F59E0B] text-slate-950 hover:bg-amber-400'
-                          : 'border border-white/[0.08] bg-[#090C12] text-slate-400 hover:border-[#F59E0B]/40'
+                          ? 'bg-[#5B8FB9] text-[#121316] hover:bg-[#6d9ec5]'
+                          : 'border border-white/[0.08] bg-[#121316] text-[#9499A6] hover:border-[#C8A97E]/40'
                       }`}
                     >
                       <Sparkles className="h-3.5 w-3.5" />

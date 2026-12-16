@@ -47,7 +47,7 @@ export default function ProfileModal({
   onClose,
 }) {
   const [activeTab, setActiveTab] = useState('showcase');
-  const [historyTab, setHistoryTab] = useState('match'); // 'match' | 'summon'
+  const [historyTab, setHistoryTab] = useState('match');
   const [saveFeedback, setSaveFeedback] = useState('');
 
   useEffect(() => {
@@ -161,25 +161,25 @@ export default function ProfileModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 px-2.5 py-3 backdrop-blur-xs sm:px-6 sm:py-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-2.5 py-3 backdrop-blur-xs sm:px-6 sm:py-5"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#182030] shadow-2xl sm:h-[86dvh]"
+        className="flex h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#23262E] shadow-2xl sm:h-[86dvh]"
       >
         {loading ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3">
-            <Loader2 className="h-7 w-7 animate-spin text-[#0184FF]" />
-            <p className="font-mono text-xs text-slate-300">Memuat profil pemain...</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-[#1A1C21]">
+            <Loader2 className="h-7 w-7 animate-spin text-[#5B8FB9]" />
+            <p className="font-mono text-xs text-[#9499A6]">Memuat profil pemain...</p>
           </div>
         ) : errorMessage && !profile ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-            <p className="font-mono text-xs text-rose-300">{errorMessage}</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-[#1A1C21] p-6 text-center">
+            <p className="font-mono text-xs text-[#C76D6D]">{errorMessage}</p>
             <button
               type="button"
               onClick={onClose}
-              className="cursor-pointer rounded-xl border border-white/[0.08] bg-[#111622] px-4 py-2 font-mono text-xs text-white"
+              className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] px-4 py-2 font-mono text-xs text-[#ECEEF2]"
             >
               Tutup
             </button>
@@ -187,7 +187,7 @@ export default function ProfileModal({
         ) : (
           <>
             {/* STICKY HEADER: 16:9 Banner + 1:1 Avatar */}
-            <header className="relative h-32 w-full shrink-0 overflow-hidden border-b border-white/[0.08] bg-[#111622] sm:h-44">
+            <header className="relative h-32 w-full shrink-0 overflow-hidden border-b border-white/[0.08] bg-[#1A1C21] sm:h-44">
               <CharacterArt
                 src={bannerVisual.src}
                 fallbackSrc={bannerVisual.fallbackSrc}
@@ -196,16 +196,16 @@ export default function ProfileModal({
                 ambientColor={bannerVisual.character?.ambientColor}
                 className="h-full w-full object-cover object-center"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090C12] via-[#090C12]/55 to-black/25" />
+              <div className="pointer-events-none absolute inset-0 bg-[#121316]/50" />
 
               <div className="absolute right-3 top-3 flex items-center gap-1.5">
                 {isViewOnly && (
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#0184FF]/40 bg-[#090C12]/90 px-2.5 py-1 font-mono text-[10px] font-bold text-[#60B0FF]">
+                  <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#5B8FB9]/45 bg-[#121316]/90 px-2.5 py-1 font-mono text-[10px] font-bold text-[#5B8FB9]">
                     <Eye className="h-3 w-3" /> VIEW-ONLY
                   </span>
                 )}
                 {saveFeedback && !isViewOnly && (
-                  <span className="hidden items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-950/90 px-2.5 py-1 font-mono text-[10px] font-bold text-emerald-200 sm:inline-flex">
+                  <span className="hidden items-center gap-1 rounded-[4px] border border-[#6BA384]/45 bg-[#121316]/90 px-2.5 py-1 font-mono text-[10px] font-bold text-[#6BA384] sm:inline-flex">
                     <CheckCircle2 className="h-3 w-3" /> {saveFeedback}
                   </span>
                 )}
@@ -216,15 +216,15 @@ export default function ProfileModal({
                     playCardSelect();
                     onClose();
                   }}
-                  className="cursor-pointer rounded-xl border border-white/[0.12] bg-[#090C12]/85 p-1.5 text-slate-200 hover:text-white"
+                  className="cursor-pointer rounded-[4px] border border-white/[0.12] bg-[#121316]/90 p-1.5 text-[#ECEEF2] hover:bg-[#23262E]"
                   aria-label="Tutup Profil"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="absolute bottom-2.5 left-3 right-3 flex items-end gap-3 sm:bottom-3.5 sm:left-5">
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-[#0184FF]/80 bg-[#090C12] shadow-lg sm:h-20 sm:w-20">
+              <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 border-t border-white/[0.08] bg-[#121316]/85 px-3 py-2.5 sm:px-5 sm:py-3">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[4px] border border-[#5B8FB9]/70 bg-[#121316] sm:h-16 sm:w-16">
                   <CharacterArt
                     src={avatarVisual.src}
                     fallbackSrc={avatarVisual.fallbackSrc}
@@ -234,18 +234,18 @@ export default function ProfileModal({
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#60B0FF]">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
                     Astral Division Operative
                   </p>
-                  <h2 className="truncate font-display text-lg font-bold text-white sm:text-2xl">
+                  <h2 className="truncate font-display text-lg font-bold text-[#ECEEF2] sm:text-xl">
                     {profile?.username}
                   </h2>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] tabular-nums">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-[#090C12]/90 px-2 py-0.5 text-[#F59E0B]">
+                    <span className="inline-flex items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2 py-0.5 text-[#C8A97E]">
                       <Trophy className="h-3 w-3" />
                       {wins}W / {losses}L ({winrate}%)
                     </span>
-                    <span className="rounded-md border border-white/[0.08] bg-[#090C12]/90 px-2 py-0.5 text-slate-300">
+                    <span className="rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2 py-0.5 text-[#9499A6]">
                       {ownedCharacters.length} Karakter · {ownedSkins.length} Skin
                     </span>
                   </div>
@@ -253,10 +253,10 @@ export default function ProfileModal({
               </div>
             </header>
 
-            {/* STICKY SUB-MENU NAVIGATION TABS (Showcase / Avatar / Banner / History) */}
+            {/* STICKY SUB-MENU NAVIGATION TABS */}
             <nav
               aria-label="Sub-menu Profil"
-              className={`grid shrink-0 gap-1.5 border-b border-white/[0.08] bg-[#111622] p-2 sm:px-5 ${
+              className={`grid shrink-0 gap-1.5 border-b border-white/[0.08] bg-[#1A1C21] p-2 sm:px-5 ${
                 isViewOnly ? 'grid-cols-2' : 'grid-cols-4'
               }`}
             >
@@ -271,25 +271,25 @@ export default function ProfileModal({
                       playCardSelect();
                       setActiveTab(tab.id);
                     }}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-2 font-display text-[11px] font-bold uppercase tracking-wider transition sm:text-xs ${
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2 py-2 font-display text-[11px] font-bold uppercase tracking-wider transition sm:text-xs ${
                       active
-                        ? 'border-[#0184FF]/60 bg-[#182030] text-white'
-                        : 'border-transparent bg-[#090C12]/60 text-slate-400 hover:text-white'
+                        ? 'border-[#5B8FB9]/65 bg-[#23262E] text-[#ECEEF2]'
+                        : 'border-transparent bg-[#121316]/60 text-[#9499A6] hover:text-[#ECEEF2]'
                     }`}
                   >
-                    <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#0184FF]' : ''}`} />
+                    <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#5B8FB9]' : ''}`} />
                     <span className="truncate">{tab.label}</span>
                   </button>
                 );
               })}
             </nav>
 
-            {/* TAB 1: AVATAR (1:1) */}
+            {/* TAB 1: AVATAR */}
             {activeTab === 'avatar' && !isViewOnly && (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090C12]">
-                <div className="shrink-0 border-b border-white/[0.08] bg-[#111622] px-4 py-2.5 sm:px-5">
-                  <p className="font-mono text-[10.5px] font-bold text-slate-300 tabular-nums">
-                    Pilih Foto Profil (1:1) dari {cosmeticOptions.length} karakter & Alt Skin dimiliki
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#121316]">
+                <div className="shrink-0 border-b border-white/[0.08] bg-[#1A1C21] px-4 py-2.5 sm:px-5">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] tabular-nums text-[#9499A6]">
+                    Pilih Foto Profil (1:1) · {cosmeticOptions.length} Opsi
                   </p>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
@@ -301,13 +301,13 @@ export default function ProfileModal({
                           key={`av-${opt.refKey}`}
                           type="button"
                           onClick={() => handleSelectAvatar(opt.refKey)}
-                          className={`cursor-pointer overflow-hidden rounded-xl border p-1.5 text-left transition ${
+                          className={`cursor-pointer overflow-hidden rounded-[4px] border p-1.5 text-left transition ${
                             selected
-                              ? 'border-[#0184FF] bg-[#182030]'
-                              : 'border-white/[0.08] bg-[#111622] hover:border-white/25'
+                              ? 'border-[#5B8FB9] bg-[#23262E]'
+                              : 'border-white/[0.08] bg-[#1A1C21] hover:border-white/20 hover:bg-[#23262E]'
                           }`}
                         >
-                          <div className="relative aspect-square overflow-hidden rounded-lg border border-white/[0.08] bg-[#090C12]">
+                          <div className="relative aspect-square overflow-hidden rounded-[2px] border border-white/[0.08] bg-[#121316]">
                             <CharacterArt
                               src={opt.portrait}
                               fallbackSrc={opt.fallbackPortrait}
@@ -316,20 +316,20 @@ export default function ProfileModal({
                               ambientColor={opt.ambientColor}
                             />
                             {selected && (
-                              <span className="absolute left-1 top-1 rounded bg-[#0184FF] px-1 font-mono text-[7.5px] font-black text-white">
+                              <span className="absolute left-1 top-1 rounded-[2px] bg-[#5B8FB9] px-1 font-mono text-[7.5px] font-bold text-[#121316]">
                                 AKTIF
                               </span>
                             )}
                             {opt.isSkin && (
-                              <span className="absolute bottom-1 right-1 rounded bg-[#F59E0B] px-1 font-mono text-[7px] font-black text-slate-950">
+                              <span className="absolute bottom-1 right-1 rounded-[2px] bg-[#C8A97E] px-1 font-mono text-[7px] font-bold text-[#121316]">
                                 SKIN
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 truncate font-display text-[11px] font-bold text-white">
+                          <p className="mt-1 truncate font-display text-[11px] font-bold text-[#ECEEF2]">
                             {opt.label}
                           </p>
-                          <p className="truncate font-mono text-[8.5px] text-slate-400">
+                          <p className="truncate font-mono text-[8.5px] text-[#9499A6]">
                             {opt.subLabel}
                           </p>
                         </button>
@@ -340,11 +340,11 @@ export default function ProfileModal({
               </div>
             )}
 
-            {/* TAB 2: BANNER (16:9) */}
+            {/* TAB 2: BANNER */}
             {activeTab === 'banner' && !isViewOnly && (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090C12]">
-                <div className="shrink-0 border-b border-white/[0.08] bg-[#111622] px-4 py-2.5 sm:px-5">
-                  <p className="font-mono text-[10.5px] font-bold text-slate-300">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#121316]">
+                <div className="shrink-0 border-b border-white/[0.08] bg-[#1A1C21] px-4 py-2.5 sm:px-5">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
                     Pilih Latar Header Profil (16:9) dari Ultimate Cut-in dimiliki
                   </p>
                 </div>
@@ -357,13 +357,13 @@ export default function ProfileModal({
                           key={`bn-${opt.refKey}`}
                           type="button"
                           onClick={() => handleSelectBanner(opt.refKey)}
-                          className={`cursor-pointer overflow-hidden rounded-xl border p-2 text-left transition ${
+                          className={`cursor-pointer overflow-hidden rounded-[4px] border p-2 text-left transition ${
                             selected
-                              ? 'border-[#F59E0B] bg-[#182030]'
-                              : 'border-white/[0.08] bg-[#111622] hover:border-white/25'
+                              ? 'border-[#C8A97E] bg-[#23262E]'
+                              : 'border-white/[0.08] bg-[#1A1C21] hover:border-white/20 hover:bg-[#23262E]'
                           }`}
                         >
-                          <div className="relative aspect-video overflow-hidden rounded-lg border border-white/[0.08] bg-[#090C12]">
+                          <div className="relative aspect-video overflow-hidden rounded-[2px] border border-white/[0.08] bg-[#121316]">
                             <CharacterArt
                               src={opt.ultimateArt}
                               fallbackSrc={opt.fallbackUltimateArt}
@@ -373,20 +373,20 @@ export default function ProfileModal({
                               className="h-full w-full object-cover object-center"
                             />
                             {selected && (
-                              <span className="absolute left-1.5 top-1.5 rounded bg-[#F59E0B] px-1.5 py-0.5 font-mono text-[8px] font-black text-slate-950">
+                              <span className="absolute left-1.5 top-1.5 rounded-[2px] bg-[#C8A97E] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#121316]">
                                 AKTIF
                               </span>
                             )}
                             {opt.isSkin && (
-                              <span className="absolute right-1.5 top-1.5 rounded bg-[#0184FF] px-1.5 py-0.5 font-mono text-[7.5px] font-bold text-white">
+                              <span className="absolute right-1.5 top-1.5 rounded-[2px] bg-[#5B8FB9] px-1.5 py-0.5 font-mono text-[7.5px] font-bold text-[#121316]">
                                 ALT
                               </span>
                             )}
                           </div>
-                          <p className="mt-1.5 truncate font-display text-xs font-bold text-white">
+                          <p className="mt-1.5 truncate font-display text-xs font-bold text-[#ECEEF2]">
                             {opt.label}
                           </p>
-                          <p className="truncate font-mono text-[9.5px] text-slate-400">
+                          <p className="truncate font-mono text-[9.5px] text-[#9499A6]">
                             {opt.subLabel}
                           </p>
                         </button>
@@ -397,17 +397,16 @@ export default function ProfileModal({
               </div>
             )}
 
-            {/* TAB 3: SHOWCASE (4-SLOT PAJANGAN) */}
+            {/* TAB 3: SHOWCASE */}
             {activeTab === 'showcase' && (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090C12]">
-                {/* Sticky 4-Slot Showcase Preview */}
-                <section className="shrink-0 border-b border-white/[0.08] bg-[#111622] p-3 sm:px-5 sm:py-3.5">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#121316]">
+                <section className="shrink-0 border-b border-white/[0.08] bg-[#1A1C21] p-3 sm:px-5 sm:py-3.5">
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#F59E0B] tabular-nums">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E] tabular-nums">
                       Pajangan Karakter Favorit · {currentShowcaseIds.length}/4
                     </p>
                     {!isViewOnly && (
-                      <span className="hidden font-mono text-[10px] text-slate-400 sm:inline">
+                      <span className="hidden font-mono text-[10px] text-[#9499A6] sm:inline">
                         Ketuk karakter di bawah · Alt Skin tampil otomatis
                       </span>
                     )}
@@ -421,7 +420,7 @@ export default function ProfileModal({
                         return (
                           <div
                             key={slotIdx}
-                            className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-white/[0.1] bg-[#090C12] font-mono text-[10px] text-slate-600"
+                            className="flex aspect-square items-center justify-center rounded-[4px] border border-dashed border-white/[0.1] bg-[#121316] font-mono text-[10px] text-[#9499A6]/60"
                           >
                             Slot 0{slotIdx + 1}
                           </div>
@@ -432,13 +431,13 @@ export default function ProfileModal({
                       return (
                         <div
                           key={`${char.id}-${slotIdx}`}
-                          className={`overflow-hidden rounded-xl border p-1.5 ${
+                          className={`overflow-hidden rounded-[4px] border p-1.5 ${
                             visuals.isAltSkin
-                              ? 'border-[#F59E0B]/55 bg-[#182030]'
-                              : 'border-white/[0.08] bg-[#090C12]'
+                              ? 'border-[#C8A97E]/60 bg-[#23262E]'
+                              : 'border-white/[0.08] bg-[#121316]'
                           }`}
                         >
-                          <div className="relative aspect-square overflow-hidden rounded-lg border border-white/[0.08]">
+                          <div className="relative aspect-square overflow-hidden rounded-[2px] border border-white/[0.08]">
                             <CharacterArt
                               src={visuals.portrait}
                               fallbackSrc={visuals.fallbackPortrait}
@@ -447,17 +446,17 @@ export default function ProfileModal({
                               ambientColor={char.ambientColor}
                             />
                             <span
-                              className={`absolute left-1 top-1 rounded border px-1 font-mono text-[7px] font-bold ${el.badgeClass}`}
+                              className={`absolute left-1 top-1 rounded-[2px] border px-1 font-mono text-[7px] font-bold ${el.badgeClass}`}
                             >
                               {char.element}
                             </span>
                             {visuals.isAltSkin && (
-                              <span className="absolute bottom-1 left-1 rounded bg-[#F59E0B] px-1 font-mono text-[6.5px] font-black text-slate-950">
+                              <span className="absolute bottom-1 left-1 rounded-[2px] bg-[#C8A97E] px-1 font-mono text-[6.5px] font-bold text-[#121316]">
                                 ALT
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 truncate text-center font-display text-[10.5px] font-bold text-white sm:text-xs">
+                          <p className="mt-1 truncate text-center font-display text-[10.5px] font-bold text-[#ECEEF2] sm:text-xs">
                             {char.name.split(' ')[0]}
                           </p>
                         </div>
@@ -466,7 +465,6 @@ export default function ProfileModal({
                   </div>
                 </section>
 
-                {/* Scrollable Showcase Picker (Editable only) */}
                 {!isViewOnly ? (
                   <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
                     <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">
@@ -479,13 +477,13 @@ export default function ProfileModal({
                             key={`sc-${char.id}`}
                             type="button"
                             onClick={() => handleToggleShowcaseChar(char.id)}
-                            className={`cursor-pointer overflow-hidden rounded-xl border p-1.5 text-left transition ${
+                            className={`cursor-pointer overflow-hidden rounded-[4px] border p-1.5 text-left transition ${
                               picked
-                                ? 'border-[#F59E0B] bg-[#182030]'
-                                : 'border-white/[0.08] bg-[#111622] hover:border-white/25'
+                                ? 'border-[#C8A97E] bg-[#23262E]'
+                                : 'border-white/[0.08] bg-[#1A1C21] hover:border-white/20 hover:bg-[#23262E]'
                             }`}
                           >
-                            <div className="relative aspect-square overflow-hidden rounded-lg border border-white/[0.08] bg-[#090C12]">
+                            <div className="relative aspect-square overflow-hidden rounded-[2px] border border-white/[0.08] bg-[#121316]">
                               <CharacterArt
                                 src={visuals.portrait}
                                 fallbackSrc={visuals.fallbackPortrait}
@@ -494,17 +492,17 @@ export default function ProfileModal({
                                 ambientColor={char.ambientColor}
                               />
                               {picked && (
-                                <span className="absolute right-1 top-1 rounded bg-[#F59E0B] px-1.5 font-mono text-[8px] font-black tabular-nums text-slate-950">
+                                <span className="absolute right-1 top-1 rounded-[2px] bg-[#C8A97E] px-1.5 font-mono text-[8px] font-bold tabular-nums text-[#121316]">
                                   0{slotPos + 1}
                                 </span>
                               )}
                               {visuals.isAltSkin && (
-                                <span className="absolute bottom-1 left-1 rounded bg-[#0184FF] px-1 font-mono text-[6.5px] font-black text-white">
+                                <span className="absolute bottom-1 left-1 rounded-[2px] bg-[#5B8FB9] px-1 font-mono text-[6.5px] font-bold text-[#121316]">
                                   ALT
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 truncate text-center font-display text-[10.5px] font-bold text-white">
+                            <p className="mt-1 truncate text-center font-display text-[10.5px] font-bold text-[#ECEEF2]">
                               {char.name}
                             </p>
                           </button>
@@ -513,31 +511,31 @@ export default function ProfileModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex min-h-0 flex-1 items-center justify-center p-4 text-center font-mono text-xs text-slate-500">
+                  <div className="flex min-h-0 flex-1 items-center justify-center p-4 text-center font-mono text-xs text-[#9499A6]">
                     Menampilkan pajangan karakter {profile?.username}.
                   </div>
                 )}
               </div>
             )}
 
-            {/* TAB 4: HISTORY (MATCH & SUMMON) */}
+            {/* TAB 4: HISTORY */}
             {activeTab === 'history' && (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#090C12]">
-                <div className="shrink-0 border-b border-white/[0.08] bg-[#111622] px-4 py-2.5 sm:px-5">
-                  <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#090C12] p-1 font-mono text-xs tabular-nums">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#121316]">
+                <div className="shrink-0 border-b border-white/[0.08] bg-[#1A1C21] px-4 py-2.5 sm:px-5">
+                  <div className="inline-flex rounded-[4px] border border-white/[0.08] bg-[#121316] p-1 font-mono text-xs tabular-nums">
                     <button
                       type="button"
                       onClick={() => {
                         playCardSelect();
                         setHistoryTab('match');
                       }}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-bold transition ${
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-3 py-1 font-bold transition ${
                         historyTab === 'match'
-                          ? 'bg-[#182030] text-white border border-[#0184FF]/50'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'border border-[#5B8FB9]/55 bg-[#23262E] text-[#ECEEF2]'
+                          : 'border border-transparent text-[#9499A6] hover:text-[#ECEEF2]'
                       }`}
                     >
-                      <Swords className="h-3.5 w-3.5 text-[#0184FF]" />
+                      <Swords className="h-3.5 w-3.5 text-[#5B8FB9]" />
                       Match ({matchHistory.length})
                     </button>
                     <button
@@ -546,13 +544,13 @@ export default function ProfileModal({
                         playCardSelect();
                         setHistoryTab('summon');
                       }}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-bold transition ${
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-3 py-1 font-bold transition ${
                         historyTab === 'summon'
-                          ? 'bg-[#182030] text-white border border-[#F59E0B]/50'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'border border-[#C8A97E]/55 bg-[#23262E] text-[#ECEEF2]'
+                          : 'border border-transparent text-[#9499A6] hover:text-[#ECEEF2]'
                       }`}
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-[#F59E0B]" />
+                      <Sparkles className="h-3.5 w-3.5 text-[#C8A97E]" />
                       Summon ({summonHistory.length})
                     </button>
                   </div>
@@ -561,7 +559,7 @@ export default function ProfileModal({
                 <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                   {historyTab === 'match' ? (
                     matchHistory.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#111622] px-4 py-8 text-center font-mono text-xs text-slate-400">
+                      <div className="rounded-[4px] border border-dashed border-white/[0.08] bg-[#1A1C21] px-4 py-8 text-center font-mono text-xs text-[#9499A6]">
                         Belum ada riwayat duel tercatat.
                       </div>
                     ) : (
@@ -572,33 +570,33 @@ export default function ProfileModal({
                           return (
                             <div
                               key={m.id}
-                              className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/[0.08] bg-[#111622] p-3"
+                              className="flex flex-wrap items-center justify-between gap-2.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3"
                             >
                               <div className="space-y-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
-                                    className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-black ${
+                                    className={`rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-bold ${
                                       isWin
-                                        ? 'bg-emerald-500/20 text-emerald-300'
+                                        ? 'bg-[#6BA384]/20 text-[#6BA384]'
                                         : isDraw
-                                          ? 'bg-slate-700 text-slate-200'
-                                          : 'bg-rose-500/20 text-rose-300'
+                                          ? 'bg-[#23262E] text-[#ECEEF2]'
+                                          : 'bg-[#C76D6D]/20 text-[#C76D6D]'
                                     }`}
                                   >
                                     {m.result}
                                   </span>
-                                  <span className="rounded-md border border-white/[0.08] bg-[#090C12] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#60B0FF]">
+                                  <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#5B8FB9]">
                                     {m.mode === 'pvp'
                                       ? 'PvP REALTIME'
                                       : m.aiDifficulty === 'hard'
                                         ? 'HARD AI'
                                         : 'VS AI'}
                                   </span>
-                                  <span className="font-display text-sm font-bold text-white">
+                                  <span className="font-display text-sm font-bold text-[#ECEEF2]">
                                     vs {m.opponentName || 'Enemy'}
                                   </span>
                                 </div>
-                                <p className="font-mono text-[10px] tabular-nums text-slate-400">
+                                <p className="font-mono text-[10px] tabular-nums text-[#9499A6]">
                                   Ronde {m.rounds || 1}
                                   {m.shardsEarned > 0 ? ` · +${m.shardsEarned} Shard` : ''}
                                   {m.playedAt
@@ -616,7 +614,7 @@ export default function ProfileModal({
                                       <div
                                         key={`${m.id}-${cid}-${idx}`}
                                         title={char?.name || cid}
-                                        className="h-9 w-9 overflow-hidden rounded-lg border border-white/[0.08] bg-[#090C12]"
+                                        className="h-9 w-9 overflow-hidden rounded-[2px] border border-white/[0.08] bg-[#121316]"
                                       >
                                         <CharacterArt
                                           src={vis.portrait}
@@ -636,7 +634,7 @@ export default function ProfileModal({
                       </div>
                     )
                   ) : summonHistory.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#111622] px-4 py-8 text-center font-mono text-xs text-slate-400">
+                    <div className="rounded-[4px] border border-dashed border-white/[0.08] bg-[#1A1C21] px-4 py-8 text-center font-mono text-xs text-[#9499A6]">
                       Belum ada riwayat Summon.
                     </div>
                   ) : (
@@ -646,39 +644,39 @@ export default function ProfileModal({
                         return (
                           <div
                             key={item.id}
-                            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                            className={`flex flex-wrap items-center justify-between gap-2 rounded-[4px] border px-3 py-2 ${
                               isS
-                                ? 'border-[#F59E0B]/50 bg-[#182030]'
-                                : 'border-white/[0.08] bg-[#111622]'
+                                ? 'border-[#C8A97E]/55 bg-[#23262E]'
+                                : 'border-white/[0.08] bg-[#1A1C21]'
                             }`}
                           >
                             <div className="flex items-center gap-2">
                               <span
-                                className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                                className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                                   isS
-                                    ? 'bg-[#F59E0B] text-slate-950'
+                                    ? 'bg-[#C8A97E] text-[#121316]'
                                     : item.rarity === 'A'
-                                      ? 'bg-[#0184FF]/20 text-[#60B0FF]'
-                                      : 'bg-[#090C12] text-slate-400'
+                                      ? 'bg-[#5B8FB9]/20 text-[#5B8FB9]'
+                                      : 'bg-[#121316] text-[#9499A6]'
                                 }`}
                               >
                                 {item.rarity}-RANK
                               </span>
-                              <span className="font-display text-xs font-bold text-white sm:text-sm">
+                              <span className="font-display text-xs font-bold text-[#ECEEF2] sm:text-sm">
                                 {item.name}
                               </span>
                               {item.isNew && (
-                                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-300">
+                                <span className="rounded-[2px] bg-[#6BA384]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#6BA384]">
                                   NEW
                                 </span>
                               )}
                               {item.isDuplicate && (
-                                <span className="rounded bg-[#0184FF]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#60B0FF]">
+                                <span className="rounded-[2px] bg-[#5B8FB9]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#5B8FB9]">
                                   +320 SHARD
                                 </span>
                               )}
                             </div>
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-[10px] text-[#9499A6]">
                               {item.bannerName} · {item.ticketType === 'paid' ? 'Paid' : 'F2P'}
                             </span>
                           </div>

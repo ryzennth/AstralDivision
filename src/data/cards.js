@@ -5,29 +5,29 @@ export const CARD_CATEGORIES = {
   BUFF: {
     id: 'BUFF',
     name: 'Buff',
-    theme: 'Astral Blue',
+    theme: 'Sage / Steel',
     targetSide: 'ally',
     accentClass:
-      'border-[#0184FF]/45 bg-[#111622] text-sky-200',
-    badgeClass: 'bg-[#0184FF]/15 text-[#60B0FF] border-[#0184FF]/35',
+      'border-[#6BA384]/45 bg-[#1A1C21] text-[#6BA384]',
+    badgeClass: 'bg-[#6BA384]/15 text-[#6BA384] border-[#6BA384]/40',
   },
   DEBUFF: {
     id: 'DEBUFF',
     name: 'Debuff',
-    theme: 'Crimson',
+    theme: 'Dusty Coral',
     targetSide: 'enemy',
     accentClass:
-      'border-rose-500/45 bg-[#111622] text-rose-200',
-    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+      'border-[#C76D6D]/45 bg-[#1A1C21] text-[#C76D6D]',
+    badgeClass: 'bg-[#C76D6D]/15 text-[#C76D6D] border-[#C76D6D]/40',
   },
   CHAOS: {
     id: 'CHAOS',
     name: 'Chaos',
-    theme: 'S-Rank Anomaly',
+    theme: 'Champagne Anomaly',
     targetSide: 'board',
     accentClass:
-      'border-[#F59E0B]/55 bg-[#111622] text-amber-100',
-    badgeClass: 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/40',
+      'border-[#C8A97E]/55 bg-[#1A1C21] text-[#C8A97E]',
+    badgeClass: 'bg-[#C8A97E]/15 text-[#C8A97E] border-[#C8A97E]/40',
   },
 };
 

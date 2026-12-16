@@ -41,16 +41,16 @@ export function EventQuestPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111622] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-4 py-3">
         <div>
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#F59E0B]">
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
             <Sparkles className="h-3 w-3" /> Event Kolaborasi · {EVENT_TITLE}
           </span>
-          <h3 className="mt-0.5 font-display text-lg font-bold tabular-nums text-white">
+          <h3 className="mt-0.5 font-display text-lg font-bold tabular-nums text-[#ECEEF2]">
             Misi Klaim Mahoraga Gratis ({completedCount}/{EVENT_QUESTS_CONFIG.length})
           </h3>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-lg border border-[#0184FF]/35 bg-[#0184FF]/10 px-2.5 py-1 font-mono text-[10.5px] font-bold tabular-nums text-[#60B0FF]">
+        <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#5B8FB9]/40 bg-[#5B8FB9]/10 px-2.5 py-1 font-mono text-[10.5px] font-bold tabular-nums text-[#5B8FB9]">
           <Clock className="h-3.5 w-3.5" />
           {countdown.ended
             ? 'Event Berakhir'
@@ -58,36 +58,35 @@ export function EventQuestPanel({
         </span>
       </div>
 
-      {/* Mahoraga Grand Reward Card */}
       {mahoraga && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-[#F59E0B]/40 bg-[#111622] p-4 sm:flex-row sm:items-center">
-          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[#F59E0B]/50 bg-[#090C12]">
+        <div className="flex flex-col gap-3 rounded-[4px] border border-[#C8A97E]/45 bg-[#1A1C21] p-4 sm:flex-row sm:items-center">
+          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-[4px] border border-[#C8A97E]/50 bg-[#121316]">
             <CharacterArt
               src={mahoraga.portrait}
               alt={mahoraga.name}
               name={mahoraga.name}
               ambientColor={mahoraga.ambientColor}
             />
-            <span className="absolute left-1 top-1 rounded bg-[#F59E0B] px-1 font-mono text-[8px] font-black text-slate-950">
+            <span className="absolute left-1 top-1 rounded-[2px] bg-[#C8A97E] px-1 font-mono text-[8px] font-bold text-[#121316]">
               S-LTD
             </span>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#F59E0B]">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
               Grand Reward · Outer Rift
             </p>
-            <h4 className="font-display text-lg font-bold text-white">
+            <h4 className="font-display text-lg font-bold text-[#ECEEF2]">
               {mahoraga.name} — {mahoraga.title}
             </h4>
-            <p className="mt-0.5 text-xs text-slate-300 tabular-nums">
+            <p className="mt-0.5 text-xs text-[#9499A6] tabular-nums">
               {mahoraga.maxHp} HP · {mahoraga.baseAtk} ATK · {mahoraga.speed} SPD.{' '}
-              <span className="text-[#F59E0B]">{mahoraga.ultimate.name}:</span>{' '}
+              <span className="text-[#C8A97E]">{mahoraga.ultimate.name}:</span>{' '}
               {mahoraga.ultimate.desc}
             </p>
           </div>
           <div className="shrink-0">
             {claimed ? (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 font-display text-xs font-bold uppercase tracking-wider text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#6BA384]/45 bg-[#6BA384]/15 px-3.5 py-2 font-display text-xs font-bold uppercase tracking-wider text-[#6BA384]">
                 <CheckCircle2 className="h-4 w-4" />
                 Sudah Diklaim
               </span>
@@ -104,10 +103,10 @@ export function EventQuestPanel({
                     onClaimMahoraga?.();
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 font-display text-xs font-bold uppercase tracking-wider tabular-nums transition ${
+                className={`inline-flex items-center gap-1.5 rounded-[4px] px-4 py-2.5 font-display text-xs font-bold uppercase tracking-wider tabular-nums transition ${
                   allComplete
-                    ? 'cursor-pointer bg-[#F59E0B] text-slate-950 hover:bg-amber-400 active:scale-95'
-                    : 'cursor-not-allowed border border-white/[0.08] bg-[#090C12] text-slate-500'
+                    ? 'cursor-pointer bg-[#5B8FB9] text-[#121316] hover:bg-[#6d9ec5] active:scale-95'
+                    : 'cursor-not-allowed border border-white/[0.08] bg-[#121316] text-[#9499A6]/50'
                 }`}
               >
                 <Gift className="h-4 w-4" />
@@ -123,13 +122,12 @@ export function EventQuestPanel({
       )}
 
       {feedbackMessage && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/35 px-3 py-2 font-mono text-xs text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+        <div className="flex items-center gap-2 rounded-[4px] border border-[#6BA384]/45 bg-[#6BA384]/10 px-3 py-2 font-mono text-xs text-[#6BA384]">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{feedbackMessage}</span>
         </div>
       )}
 
-      {/* 4 Event Missions */}
       <div className="grid gap-2.5 sm:grid-cols-2">
         {EVENT_QUESTS_CONFIG.map((quest, idx) => {
           const current = Math.min(quest.target, eventQuests?.[quest.key] || 0);
@@ -140,19 +138,19 @@ export function EventQuestPanel({
           return (
             <div
               key={quest.key}
-              className={`rounded-xl border p-3.5 ${
+              className={`rounded-[4px] border p-3.5 ${
                 done
-                  ? 'border-emerald-500/40 bg-[#111622]'
-                  : 'border-white/[0.08] bg-[#111622]'
+                  ? 'border-[#6BA384]/45 bg-[#1A1C21]'
+                  : 'border-white/[0.08] bg-[#1A1C21]'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2.5">
                   <span
-                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border ${
                       done
-                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
-                        : 'border-white/[0.08] bg-[#090C12] text-[#0184FF]'
+                        ? 'border-[#6BA384]/45 bg-[#6BA384]/15 text-[#6BA384]'
+                        : 'border-white/[0.08] bg-[#121316] text-[#5B8FB9]'
                     }`}
                   >
                     {done ? (
@@ -162,26 +160,26 @@ export function EventQuestPanel({
                     )}
                   </span>
                   <div>
-                    <h4 className="font-display text-sm font-bold text-white">
+                    <h4 className="font-display text-sm font-bold text-[#ECEEF2]">
                       {quest.title}
                     </h4>
-                    <p className="mt-0.5 text-xs text-slate-400">{quest.desc}</p>
+                    <p className="mt-0.5 text-xs text-[#9499A6]">{quest.desc}</p>
                   </div>
                 </div>
                 <span
-                  className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                  className={`shrink-0 rounded-[4px] px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
                     done
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'border border-white/[0.08] bg-[#090C12] text-[#F59E0B]'
+                      ? 'bg-[#6BA384]/20 text-[#6BA384]'
+                      : 'border border-white/[0.08] bg-[#121316] text-[#C8A97E]'
                   }`}
                 >
                   {current}/{quest.target}
                 </span>
               </div>
-              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#090C12]">
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[2px] bg-[#121316]">
                 <div
                   className={`h-full transition-all duration-300 ${
-                    done ? 'bg-emerald-400' : 'bg-[#0184FF]'
+                    done ? 'bg-[#6BA384]' : 'bg-[#5B8FB9]'
                   }`}
                   style={{ width: `${pct}%` }}
                 />
@@ -211,18 +209,18 @@ export default function EventQuestModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#182030] shadow-2xl"
+        className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#23262E] shadow-2xl"
       >
-        <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#111622] px-4 py-3.5 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#1A1C21] px-4 py-3.5 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 text-[#F59E0B]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-[4px] border border-[#C8A97E]/40 bg-[#C8A97E]/10 text-[#C8A97E]">
               <Gift className="h-4 w-4" />
             </div>
             <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#F59E0B]">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E]">
                 Event Quest
               </p>
-              <h2 className="font-display text-lg font-bold text-white">
+              <h2 className="font-display text-lg font-bold text-[#ECEEF2]">
                 Gratis S-Limited Mahoraga
               </h2>
             </div>
@@ -234,13 +232,13 @@ export default function EventQuestModal({
               playCardSelect();
               onClose();
             }}
-            className="cursor-pointer rounded-xl border border-white/[0.08] bg-[#090C12] p-1.5 text-slate-300 hover:text-white"
+            className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-1.5 text-[#9499A6] hover:text-[#ECEEF2]"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#090C12] p-4 sm:p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#121316] p-4 sm:p-5">
           <EventQuestPanel
             eventQuests={eventQuests}
             ownedCharacters={ownedCharacters}

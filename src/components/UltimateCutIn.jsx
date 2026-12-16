@@ -36,10 +36,10 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
   const resolvedDefault = resolveCharacterVisuals(fallbackMeta || character, {});
   const ambient = character.ambientColor ||
     fallbackMeta?.ambientColor || {
-      name: 'Astral Glow',
-      hex: '#a855f7',
-      secondaryHex: '#38bdf8',
-      glowClass: 'shadow-purple-500/60 text-purple-300',
+      name: 'Champagne Gold',
+      hex: '#C8A97E',
+      secondaryHex: '#5B8FB9',
+      glowClass: 'text-[#C8A97E]',
     };
 
   const primary = ambient.hex;
@@ -188,14 +188,14 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
                   </span>
                 )}
                 {isAnotherDim ? (
-                  <span className="chaos-glitch-text border border-fuchsia-400/75 bg-purple-950/85 px-2 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-fuchsia-200 sm:px-2.5 sm:text-[10px]">
-                    // OUTER RIFT • ANOTHER DIMENSION
+                  <span className="border border-[#C8A97E]/65 bg-[#121316]/90 px-2 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.15em] text-[#C8A97E] sm:px-2.5 sm:text-[10px]">
+                    OUTER RIFT · ANOTHER DIMENSION
                   </span>
                 ) : (
                   <span
-                    className={`border px-2 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.18em] backdrop-blur-xs sm:px-2.5 sm:text-[10px] ${elementMeta.badgeClass}`}
+                    className={`border px-2 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.15em] backdrop-blur-xs sm:px-2.5 sm:text-[10px] ${elementMeta.badgeClass}`}
                   >
-                    // {elementMeta.label}
+                    {elementMeta.label}
                   </span>
                 )}
               </div>

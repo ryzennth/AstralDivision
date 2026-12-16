@@ -278,9 +278,9 @@ export default function FriendsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#182030] shadow-2xl"
+        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#23262E] shadow-2xl"
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#111622] px-4 py-3 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-[#1A1C21] px-4 py-3 sm:px-5">
           {activeChatFriend ? (
             <div className="flex min-w-0 items-center gap-2.5">
               <button
@@ -290,33 +290,33 @@ export default function FriendsModal({
                   setActiveChatFriend(null);
                   setChatError('');
                 }}
-                className="cursor-pointer rounded-xl border border-white/[0.08] bg-[#090C12] p-2 text-slate-300 transition hover:text-white"
+                className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-2 text-[#9499A6] transition hover:text-[#ECEEF2]"
                 aria-label="Kembali ke Friend List"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#0184FF]/40 bg-[#0184FF]/15 font-display text-xs font-bold text-[#60B0FF]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-[#5B8FB9]/45 bg-[#23262E] font-display text-xs font-bold text-[#5B8FB9]">
                 {activeChatFriend.username.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#0184FF]">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#5B8FB9]">
                   Direct Chat
                 </p>
-                <h2 className="truncate font-display text-base font-bold text-white sm:text-lg">
+                <h2 className="truncate font-display text-base font-bold text-[#ECEEF2] sm:text-lg">
                   {activeChatFriend.username}
                 </h2>
               </div>
             </div>
           ) : (
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#0184FF]/40 bg-[#0184FF]/10 text-[#0184FF]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#23262E] text-[#5B8FB9]">
                 <Users className="h-4 w-4" />
               </div>
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#0184FF]">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6]">
                   Jaringan Sosial
                 </p>
-                <h2 className="font-display text-lg font-bold text-white">
+                <h2 className="font-display text-lg font-bold text-[#ECEEF2]">
                   Friends & Direct Chat
                 </h2>
               </div>
@@ -332,7 +332,7 @@ export default function FriendsModal({
                   playCardDrop();
                   onChallengePvp?.(activeChatFriend.username);
                 }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#0184FF] px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wider text-white hover:bg-[#1a92ff]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[#5B8FB9] px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wider text-[#121316] hover:bg-[#6d9ec5]"
               >
                 <Swords className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Tantang PvP</span>
@@ -350,11 +350,11 @@ export default function FriendsModal({
                 }
               }}
               title="Refresh"
-              className="cursor-pointer rounded-xl border border-white/[0.08] bg-[#090C12] p-2 text-slate-300 transition hover:text-white"
+              className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-2 text-[#9499A6] transition hover:text-[#ECEEF2]"
             >
               <RefreshCw
                 className={`h-4 w-4 ${
-                  loading || chatLoading ? 'animate-spin text-[#0184FF]' : ''
+                  loading || chatLoading ? 'animate-spin text-[#5B8FB9]' : ''
                 }`}
               />
             </button>
@@ -365,7 +365,7 @@ export default function FriendsModal({
                 playCardSelect();
                 onClose();
               }}
-              className="cursor-pointer rounded-xl border border-white/[0.08] bg-[#090C12] p-2 text-slate-300 transition hover:text-white"
+              className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-2 text-[#9499A6] transition hover:text-[#ECEEF2]"
               aria-label="Tutup Panel Friends"
             >
               <X className="h-4 w-4" />
@@ -374,9 +374,9 @@ export default function FriendsModal({
         </header>
 
         {activeChatFriend ? (
-          <div className="flex min-h-0 flex-1 flex-col bg-[#090C12]">
+          <div className="flex min-h-0 flex-1 flex-col bg-[#121316]">
             {chatError && (
-              <div className="mx-4 mt-3 shrink-0 rounded-xl border border-rose-500/40 bg-rose-950/35 px-3 py-2 font-mono text-xs text-rose-200">
+              <div className="mx-4 mt-3 shrink-0 rounded-[4px] border border-[#C76D6D]/45 bg-[#C76D6D]/10 px-3 py-2 font-mono text-xs text-[#C76D6D]">
                 {chatError}
               </div>
             )}
@@ -386,16 +386,16 @@ export default function FriendsModal({
               className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-4 sm:p-5"
             >
               {chatLoading && chatMessages.length === 0 ? (
-                <div className="flex items-center justify-center py-10 text-slate-400">
-                  <Loader2 className="h-5 w-5 animate-spin text-[#0184FF]" />
+                <div className="flex items-center justify-center py-10 text-[#9499A6]">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#5B8FB9]" />
                 </div>
               ) : chatMessages.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#111622] px-4 py-8 text-center">
-                  <MessageSquare className="mx-auto h-7 w-7 text-slate-600" />
-                  <p className="mt-2 font-display text-sm font-bold text-slate-300">
+                <div className="rounded-[4px] border border-dashed border-white/[0.08] bg-[#1A1C21] px-4 py-8 text-center">
+                  <MessageSquare className="mx-auto h-7 w-7 text-[#9499A6]/50" />
+                  <p className="mt-2 font-display text-sm font-bold text-[#ECEEF2]">
                     Belum ada percakapan dengan {activeChatFriend.username}
                   </p>
-                  <p className="mt-1 font-mono text-[11px] text-slate-500">
+                  <p className="mt-1 font-mono text-[11px] text-[#9499A6]">
                     Mulai obrolan atau ajak duel PvP sekarang!
                   </p>
                 </div>
@@ -415,15 +415,15 @@ export default function FriendsModal({
                       key={msg.id}
                       className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                     >
-                      <div className="mb-0.5 flex items-center gap-1.5 font-mono text-[9.5px] tabular-nums text-slate-500">
+                      <div className="mb-0.5 flex items-center gap-1.5 font-mono text-[9.5px] tabular-nums text-[#9499A6]">
                         <span>{isMine ? 'Kamu' : msg.sender_username}</span>
                         {timeStr && <span>· {timeStr}</span>}
                       </div>
                       <div
-                        className={`max-w-[82%] break-words rounded-xl border px-3 py-2 text-xs leading-relaxed sm:text-sm ${
+                        className={`max-w-[82%] break-words rounded-[4px] border px-3 py-2 text-xs leading-relaxed sm:text-sm ${
                           isMine
-                            ? 'border-[#0184FF]/45 bg-[#0184FF]/20 text-sky-50'
-                            : 'border-white/[0.08] bg-[#111622] text-slate-200'
+                            ? 'border-[#5B8FB9]/50 bg-[#23262E] text-[#ECEEF2]'
+                            : 'border-white/[0.08] bg-[#1A1C21] text-[#ECEEF2]'
                         }`}
                       >
                         {msg.content}
@@ -436,7 +436,7 @@ export default function FriendsModal({
 
             <form
               onSubmit={handleSendDirectMessage}
-              className="flex shrink-0 items-center gap-2 border-t border-white/[0.08] bg-[#111622] p-3 sm:px-4"
+              className="flex shrink-0 items-center gap-2 border-t border-white/[0.08] bg-[#1A1C21] p-3 sm:px-4"
             >
               <input
                 type="text"
@@ -444,12 +444,12 @@ export default function FriendsModal({
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder={`Kirim pesan ke ${activeChatFriend.username}...`}
-                className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-[#090C12] px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-[#0184FF] focus:outline-none sm:text-sm"
+                className="min-w-0 flex-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-2 text-xs text-[#ECEEF2] placeholder:text-[#9499A6]/50 focus:border-[#5B8FB9] focus:outline-none sm:text-sm"
               />
               <button
                 type="submit"
                 disabled={chatSending || !chatInput.trim()}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0184FF] px-3.5 py-2 font-display text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#1a92ff] disabled:opacity-45"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#5B8FB9] px-3.5 py-2 font-display text-xs font-bold uppercase tracking-wider text-[#121316] transition hover:bg-[#6d9ec5] disabled:opacity-45"
               >
                 {chatSending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -462,7 +462,7 @@ export default function FriendsModal({
           </div>
         ) : (
           <>
-            <nav className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-white/[0.08] bg-[#111622] p-2 sm:px-5">
+            <nav className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-white/[0.08] bg-[#1A1C21] p-2 sm:px-5">
               {SUB_TABS.map((tab) => {
                 const active = subTab === tab.id;
                 return (
@@ -476,20 +476,20 @@ export default function FriendsModal({
                       setConfirmRemoveId(null);
                       setFeedback({ tone: '', text: '' });
                     }}
-                    className={`relative flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-2 font-display text-xs font-bold uppercase tracking-wider transition ${
+                    className={`relative flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2 py-2 font-display text-xs font-bold uppercase tracking-wider transition ${
                       active
-                        ? 'border-[#0184FF]/60 bg-[#182030] text-white'
-                        : 'border-transparent bg-[#090C12]/60 text-slate-400 hover:text-slate-200'
+                        ? 'border-[#5B8FB9]/65 bg-[#23262E] text-[#ECEEF2]'
+                        : 'border-transparent bg-[#121316]/60 text-[#9499A6] hover:text-[#ECEEF2]'
                     }`}
                   >
                     <span>{tab.label}</span>
                     {tab.id === 'list' && friends.length > 0 && (
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9.5px] tabular-nums text-slate-200">
+                      <span className="rounded-[2px] bg-white/10 px-1.5 py-0.5 font-mono text-[9.5px] tabular-nums text-[#ECEEF2]">
                         {friends.length}
                       </span>
                     )}
                     {tab.id === 'requests' && incomingRequests.length > 0 && (
-                      <span className="rounded-full bg-rose-500 px-1.5 py-0.5 font-mono text-[9.5px] font-black tabular-nums text-white">
+                      <span className="rounded-[2px] bg-[#C76D6D] px-1.5 py-0.5 font-mono text-[9.5px] font-bold tabular-nums text-[#121316]">
                         {incomingRequests.length}
                       </span>
                     )}
@@ -498,15 +498,15 @@ export default function FriendsModal({
               })}
             </nav>
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#090C12] p-4 sm:p-5">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#121316] p-4 sm:p-5">
               {(errorMessage || feedback.text) && (
                 <div
-                  className={`rounded-xl border px-3 py-2 font-mono text-xs ${
+                  className={`rounded-[4px] border px-3 py-2 font-mono text-xs ${
                     errorMessage || feedback.tone === 'error'
-                      ? 'border-rose-500/40 bg-rose-950/35 text-rose-200'
+                      ? 'border-[#C76D6D]/45 bg-[#C76D6D]/10 text-[#C76D6D]'
                       : feedback.tone === 'success'
-                        ? 'border-emerald-500/40 bg-emerald-950/35 text-emerald-200'
-                        : 'border-[#0184FF]/40 bg-[#182030] text-sky-200'
+                        ? 'border-[#6BA384]/45 bg-[#6BA384]/10 text-[#6BA384]'
+                        : 'border-[#5B8FB9]/45 bg-[#23262E] text-[#ECEEF2]'
                   }`}
                 >
                   {errorMessage || feedback.text}
@@ -516,13 +516,13 @@ export default function FriendsModal({
               {subTab === 'list' && (
                 <div className="space-y-2.5">
                   {friends.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#111622] px-4 py-8 text-center">
-                      <Users className="mx-auto h-8 w-8 text-slate-600" />
-                      <p className="mt-2 font-display text-sm font-bold text-slate-200">
+                    <div className="rounded-[4px] border border-dashed border-white/[0.08] bg-[#1A1C21] px-4 py-8 text-center">
+                      <Users className="mx-auto h-8 w-8 text-[#9499A6]/50" />
+                      <p className="mt-2 font-display text-sm font-bold text-[#ECEEF2]">
                         Belum ada teman aktif
                       </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Buka tab <strong className="text-[#60B0FF]">Cari Pemain</strong> untuk mengirim Add Friend.
+                      <p className="mt-1 text-xs text-[#9499A6]">
+                        Buka tab <strong className="text-[#5B8FB9]">Cari Pemain</strong> untuk mengirim Add Friend.
                       </p>
                     </div>
                   ) : (
@@ -534,17 +534,17 @@ export default function FriendsModal({
                       return (
                         <div
                           key={friend.friendshipId}
-                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/[0.08] bg-[#111622] p-3"
+                          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#0184FF]/35 bg-[#090C12] font-display text-xs font-bold text-[#60B0FF]">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-[#5B8FB9]/40 bg-[#121316] font-display text-xs font-bold text-[#5B8FB9]">
                               {friend.username.slice(0, 2).toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <p className="truncate font-display text-sm font-bold text-white">
+                              <p className="truncate font-display text-sm font-bold text-[#ECEEF2]">
                                 {friend.username}
                               </p>
-                              <p className="font-mono text-[10px] tabular-nums text-slate-400">
+                              <p className="font-mono text-[10px] tabular-nums text-[#9499A6]">
                                 {friend.wins}W / {friend.losses}L · WR {wr}%
                               </p>
                             </div>
@@ -559,21 +559,21 @@ export default function FriendsModal({
                                 onViewProfile?.(friend.username);
                               }}
                               title="Lihat Profil & Pajangan Teman"
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/[0.1] bg-[#090C12] px-2.5 py-1.5 font-display text-xs font-bold text-slate-200 transition hover:border-[#F59E0B]/50 hover:text-[#F59E0B]"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1.5 font-display text-xs font-bold text-[#ECEEF2] transition hover:border-[#C8A97E]/50 hover:text-[#C8A97E]"
                             >
-                              <User className="h-3.5 w-3.5 text-[#F59E0B]" />
+                              <User className="h-3.5 w-3.5 text-[#C8A97E]" />
                               <span>Profil</span>
                             </button>
                             <button
                               type="button"
                               onMouseEnter={playMenuHover}
                               onClick={() => handleOpenChatWithFriend(friend)}
-                              className="relative inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/[0.1] bg-[#090C12] px-2.5 py-1.5 font-display text-xs font-bold text-slate-200 transition hover:border-[#0184FF]/55 hover:text-white"
+                              className="relative inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1.5 font-display text-xs font-bold text-[#ECEEF2] transition hover:border-[#5B8FB9]/60"
                             >
-                              <MessageSquare className="h-3.5 w-3.5 text-[#0184FF]" />
+                              <MessageSquare className="h-3.5 w-3.5 text-[#5B8FB9]" />
                               <span>Chat</span>
                               {friendUnread > 0 && (
-                                <span className="inline-flex min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] font-black leading-4 tabular-nums text-white">
+                                <span className="inline-flex min-w-[16px] items-center justify-center rounded-[2px] bg-[#C76D6D] px-1 font-mono text-[9px] font-bold leading-4 tabular-nums text-[#121316]">
                                   {friendUnread > 99 ? '99+' : friendUnread}
                                 </span>
                               )}
@@ -585,7 +585,7 @@ export default function FriendsModal({
                                 playCardDrop();
                                 onChallengePvp?.(friend.username);
                               }}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0184FF] px-3 py-1.5 font-display text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#1a92ff] active:scale-95"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#5B8FB9] px-3 py-1.5 font-display text-xs font-bold uppercase tracking-wider text-[#121316] transition hover:bg-[#6d9ec5] active:scale-95"
                             >
                               <Swords className="h-3.5 w-3.5" />
                               Tantang
@@ -595,10 +595,10 @@ export default function FriendsModal({
                               disabled={busyKey === `rem-${friend.friendshipId}`}
                               onClick={() => handleRemoveFriend(friend)}
                               title={isConfirming ? 'Klik lagi untuk konfirmasi hapus' : 'Hapus Teman'}
-                              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-bold transition ${
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded-[4px] border px-2.5 py-1.5 font-mono text-[11px] font-bold transition ${
                                 isConfirming
-                                  ? 'border-rose-400 bg-rose-600 text-white'
-                                  : 'border-white/[0.08] bg-[#090C12] text-slate-400 hover:border-rose-500/40 hover:text-rose-300'
+                                  ? 'border-[#C76D6D] bg-[#C76D6D] text-[#121316]'
+                                  : 'border-white/[0.08] bg-[#121316] text-[#9499A6] hover:border-[#C76D6D]/50 hover:text-[#C76D6D]'
                               }`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -615,24 +615,24 @@ export default function FriendsModal({
               {subTab === 'requests' && (
                 <div className="space-y-4">
                   <section className="space-y-2">
-                    <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#F59E0B] tabular-nums">
+                    <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#C8A97E] tabular-nums">
                       Permintaan Masuk ({incomingRequests.length})
                     </h3>
                     {incomingRequests.length === 0 ? (
-                      <p className="rounded-xl border border-white/[0.08] bg-[#111622] px-3 py-3 font-mono text-xs text-slate-500">
+                      <p className="rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-3 py-3 font-mono text-xs text-[#9499A6]">
                         Tidak ada permintaan pertemanan masuk.
                       </p>
                     ) : (
                       incomingRequests.map((reqRow) => (
                         <div
                           key={reqRow.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F59E0B]/35 bg-[#111622] p-3"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[#C8A97E]/40 bg-[#1A1C21] p-3"
                         >
                           <div className="min-w-0">
-                            <p className="truncate font-display text-sm font-bold text-white">
+                            <p className="truncate font-display text-sm font-bold text-[#ECEEF2]">
                               {reqRow.requester_username}
                             </p>
-                            <p className="font-mono text-[10px] text-[#F59E0B]">
+                            <p className="font-mono text-[10px] text-[#C8A97E]">
                               Ingin menambahkanmu sebagai teman
                             </p>
                           </div>
@@ -641,7 +641,7 @@ export default function FriendsModal({
                               type="button"
                               disabled={Boolean(busyKey)}
                               onClick={() => handleAccept(reqRow)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-display text-xs font-bold uppercase text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[#6BA384] px-3 py-1.5 font-display text-xs font-bold uppercase text-[#121316] hover:opacity-90 disabled:opacity-50"
                             >
                               <Check className="h-3.5 w-3.5" />
                               Terima
@@ -655,7 +655,7 @@ export default function FriendsModal({
                                   `Permintaan dari ${reqRow.requester_username} ditolak.`
                                 )
                               }
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-950/35 px-2.5 py-1.5 font-mono text-xs font-bold text-rose-200 hover:bg-rose-900/50 disabled:opacity-50"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-[#C76D6D]/45 bg-[#121316] px-2.5 py-1.5 font-mono text-xs font-bold text-[#C76D6D] hover:bg-[#23262E] disabled:opacity-50"
                             >
                               <X className="h-3.5 w-3.5" />
                               Tolak
@@ -667,25 +667,25 @@ export default function FriendsModal({
                   </section>
 
                   <section className="space-y-2">
-                    <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400 tabular-nums">
+                    <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-[#9499A6] tabular-nums">
                       Permintaan Keluar ({outgoingRequests.length})
                     </h3>
                     {outgoingRequests.length === 0 ? (
-                      <p className="rounded-xl border border-white/[0.08] bg-[#111622] px-3 py-3 font-mono text-xs text-slate-500">
+                      <p className="rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-3 py-3 font-mono text-xs text-[#9499A6]">
                         Tidak ada permintaan keluar yang menunggu.
                       </p>
                     ) : (
                       outgoingRequests.map((reqRow) => (
                         <div
                           key={reqRow.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111622] p-3"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3"
                         >
                           <div className="min-w-0">
-                            <p className="truncate font-display text-sm font-bold text-white">
+                            <p className="truncate font-display text-sm font-bold text-[#ECEEF2]">
                               {reqRow.addressee_username}
                             </p>
-                            <p className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-400">
-                              <Clock className="h-3 w-3 text-[#F59E0B]" />
+                            <p className="inline-flex items-center gap-1 font-mono text-[10px] text-[#9499A6]">
+                              <Clock className="h-3 w-3 text-[#C8A97E]" />
                               Menunggu konfirmasi
                             </p>
                           </div>
@@ -698,7 +698,7 @@ export default function FriendsModal({
                                 `Permintaan ke ${reqRow.addressee_username} dibatalkan.`
                               )
                             }
-                            className="cursor-pointer rounded-lg border border-white/[0.08] bg-[#090C12] px-3 py-1.5 font-mono text-[11px] font-bold text-slate-300 hover:border-rose-500/40 hover:text-rose-200 disabled:opacity-50"
+                            className="cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] px-3 py-1.5 font-mono text-[11px] font-bold text-[#9499A6] hover:border-[#C76D6D]/50 hover:text-[#C76D6D] disabled:opacity-50"
                           >
                             Batalkan
                           </button>
@@ -713,19 +713,19 @@ export default function FriendsModal({
                 <div className="space-y-3">
                   <form onSubmit={handleSearch} className="flex gap-2">
                     <div className="relative flex-1">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9499A6]" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Cari username operatif..."
-                        className="w-full rounded-xl border border-white/[0.08] bg-[#111622] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-slate-600 focus:border-[#0184FF] focus:outline-none"
+                        className="w-full rounded-[4px] border border-white/[0.08] bg-[#1A1C21] py-2.5 pl-9 pr-3 text-sm text-[#ECEEF2] placeholder:text-[#9499A6]/50 focus:border-[#5B8FB9] focus:outline-none"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={searching || !searchQuery.trim()}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#0184FF] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider text-white hover:bg-[#1a92ff] disabled:opacity-50"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#5B8FB9] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider text-[#121316] hover:bg-[#6d9ec5] disabled:opacity-50"
                     >
                       {searching ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -737,7 +737,7 @@ export default function FriendsModal({
                   </form>
 
                   {hasSearched && !searching && searchResults.length === 0 && (
-                    <p className="rounded-xl border border-white/[0.08] bg-[#111622] px-3 py-4 text-center font-mono text-xs text-slate-400">
+                    <p className="rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-3 py-4 text-center font-mono text-xs text-[#9499A6]">
                       Tidak ditemukan pemain dengan username "{searchQuery.trim()}".
                     </p>
                   )}
@@ -753,13 +753,13 @@ export default function FriendsModal({
                       return (
                         <div
                           key={p.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#111622] p-3"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-3"
                         >
                           <div className="min-w-0">
-                            <p className="truncate font-display text-sm font-bold text-white">
+                            <p className="truncate font-display text-sm font-bold text-[#ECEEF2]">
                               {p.username}
                             </p>
-                            <p className="font-mono text-[10px] tabular-nums text-slate-400">
+                            <p className="font-mono text-[10px] tabular-nums text-[#9499A6]">
                               {Number(p.wins || 0)}W / {Number(p.losses || 0)}L
                             </p>
                           </div>
@@ -773,19 +773,19 @@ export default function FriendsModal({
                                 onViewProfile?.(p.username);
                               }}
                               title="Lihat Profil & Pajangan Pemain"
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/[0.1] bg-[#090C12] px-2.5 py-1.5 font-display text-xs font-bold text-slate-200 transition hover:border-[#F59E0B]/50 hover:text-[#F59E0B]"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2.5 py-1.5 font-display text-xs font-bold text-[#ECEEF2] transition hover:border-[#C8A97E]/50 hover:text-[#C8A97E]"
                             >
-                              <User className="h-3.5 w-3.5 text-[#F59E0B]" />
+                              <User className="h-3.5 w-3.5 text-[#C8A97E]" />
                               <span>Profil</span>
                             </button>
 
                             {isFriend ? (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 font-mono text-[11px] font-bold text-emerald-300">
+                              <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#6BA384]/45 bg-[#6BA384]/15 px-3 py-1.5 font-mono text-[11px] font-bold text-[#6BA384]">
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 Berteman
                               </span>
                             ) : isOutgoingPending ? (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-3 py-1.5 font-mono text-[11px] font-bold text-[#F59E0B]">
+                              <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#C8A97E]/45 bg-[#C8A97E]/10 px-3 py-1.5 font-mono text-[11px] font-bold text-[#C8A97E]">
                                 <Clock className="h-3.5 w-3.5" />
                                 Pending
                               </span>
@@ -794,7 +794,7 @@ export default function FriendsModal({
                                 type="button"
                                 disabled={Boolean(busyKey)}
                                 onClick={() => handleAccept(incomingReq)}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-display text-xs font-bold text-slate-950 hover:bg-emerald-400"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[#6BA384] px-3 py-1.5 font-display text-xs font-bold text-[#121316] hover:opacity-90"
                               >
                                 <Check className="h-3.5 w-3.5" />
                                 Terima
@@ -804,7 +804,7 @@ export default function FriendsModal({
                                 type="button"
                                 disabled={isBusy || Boolean(busyKey)}
                                 onClick={() => handleSendRequest(p.username)}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0184FF] px-3 py-1.5 font-display text-xs font-bold uppercase tracking-wider text-white hover:bg-[#1a92ff] disabled:opacity-50"
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#5B8FB9] px-3 py-1.5 font-display text-xs font-bold uppercase tracking-wider text-[#121316] hover:bg-[#6d9ec5] disabled:opacity-50"
                               >
                                 {isBusy ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

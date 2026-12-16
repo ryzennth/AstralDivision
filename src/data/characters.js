@@ -6,29 +6,29 @@ export const ELEMENTS = {
     code: 'PUR',
     name: 'Purity',
     label: 'Sanctuary / Purity',
-    color: '#FBBF24', // Amber/Gold
-    badgeClass: 'text-amber-300 border-amber-400/40 bg-amber-500/10',
+    color: '#C8A97E',
+    badgeClass: 'text-[#C8A97E] border-[#C8A97E]/40 bg-[#C8A97E]/10',
   },
   ARC: {
     code: 'ARC',
     name: 'Arcane',
     label: 'Seal / Arcane',
-    color: '#A855F7', // Purple
-    badgeClass: 'text-purple-300 border-purple-400/40 bg-purple-500/10',
+    color: '#9499A6',
+    badgeClass: 'text-[#ECEEF2] border-white/[0.15] bg-[#23262E]',
   },
   TEC: {
     code: 'TEC',
     name: 'Tech',
     label: 'SHOE Tactical Tech',
-    color: '#22D3EE', // Cyan
-    badgeClass: 'text-cyan-300 border-cyan-400/40 bg-cyan-500/10',
+    color: '#5B8FB9',
+    badgeClass: 'text-[#5B8FB9] border-[#5B8FB9]/40 bg-[#5B8FB9]/10',
   },
   ABY: {
     code: 'ABY',
     name: 'Abyss',
     label: 'Ouroboros / Abyss',
-    color: '#F43F5E', // Crimson Rose
-    badgeClass: 'text-rose-300 border-rose-400/40 bg-rose-500/10',
+    color: '#C76D6D',
+    badgeClass: 'text-[#C76D6D] border-[#C76D6D]/40 bg-[#C76D6D]/10',
   },
 };
 

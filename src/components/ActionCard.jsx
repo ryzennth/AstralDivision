@@ -27,22 +27,22 @@ export function FannedCardBody({
 
   return (
     <div
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-xl border bg-[#111622] p-1.5 text-left transition-colors sm:p-2 ${
+      className={`relative flex h-full w-full flex-col justify-between overflow-hidden rounded-[4px] border bg-[#1A1C21] p-1.5 text-left transition-colors sm:p-2 ${
         isChaos
-          ? 'border-[#F59E0B]/65'
+          ? 'border-[#C8A97E]/65'
           : card.category === 'BUFF'
-            ? 'border-[#0184FF]/45'
-            : 'border-rose-500/45'
+            ? 'border-[#6BA384]/55'
+            : 'border-[#C76D6D]/55'
       } ${
         isSelected || isPreview || isFloatingGhost
-          ? 'bg-[#182030] ring-1 ring-[#F59E0B]/80 shadow-2xl shadow-black/80'
+          ? 'bg-[#23262E] ring-1 ring-[#C8A97E]/75 shadow-2xl shadow-black/80'
           : 'shadow-lg shadow-black/60'
       }`}
     >
       {isChaos && (
         <div
           className={`holo-foil-sheen pointer-events-none absolute -inset-4 z-0 transition-opacity duration-300 ${
-            isSelected || isPreview ? 'opacity-65' : 'opacity-20'
+            isSelected || isPreview ? 'opacity-50' : 'opacity-15'
           }`}
         />
       )}
@@ -50,7 +50,7 @@ export function FannedCardBody({
       {/* Top Row: Category + AP Cost */}
       <div className="relative z-10 flex items-center justify-between gap-0.5">
         <span
-          className={`inline-flex items-center gap-0.5 rounded border px-1 py-0 font-mono text-[7px] font-bold uppercase sm:text-[8.5px] ${cat.badgeClass}`}
+          className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 font-mono text-[7px] font-bold uppercase tracking-wider sm:text-[8.5px] ${cat.badgeClass}`}
         >
           <Icon className="h-2.5 w-2.5 shrink-0" />
           <span className="truncate">
@@ -58,12 +58,12 @@ export function FannedCardBody({
           </span>
         </span>
         <span
-          className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0 font-mono text-[9px] font-bold tabular-nums sm:px-1.5 sm:text-[10.5px] ${
+          className={`inline-flex shrink-0 items-center gap-0.5 rounded-[2px] px-1 py-0 font-mono text-[9px] font-bold tabular-nums sm:px-1.5 sm:text-[10.5px] ${
             isDiscounted
-              ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
+              ? 'border border-[#6BA384]/50 bg-[#6BA384]/15 text-[#6BA384]'
               : canAfford
-                ? 'bg-[#0184FF]/20 text-[#60B0FF] ring-1 ring-[#0184FF]/45'
-                : 'bg-rose-950/80 text-rose-400 ring-1 ring-rose-500/40'
+                ? 'border border-[#5B8FB9]/50 bg-[#5B8FB9]/15 text-[#5B8FB9]'
+                : 'border border-[#C76D6D]/45 bg-[#121316] text-[#C76D6D]'
           }`}
         >
           <Zap className="h-2.5 w-2.5" />
@@ -75,14 +75,14 @@ export function FannedCardBody({
       <h4
         className={`relative z-10 mt-0.5 font-display text-[9.5px] font-bold leading-tight sm:text-[11px] ${
           isPreview ? '' : 'line-clamp-2'
-        } ${isChaos ? 'text-[#FBBF24]' : 'text-white'}`}
+        } ${isChaos ? 'text-[#C8A97E]' : 'text-[#ECEEF2]'}`}
       >
         {card.name}
       </h4>
 
       {/* Description */}
       <p
-        className={`relative z-10 text-[8px] leading-tight text-slate-300 sm:text-[9.5px] sm:leading-snug ${
+        className={`relative z-10 text-[8px] leading-tight text-[#9499A6] sm:text-[9.5px] sm:leading-snug ${
           isPreview ? 'line-clamp-none overflow-y-auto' : 'line-clamp-3'
         }`}
       >
@@ -90,7 +90,7 @@ export function FannedCardBody({
       </p>
 
       {/* Footer Target Scope */}
-      <div className="relative z-10 flex items-center justify-between border-t border-white/[0.08] pt-0.5 font-mono text-[6.5px] uppercase tracking-wider text-slate-400 sm:text-[8px]">
+      <div className="relative z-10 flex items-center justify-between border-t border-white/[0.08] pt-0.5 font-mono text-[6.5px] uppercase tracking-[0.12em] text-[#9499A6] sm:text-[8px]">
         <span className="truncate">
           {card.category === 'BUFF'
             ? 'Ally'
@@ -100,7 +100,7 @@ export function FannedCardBody({
                 ? 'Chaos Swap'
                 : 'Drop: Table'}
         </span>
-        {isSelected && <span className="font-bold text-[#F59E0B]">HOLD</span>}
+        {isSelected && <span className="font-bold text-[#C8A97E]">HOLD</span>}
       </div>
     </div>
   );
@@ -123,7 +123,6 @@ export default function ActionCard({
   const isInteractive = !disabled && canAfford;
   const isPreview = (isHovered || isSelected) && !isBeingDragged;
 
-  // Hitung sudut rotasi dan lengkungan kipas (kartu paling kanan di z-index teratas)
   const mid = (total - 1) / 2;
   const offsetFromMid = index - mid;
   const rotateDeg = offsetFromMid * 4.5;
@@ -164,18 +163,17 @@ export default function ActionCard({
         isPreview={isPreview}
       />
 
-      {/* Detail Tooltip Floating saat Hover / Sentuh */}
       {isPreview && (
-        <div className="pointer-events-none absolute -top-2 left-1/2 z-50 hidden w-56 -translate-x-1/2 -translate-y-full rounded-xl border border-white/[0.12] bg-[#182030]/95 p-3 text-left shadow-2xl sm:block">
+        <div className="pointer-events-none absolute -top-2 left-1/2 z-50 hidden w-56 -translate-x-1/2 -translate-y-full rounded-[4px] border border-white/[0.12] bg-[#23262E] p-3 text-left shadow-2xl sm:block">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-display text-xs font-bold text-white">
+            <span className="font-display text-xs font-bold text-[#ECEEF2]">
               {card.name}
             </span>
-            <span className="font-mono text-[10px] font-bold tabular-nums text-[#60B0FF]">
+            <span className="font-mono text-[10px] font-bold tabular-nums text-[#5B8FB9]">
               {effectiveApCost} AP
             </span>
           </div>
-          <p className="mt-1 text-[10.5px] leading-relaxed text-slate-300">
+          <p className="mt-1 text-[10.5px] leading-relaxed text-[#9499A6]">
             {card.desc}
           </p>
         </div>

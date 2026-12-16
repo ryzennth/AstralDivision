@@ -26,8 +26,7 @@ export default function CharacterArt({
         ? fallbackSrc
         : null;
 
-  const primary = ambientColor?.hex || '#22d3ee';
-  const secondary = ambientColor?.secondaryHex || '#6366f1';
+  const primary = ambientColor?.hex || '#5B8FB9';
   const initials = (name || alt || 'AD')
     .trim()
     .split(/\s+/)
@@ -39,12 +38,12 @@ export default function CharacterArt({
     return (
       <div
         aria-label={alt || name}
-        className={`flex h-full w-full select-none flex-col items-center justify-center ${fallbackClassName}`}
+        className={`flex h-full w-full select-none flex-col items-center justify-center bg-[#1A1C21] ${fallbackClassName}`}
         style={{
-          background: `radial-gradient(circle at 35% 25%, ${primary}55 0%, ${secondary}33 48%, #0a0e17 100%)`,
+          borderTop: `2px solid ${primary}`,
         }}
       >
-        <span className="font-display text-lg font-extrabold tracking-widest text-white/90 sm:text-2xl">
+        <span className="font-display text-lg font-extrabold tracking-widest text-[#ECEEF2]/85 sm:text-2xl">
           {initials || 'AD'}
         </span>
       </div>

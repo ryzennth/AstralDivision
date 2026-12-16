@@ -14,22 +14,22 @@ export default function FloatingCombatText({ popups = [] }) {
 
         const toneCls =
           popup.tone === 'heal'
-            ? 'border-emerald-400/70 bg-[#111622]/95 text-emerald-300 shadow-black/70'
+            ? 'border-[#6BA384]/70 bg-[#1A1C21]/95 text-[#6BA384]'
             : popup.tone === 'shield'
-              ? 'border-[#0184FF]/70 bg-[#111622]/95 text-[#60B0FF] shadow-black/70'
+              ? 'border-[#5B8FB9]/70 bg-[#1A1C21]/95 text-[#5B8FB9]'
               : popup.tone === 'passive'
-                ? 'border-purple-400/70 bg-[#182030]/95 text-purple-200 shadow-black/70'
+                ? 'border-white/25 bg-[#23262E]/95 text-[#ECEEF2]'
                 : popup.tone === 'chaos'
-                  ? 'border-[#F59E0B]/80 bg-[#182030]/95 text-[#FBBF24] shadow-black/70'
+                  ? 'border-[#C8A97E]/75 bg-[#23262E]/95 text-[#C8A97E]'
                   : popup.tone === 'buff'
-                    ? 'border-[#0184FF]/70 bg-[#182030]/95 text-[#60B0FF] shadow-black/70'
-                    : 'border-rose-400/80 bg-[#182030]/95 text-rose-200 shadow-black/70';
+                    ? 'border-[#6BA384]/70 bg-[#23262E]/95 text-[#6BA384]'
+                    : 'border-[#C76D6D]/80 bg-[#23262E]/95 text-[#C76D6D]';
 
         return (
           <div
             key={popup.id}
             style={offsetStyle}
-            className={`animate-float-up clip-tag-chamfer absolute left-1/2 whitespace-nowrap border px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wider shadow-lg md:px-2.5 md:text-xs ${toneCls}`}
+            className={`animate-float-up absolute left-1/2 whitespace-nowrap rounded-[4px] border px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wider tabular-nums shadow-lg shadow-black/70 md:px-2.5 md:text-xs ${toneCls}`}
           >
             {popup.text}
           </div>

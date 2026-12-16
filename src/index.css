@@ -7,18 +7,22 @@
 }
 
 :root {
-  --bg-base: #090C12;
-  --bg-surface: #111622;
-  --bg-elevated: #182030;
+  --bg-base: #121316;
+  --bg-surface: #1A1C21;
+  --bg-elevated: #23262E;
   --border-hairline: rgba(255, 255, 255, 0.08);
-  --accent-astral: #0184FF;
-  --accent-srank: #F59E0B;
+  --text-primary: #ECEEF2;
+  --text-secondary: #9499A6;
+  --accent-steel: #5B8FB9;
+  --accent-champagne: #C8A97E;
+  --accent-sage: #6BA384;
+  --accent-coral: #C76D6D;
 }
 
 @layer base {
   body {
-    background-color: #090C12;
-    color: #F1F5F9;
+    background-color: #121316;
+    color: #ECEEF2;
     font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
@@ -37,21 +41,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Tactical Dark Minimalist Surface (#090C12 -> #111622) */
+/* Soft Matte Tactical Minimalist Backdrop (#121316) */
 .cyber-duel-bg {
-  background-color: #090C12;
-  background-image:
-    radial-gradient(ellipse 65% 38% at 50% 0%, rgba(1, 132, 255, 0.06), transparent 62%),
-    linear-gradient(180deg, #090C12 0%, #0C1019 60%, #090C12 100%);
+  background-color: #121316;
 }
 
 .tactical-surface {
-  background-color: #111622;
+  background-color: #1A1C21;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .tactical-elevated {
-  background-color: #182030;
+  background-color: #23262E;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -123,38 +124,27 @@
 }
 
 .holo-foil-sheen {
-  background: linear-gradient(
-    105deg,
-    transparent 20%,
-    rgba(244, 114, 182, 0.42) 36%,
-    rgba(56, 189, 248, 0.5) 48%,
-    rgba(250, 204, 21, 0.45) 60%,
-    rgba(192, 132, 252, 0.42) 72%,
-    transparent 85%
-  );
-  animation: holo-sweep 2.6s ease-in-out infinite;
+  background-color: rgba(200, 169, 126, 0.12);
+  animation: holo-sweep 2.8s ease-in-out infinite;
   will-change: transform, opacity;
 }
 
 @keyframes chaos-pulse {
-  0%, 100% { opacity: 0.78; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.005); }
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 1; }
 }
 
 .chaos-rainbow-border {
-  background: linear-gradient(125deg, #ff007f, #ffae00, #00f5d4, #3b82f6, #a855f7, #ff007f);
+  background-color: rgba(200, 169, 126, 0.55);
 }
 
 @keyframes glitch-jitter {
   0%, 100% { transform: translate3d(0, 0, 0); opacity: 1; }
-  25% { transform: translate3d(-1.5px, 0.5px, 0); opacity: 0.92; }
-  50% { transform: translate3d(1.5px, -0.5px, 0); opacity: 1; }
-  75% { transform: translate3d(-1px, -0.5px, 0); opacity: 0.95; }
+  50% { transform: translate3d(0.5px, 0, 0); opacity: 0.95; }
 }
 
 .chaos-glitch-text {
-  text-shadow: -1.5px 0 rgba(255, 0, 200, 0.75), 1.5px 0 rgba(0, 255, 249, 0.75);
-  animation: glitch-jitter 0.48s infinite steps(2, end);
+  animation: glitch-jitter 0.6s infinite steps(2, end);
   will-change: transform, opacity;
 }
 
