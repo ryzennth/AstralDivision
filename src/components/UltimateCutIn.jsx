@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
+import { resolveCharacterVisuals } from '../data/skins.js';
 import { triggerHeavyHaptic } from '../utils/haptics.js';
 
 export const ULTIMATE_CUTIN_DURATION_MS = 2600;
@@ -19,6 +20,7 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
       return undefined;
     }
     setImgFailed(false);
+    setUseDefaultArt(false);
     setIsVisible(true);
     triggerHeavyHaptic();
     const timer = setTimeout(() => {
@@ -30,6 +32,7 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
   if (!character || !isVisible) return null;
 
   const fallbackMeta = getCharacterById(character.id);
+  const resolvedDefault = resolveCharacterVisuals(fallbackMeta || character, {});
   const ambient = character.ambientColor ||
     fallbackMeta?.ambientColor || {
       name: 'Astral Glow',
@@ -40,7 +43,10 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
 
   const primary = ambient.hex;
   const secondary = ambient.secondaryHex || ambient.hex;
-  const ultimateArtSrc = character.ultimateArt || fallbackMeta?.ultimateArt || null;
+  const primaryArtSrc = character.ultimateArt || resolvedDefault.ultimateArt || null;
+  const defaultArtSrc = resolvedDefault.fallbackUltimateArt || fallbackMeta?.ultimateArt || null;
+  const [useDefaultArt, setUseDefaultArt] = useState(false);
+  const ultimateArtSrc = useDefaultArt ? defaultArtSrc : primaryArtSrc;
   const ultimateInfo = character.ultimate || fallbackMeta?.ultimate || {};
   const ultimateName = ultimateInfo.name || 'ASTRAL BURST';
   const elementMeta = ELEMENTS[character.element] || ELEMENTS.ARC;
@@ -127,7 +133,13 @@ export default function UltimateCutIn({ character, actorLabel = '' }) {
                 <img
                   src={ultimateArtSrc}
                   alt={`${character.name} - ${ultimateName}`}
-                  onError={() => setImgFailed(true)}
+                  onError={() => {
+                    if (!useDefaultArt && defaultArtSrc && defaultArtSrc !== primaryArtSrc) {
+                      setUseDefaultArt(true);
+                    } else {
+                      setImgFailed(true);
+                    }
+                  }}
                   className="animate-cutin-art-zoom h-full w-full object-cover object-center"
                 />
               ) : (

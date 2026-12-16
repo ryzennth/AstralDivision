@@ -57,8 +57,9 @@ const PROGRESSION_KEY_PREFIX = 'astral_division_progression_v1_2_';
 const BASE_SELECT_COLUMNS = 'id, username, wins, losses';
 const V12_SELECT_COLUMNS =
   'id, username, wins, losses, astral_shards, astral_prisms, f2p_tickets, paid_tickets, owned_characters, pity_counter, standard_pity_counter, is_guaranteed, event_quests';
+const V14_SELECT_COLUMNS = `${V12_SELECT_COLUMNS}, owned_skins, equipped_skins, profile_avatar, profile_banner, showcase_characters, match_history, summon_history`;
 
-function isMissingV12ColumnError(err) {
+function isMissingColumnError(err) {
   const code = String(err?.code || '');
   const msg = String(err?.message || '');
   return (
@@ -95,7 +96,7 @@ function saveLocalProgression(playerId, progression) {
   }
 }
 
-function progressionToDbPayload(progression) {
+function progressionToV12Payload(progression) {
   const norm = normalizeProgression(progression);
   return {
     astral_shards: norm.astralShards,
@@ -110,19 +111,44 @@ function progressionToDbPayload(progression) {
   };
 }
 
+function progressionToDbPayload(progression) {
+  const norm = normalizeProgression(progression);
+  return {
+    ...progressionToV12Payload(norm),
+    owned_skins: norm.ownedSkins,
+    equipped_skins: norm.equippedSkins,
+    profile_avatar: norm.profileAvatar,
+    profile_banner: norm.profileBanner,
+    showcase_characters: norm.showcaseCharacters,
+    match_history: norm.matchHistory,
+    summon_history: norm.summonHistory,
+  };
+}
+
 function buildPlayerObject(row, fallbackProgression = null) {
   const localProg = row?.id ? getLocalProgression(row.id) : createDefaultProgression();
-  const hasRemoteProg =
+  const baseFallback = fallbackProgression
+    ? normalizeProgression(fallbackProgression)
+    : localProg;
+  const hasRemoteV12 =
     row &&
     (row.astral_shards !== undefined ||
       row.owned_characters !== undefined ||
       row.pity_counter !== undefined);
+  const hasRemoteV14 =
+    row &&
+    (row.owned_skins !== undefined ||
+      row.equipped_skins !== undefined ||
+      row.profile_avatar !== undefined);
 
-  const progression = hasRemoteProg
+  const progression = hasRemoteV14
     ? normalizeProgression(row)
-    : fallbackProgression
-      ? normalizeProgression(fallbackProgression)
-      : localProg;
+    : hasRemoteV12
+      ? normalizeProgression({
+          ...baseFallback,
+          ...row,
+        })
+      : baseFallback;
 
   if (row?.id) {
     saveLocalProgression(row.id, progression);
@@ -232,10 +258,26 @@ export async function registerPlayer(username, password) {
       losses: 0,
       ...progressionToDbPayload(defaultProg),
     })
-    .select(V12_SELECT_COLUMNS)
+    .select(V14_SELECT_COLUMNS)
     .single();
 
-  if (error && isMissingV12ColumnError(error)) {
+  if (error && isMissingColumnError(error)) {
+    const v12Res = await supabase
+      .from('players')
+      .insert({
+        username: cleanUser,
+        password: passwordHash,
+        wins: 0,
+        losses: 0,
+        ...progressionToV12Payload(defaultProg),
+      })
+      .select(V12_SELECT_COLUMNS)
+      .single();
+    data = v12Res.data;
+    error = v12Res.error;
+  }
+
+  if (error && isMissingColumnError(error)) {
     const fallbackRes = await supabase
       .from('players')
       .insert({
@@ -275,11 +317,21 @@ export async function loginPlayer(username, password) {
 
   let { data, error } = await supabase
     .from('players')
-    .select(`password, ${V12_SELECT_COLUMNS}`)
+    .select(`password, ${V14_SELECT_COLUMNS}`)
     .eq('username', cleanUser)
     .maybeSingle();
 
-  if (error && isMissingV12ColumnError(error)) {
+  if (error && isMissingColumnError(error)) {
+    const v12Res = await supabase
+      .from('players')
+      .select(`password, ${V12_SELECT_COLUMNS}`)
+      .eq('username', cleanUser)
+      .maybeSingle();
+    data = v12Res.data;
+    error = v12Res.error;
+  }
+
+  if (error && isMissingColumnError(error)) {
     const fallbackRes = await supabase
       .from('players')
       .select(`password, ${BASE_SELECT_COLUMNS}`)
@@ -309,11 +361,21 @@ export async function fetchPlayerProfile(playerId) {
 
   let { data, error } = await supabase
     .from('players')
-    .select(V12_SELECT_COLUMNS)
+    .select(V14_SELECT_COLUMNS)
     .eq('id', playerId)
     .maybeSingle();
 
-  if (error && isMissingV12ColumnError(error)) {
+  if (error && isMissingColumnError(error)) {
+    const v12Res = await supabase
+      .from('players')
+      .select(V12_SELECT_COLUMNS)
+      .eq('id', playerId)
+      .maybeSingle();
+    data = v12Res.data;
+    error = v12Res.error;
+  }
+
+  if (error && isMissingColumnError(error)) {
     const fallbackRes = await supabase
       .from('players')
       .select(BASE_SELECT_COLUMNS)
@@ -329,7 +391,61 @@ export async function fetchPlayerProfile(playerId) {
 }
 
 /**
- * Simpan progres ekonomi, koleksi karakter, pity, dan quest ke Supabase + localStorage.
+ * Ambil profil publik teman berdasarkan username untuk mode View-Only di ProfileModal.
+ */
+export async function fetchPublicPlayerProfile(username) {
+  if (!isSupabaseConfigured || !username) {
+    return { ok: false, error: supabaseConfigError || 'Username tidak valid.' };
+  }
+
+  let { data, error } = await supabase
+    .from('players')
+    .select(V14_SELECT_COLUMNS)
+    .eq('username', username)
+    .maybeSingle();
+
+  if (error && isMissingColumnError(error)) {
+    const v12Res = await supabase
+      .from('players')
+      .select(V12_SELECT_COLUMNS)
+      .eq('username', username)
+      .maybeSingle();
+    data = v12Res.data;
+    error = v12Res.error;
+  }
+
+  if (error && isMissingColumnError(error)) {
+    const baseRes = await supabase
+      .from('players')
+      .select(BASE_SELECT_COLUMNS)
+      .eq('username', username)
+      .maybeSingle();
+    data = baseRes.data;
+    error = baseRes.error;
+  }
+
+  if (error) {
+    return { ok: false, error: formatSupabaseError(error) };
+  }
+  if (!data) {
+    return { ok: false, error: 'Profil pemain tidak ditemukan.' };
+  }
+
+  const normalized = normalizeProgression(data);
+  return {
+    ok: true,
+    profile: {
+      id: data.id,
+      username: data.username,
+      wins: Number(data.wins || 0),
+      losses: Number(data.losses || 0),
+      ...normalized,
+    },
+  };
+}
+
+/**
+ * Simpan progres ekonomi, koleksi karakter, skin, profil, pity, dan quest ke Supabase + localStorage.
  */
 export async function savePlayerProgression(playerOrId, nextProgression) {
   const playerId = typeof playerOrId === 'string' ? playerOrId : playerOrId?.id;
@@ -355,15 +471,26 @@ export async function savePlayerProgression(playerOrId, nextProgression) {
     return localUpdated;
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('players')
     .update(progressionToDbPayload(normProg))
     .eq('id', playerId)
-    .select(V12_SELECT_COLUMNS)
+    .select(V14_SELECT_COLUMNS)
     .single();
 
+  if (error && isMissingColumnError(error)) {
+    const v12Res = await supabase
+      .from('players')
+      .update(progressionToV12Payload(normProg))
+      .eq('id', playerId)
+      .select(V12_SELECT_COLUMNS)
+      .single();
+    data = v12Res.data;
+    error = v12Res.error;
+  }
+
   if (error) {
-    if (isMissingV12ColumnError(error)) {
+    if (isMissingColumnError(error)) {
       return localUpdated;
     }
     console.warn('[Supabase] Gagal sync progres:', error.message);
@@ -375,14 +502,24 @@ export async function savePlayerProgression(playerOrId, nextProgression) {
 }
 
 /**
- * Update rekor wins / losses, reward Astral Shard, & progres Event Quest setelah duel selesai.
+ * Update rekor wins / losses, reward Astral Shard, progres Event Quest, & Match History setelah duel selesai.
  */
 export async function recordPlayerMatchResult(playerId, matchMeta) {
   if (!playerId) return null;
 
   const normalizedMeta =
     typeof matchMeta === 'boolean'
-      ? { didWin: matchMeta, isDraw: false, mode: 'solo', aiDifficulty: 'normal', usedOgChar: false, ultimatesUsed: 0 }
+      ? {
+          didWin: matchMeta,
+          isDraw: false,
+          mode: 'solo',
+          aiDifficulty: 'normal',
+          usedOgChar: false,
+          ultimatesUsed: 0,
+          opponentName: 'Enemy AI',
+          rounds: 1,
+          playerTeamIds: [],
+        }
       : {
           didWin: Boolean(matchMeta?.didWin),
           isDraw: Boolean(matchMeta?.isDraw),
@@ -390,30 +527,45 @@ export async function recordPlayerMatchResult(playerId, matchMeta) {
           aiDifficulty: matchMeta?.aiDifficulty || 'normal',
           usedOgChar: Boolean(matchMeta?.usedOgChar),
           ultimatesUsed: Number(matchMeta?.ultimatesUsed || 0),
+          opponentName: matchMeta?.opponentName || 'Enemy AI',
+          rounds: Number(matchMeta?.rounds || 1),
+          playerTeamIds: Array.isArray(matchMeta?.playerTeamIds)
+            ? matchMeta.playerTeamIds
+            : [],
         };
 
   const session = getStoredPlayerSession();
   let currentRow = null;
-  let supportsV12Columns = false;
+  let schemaTier = 'base'; // 'v14' | 'v12' | 'base'
 
   if (isSupabaseConfigured) {
     let { data, error } = await supabase
       .from('players')
-      .select(V12_SELECT_COLUMNS)
+      .select(V14_SELECT_COLUMNS)
       .eq('id', playerId)
       .maybeSingle();
 
     if (!error && data) {
       currentRow = data;
-      supportsV12Columns = true;
-    } else if (error && isMissingV12ColumnError(error)) {
-      const fallbackRes = await supabase
+      schemaTier = 'v14';
+    } else if (error && isMissingColumnError(error)) {
+      const v12Res = await supabase
         .from('players')
-        .select(BASE_SELECT_COLUMNS)
+        .select(V12_SELECT_COLUMNS)
         .eq('id', playerId)
         .maybeSingle();
-      if (!fallbackRes.error && fallbackRes.data) {
-        currentRow = fallbackRes.data;
+      if (!v12Res.error && v12Res.data) {
+        currentRow = v12Res.data;
+        schemaTier = 'v12';
+      } else if (v12Res.error && isMissingColumnError(v12Res.error)) {
+        const fallbackRes = await supabase
+          .from('players')
+          .select(BASE_SELECT_COLUMNS)
+          .eq('id', playerId)
+          .maybeSingle();
+        if (!fallbackRes.error && fallbackRes.data) {
+          currentRow = fallbackRes.data;
+        }
       }
     }
   }
@@ -443,22 +595,36 @@ export async function recordPlayerMatchResult(playerId, matchMeta) {
   });
 
   if (isSupabaseConfigured) {
-    const updateBody = supportsV12Columns
-      ? {
-          wins: nextWins,
-          losses: nextLosses,
-          ...progressionToDbPayload(nextProgression),
-        }
-      : {
-          wins: nextWins,
-          losses: nextLosses,
-        };
+    const updateBody =
+      schemaTier === 'v14'
+        ? {
+            wins: nextWins,
+            losses: nextLosses,
+            ...progressionToDbPayload(nextProgression),
+          }
+        : schemaTier === 'v12'
+          ? {
+              wins: nextWins,
+              losses: nextLosses,
+              ...progressionToV12Payload(nextProgression),
+            }
+          : {
+              wins: nextWins,
+              losses: nextLosses,
+            };
+
+    const selectCols =
+      schemaTier === 'v14'
+        ? V14_SELECT_COLUMNS
+        : schemaTier === 'v12'
+          ? V12_SELECT_COLUMNS
+          : BASE_SELECT_COLUMNS;
 
     const { data: updated, error: updateErr } = await supabase
       .from('players')
       .update(updateBody)
       .eq('id', playerId)
-      .select(supportsV12Columns ? V12_SELECT_COLUMNS : BASE_SELECT_COLUMNS)
+      .select(selectCols)
       .single();
 
     if (!updateErr && updated) {

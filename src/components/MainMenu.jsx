@@ -15,6 +15,7 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  ShoppingBag,
   Skull,
   Sparkles,
   Swords,
@@ -48,13 +49,19 @@ import {
 } from '../utils/soundFx.js';
 import { generateRoomCode, normalizeRoomCode } from '../engine/pvpSync.js';
 import SummonScreen from './SummonScreen.jsx';
+import ShopScreen from './ShopScreen.jsx';
 import { EventQuestPanel } from './EventQuestModal.jsx';
 import CharacterArt from './CharacterArt.jsx';
+import {
+  resolveCharacterVisuals,
+  resolveCosmeticRefVisual,
+} from '../data/skins.js';
 
 const MENU_TABS = [
   { id: 'arena', label: 'Arena', icon: Swords },
   { id: 'roster', label: 'Roster', icon: Users },
   { id: 'summon', label: 'Summon', icon: Sparkles },
+  { id: 'shop', label: 'Shop', icon: ShoppingBag },
   { id: 'event', label: 'Event', icon: Gift },
 ];
 
@@ -75,6 +82,9 @@ export default function MainMenu({
   onOpenGuide,
   onOpenFriends,
   onOpenPatchNotes,
+  onOpenProfile,
+  onBuySkin,
+  onToggleEquipSkin,
   onOpenTopUp,
   onExchangeTicket,
   onSummon,
@@ -179,6 +189,8 @@ export default function MainMenu({
     }
   };
 
+  const avatarVisual = resolveCosmeticRefVisual(player.profileAvatar, 'portrait');
+
   return (
     <div className="cyber-duel-bg relative flex min-h-[100dvh] flex-col px-3 py-3 sm:px-6 sm:py-5">
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-between gap-4">
@@ -186,14 +198,29 @@ export default function MainMenu({
           {/* 1. COMPACT TOP BAR (Username, Currencies, Panduan, Controls) */}
           <header className="rounded-xl border border-white/10 bg-[#111827] p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              {/* Identity + W/L */}
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-400/40 bg-cyan-500/15 font-display text-sm font-bold text-cyan-200 sm:h-10 sm:w-10">
-                  {player.username.slice(0, 2).toUpperCase()}
+              {/* Clickable Profile Block (Avatar + Username + W/L) */}
+              <button
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => {
+                  playCardSelect();
+                  onOpenProfile?.();
+                }}
+                title="Buka Profil, Showcase & History"
+                className="group flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1 text-left transition hover:bg-white/5"
+              >
+                <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-cyan-400/50 bg-[#0A0E17] transition group-hover:border-cyan-300 sm:h-10 sm:w-10">
+                  <CharacterArt
+                    src={avatarVisual.src}
+                    fallbackSrc={avatarVisual.fallbackSrc}
+                    alt={player.username}
+                    name={player.username}
+                    ambientColor={avatarVisual.character?.ambientColor}
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="truncate font-display text-sm font-bold text-white sm:text-base">
+                    <h2 className="truncate font-display text-sm font-bold text-white transition group-hover:text-cyan-200 sm:text-base">
                       {player.username}
                     </h2>
                     <span className="hidden rounded border border-white/10 bg-[#0A0E17] px-1.5 py-0.5 font-mono text-[10px] text-slate-300 sm:inline-flex items-center gap-1.5">
@@ -201,11 +228,12 @@ export default function MainMenu({
                       {player.wins}W / {player.losses}L ({winrate}%)
                     </span>
                   </div>
-                  <p className="font-mono text-[10px] text-slate-400 sm:hidden">
-                    {player.wins}W • {player.losses}L • WR {winrate}%
+                  <p className="font-mono text-[10px] text-cyan-300/90 sm:text-[10.5px]">
+                    <span className="sm:hidden">{player.wins}W • {player.losses}L • </span>
+                    Ketuk untuk Profil & Showcase →
                   </p>
                 </div>
-              </div>
+              </button>
 
               {/* Action Buttons (Friends, Panduan, Refresh, SFX, Logout) */}
               <div className="flex flex-wrap items-center gap-1.5">
@@ -382,10 +410,10 @@ export default function MainMenu({
             </div>
           )}
 
-          {/* 2. CLEAN 4-TAB NAVIGATION (Arena, Roster, Summon, Event) */}
+          {/* 2. CLEAN 5-TAB NAVIGATION (Arena, Roster, Summon, Shop, Event) */}
           <nav
             aria-label="Navigasi Utama"
-            className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/10 bg-[#111827] p-1.5"
+            className="grid grid-cols-5 gap-1 rounded-xl border border-white/10 bg-[#111827] p-1.5 sm:gap-1.5"
           >
             {MENU_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -399,13 +427,13 @@ export default function MainMenu({
                     playCardSelect();
                     setActiveTab(tab.id);
                   }}
-                  className={`relative flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 font-display text-xs font-bold uppercase tracking-wider transition sm:py-2.5 sm:text-sm ${
+                  className={`relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg py-2 font-display text-[10px] font-bold uppercase tracking-wider transition sm:flex-row sm:gap-1.5 sm:py-2.5 sm:text-sm ${
                     isActive
                       ? 'bg-cyan-500 text-slate-950'
                       : 'text-slate-300 hover:bg-[#0A0E17] hover:text-white'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                   <span>{tab.label}</span>
                   {tab.id === 'event' && canClaimMahoraga && (
                     <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-400" />
@@ -444,6 +472,7 @@ export default function MainMenu({
                 <div className="grid grid-cols-4 gap-2">
                   {activeSquadChars.map((char) => {
                     const el = ELEMENTS[char.element];
+                    const visuals = resolveCharacterVisuals(char, player.equippedSkins);
                     return (
                       <div
                         key={char.id}
@@ -451,7 +480,8 @@ export default function MainMenu({
                       >
                         <div className="relative aspect-square overflow-hidden rounded">
                           <CharacterArt
-                            src={char.portrait}
+                            src={visuals.portrait}
+                            fallbackSrc={visuals.fallbackPortrait}
                             alt={char.name}
                             name={char.name}
                             ambientColor={char.ambientColor}
@@ -461,6 +491,11 @@ export default function MainMenu({
                           >
                             {char.element}
                           </span>
+                          {visuals.isAltSkin && (
+                            <span className="absolute bottom-1 left-1 rounded bg-rose-500/90 px-1 font-mono text-[7px] font-black text-white">
+                              SKIN
+                            </span>
+                          )}
                         </div>
                         <p className="mt-1 truncate font-display text-[11px] font-bold text-white sm:text-xs">
                           {char.name}
@@ -642,6 +677,7 @@ export default function MainMenu({
                   const isOwned = ownedCharacters.includes(char.id);
                   const isInActive = resolvedActiveSquad.includes(char.id);
                   const el = ELEMENTS[char.element];
+                  const visuals = resolveCharacterVisuals(char, player.equippedSkins);
                   return (
                     <button
                       key={char.id}
@@ -658,7 +694,8 @@ export default function MainMenu({
                     >
                       <div className="relative aspect-square w-full overflow-hidden rounded-md border border-white/10">
                         <CharacterArt
-                          src={char.portrait}
+                          src={visuals.portrait}
+                          fallbackSrc={visuals.fallbackPortrait}
                           alt={char.name}
                           name={char.name}
                           ambientColor={char.ambientColor}
@@ -666,6 +703,11 @@ export default function MainMenu({
                             !isOwned ? 'grayscale brightness-75' : ''
                           }`}
                         />
+                        {visuals.isAltSkin && isOwned && (
+                          <span className="absolute bottom-1 left-1 rounded bg-rose-500/90 px-1 py-0 font-mono text-[7.5px] font-black text-white">
+                            SKIN
+                          </span>
+                        )}
                         <span
                           className={`absolute left-1 top-1 rounded border px-1 font-mono text-[8px] font-bold ${el.badgeClass}`}
                         >
@@ -706,6 +748,15 @@ export default function MainMenu({
               embedded
               onExchangeTicket={onExchangeTicket}
               onSummon={onSummon}
+              onOpenTopUp={onOpenTopUp}
+            />
+          )}
+
+          {activeTab === 'shop' && (
+            <ShopScreen
+              player={player}
+              onBuySkin={onBuySkin}
+              onToggleEquipSkin={onToggleEquipSkin}
               onOpenTopUp={onOpenTopUp}
             />
           )}

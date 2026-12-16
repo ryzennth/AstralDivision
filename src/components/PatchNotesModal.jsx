@@ -10,9 +10,29 @@ const TAG_STYLES = {
 
 const PATCH_NOTES = [
   {
+    version: 'v1.4',
+    title: 'Cosmetic Shop, Christmas Skins & Profile Showcase',
+    badge: 'LATEST',
+    summary:
+      'Hadirnya Cosmetic Boutique dengan batch perdana Date A Live: Silent Night Christmas Edition, kustomisasi Player Profile (Avatar, Banner, 4-Slot Pajangan), serta History duel & summon.',
+    items: [
+      {
+        tag: 'NEW',
+        text: 'Boutique Shop Kosmetik & 4 Alt Skin Date A Live: Silent Night / Christmas Edition (Kurumi Crimson Noel Nightmare, Mio Starlight Snow Sovereign, Origami Frost Angel Metatron, Tohka Astral Holiday Princess) lengkap dengan preview Split 1:1 & 16:9.',
+      },
+      {
+        tag: 'NEW',
+        text: 'Player Profile Showcase: kustomisasi Avatar (1:1), Banner (16:9), dan 4 slot pajangan karakter favorit (sinkron dengan Alt Skin aktif), serta mode View-Only saat melihat profil teman di Friend List.',
+      },
+      {
+        tag: 'SYSTEM',
+        text: 'Tab History otomatis mencatat 20 riwayat duel terakhir (Match History) dan 50 tarikan gacha terbaru (Summon History), beserta fitur In-Game PvP Chat & Friend Direct Chat.',
+      },
+    ],
+  },
+  {
     version: 'v1.3',
     title: 'Astral Reinforcements & Social Update',
-    badge: 'LATEST',
     summary:
       'Penambahan 4 karakter OG baru, kembalinya banner & karakter Date A Live, mode banner Permanent Pre-Release, serta fitur sosial Friend List & Patch Notes.',
     items: [
@@ -92,8 +112,8 @@ const PATCH_NOTES = [
   },
 ];
 
-export const LATEST_PATCH_VERSION = 'v1.3';
-export const PATCH_NOTES_SEEN_KEY = 'astral_division_patch_seen_v1_3';
+export const LATEST_PATCH_VERSION = 'v1.4';
+export const PATCH_NOTES_SEEN_KEY = 'astral_division_patch_seen_v1_4';
 
 export default function PatchNotesModal({ isOpen, onClose }) {
   if (!isOpen) return null;

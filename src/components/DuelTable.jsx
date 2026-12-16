@@ -26,6 +26,7 @@ import {
   Send,
 } from 'lucide-react';
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
+import { resolveCharacterVisuals } from '../data/skins.js';
 import { CARD_CATEGORIES } from '../data/cards.js';
 import CharacterArt from './CharacterArt.jsx';
 import FloatingCombatText from './FloatingCombatText.jsx';
@@ -264,6 +265,7 @@ function TacticalUnitCard({
           <div className="relative aspect-square w-full max-h-[52px] shrink-0 self-center overflow-hidden rounded-xs border border-white/15 bg-slate-950 sm:h-11 sm:w-11 sm:max-h-none lg:h-full lg:w-auto lg:max-h-[112px] lg:max-w-[92px]">
             <CharacterArt
               src={portraitSrc}
+              fallbackSrc={unit.fallbackPortrait || getCharacterById(unit.id)?.portrait}
               alt={unit.name}
               name={unit.name}
               ambientColor={unit.ambientColor}
@@ -579,7 +581,9 @@ export default function DuelTable({
   const isHost = !isPvp || pvpRole === 'host';
 
   const [gameState, setGameState] = useState(
-    () => initialDuelState || createDuelState(playerCharIds, aiDifficulty)
+    () =>
+      initialDuelState ||
+      createDuelState(playerCharIds, aiDifficulty, playerProfile?.equippedSkins || {})
   );
   const [selectedCardId, setSelectedCardId] = useState(null);
   const [hoveredCardId, setHoveredCardId] = useState(null);
@@ -1493,6 +1497,13 @@ export default function DuelTable({
         aiDifficulty: gameState.aiDifficulty || aiDifficulty,
         usedOgChar,
         ultimatesUsed: playerUltimatesUsedRef.current,
+        opponentName: isPvp
+          ? opponentName || 'Lawan PvP'
+          : (gameState.aiDifficulty || aiDifficulty) === 'hard'
+            ? 'Enemy AI (Hard)'
+            : 'Enemy AI',
+        rounds: gameState.turn || 1,
+        playerTeamIds: view.bottomTeam.map((u) => u.id),
       }).then((result) => {
         if (!result) return;
         if (result.shardsEarned > 0) {
@@ -1670,7 +1681,9 @@ export default function DuelTable({
     setPlayedCardShowcase(null);
     setClashLabel(null);
     setIsPlayingSequence(false);
-    setGameState(createDuelState(playerCharIds, aiDifficulty));
+    setGameState(
+      createDuelState(playerCharIds, aiDifficulty, playerProfile?.equippedSkins || {})
+    );
   };
 
   const handleQuickRandomSoulSwap = () => {

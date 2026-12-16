@@ -11,6 +11,7 @@ import {
   Send,
   Swords,
   Trash2,
+  User,
   UserPlus,
   Users,
   X,
@@ -46,6 +47,7 @@ export default function FriendsModal({
   onRefresh,
   onUnreadChange,
   onChallengePvp,
+  onViewProfile,
   onClose,
 }) {
   const [subTab, setSubTab] = useState('list');
@@ -555,6 +557,19 @@ export default function FriendsModal({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onMouseEnter={playMenuHover}
+                          onClick={() => {
+                            playCardSelect();
+                            onViewProfile?.(friend.username);
+                          }}
+                          title="Lihat Profil & Pajangan Teman"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/15 bg-[#0A0E17] px-2.5 py-1.5 font-display text-xs font-bold text-slate-200 transition hover:border-amber-400/50 hover:text-amber-200"
+                        >
+                          <User className="h-3.5 w-3.5 text-amber-300" />
+                          <span>Profil</span>
+                        </button>
                         <button
                           type="button"
                           onMouseEnter={playMenuHover}

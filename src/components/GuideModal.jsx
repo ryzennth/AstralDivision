@@ -17,6 +17,7 @@ import {
   getCharacterObtainLabel,
 } from '../data/characters.js';
 import { CHAOS_CARDS } from '../data/cards.js';
+import { resolveCharacterVisuals } from '../data/skins.js';
 import { playCardSelect, playMenuHover } from '../utils/soundFx.js';
 import CharacterArt from './CharacterArt.jsx';
 
@@ -74,6 +75,7 @@ const GLOSSARY_ITEMS = [
 export default function GuideModal({
   isOpen,
   ownedCharacters = [],
+  equippedSkins = {},
   onClose,
 }) {
   const [activeTab, setActiveTab] = useState('basics');
@@ -267,6 +269,7 @@ export default function GuideModal({
                     const isOwned = ownedCharacters.includes(char.id);
                     const isSelected = activeDetailChar?.id === char.id;
                     const el = ELEMENTS[char.element];
+                    const visuals = resolveCharacterVisuals(char, isOwned ? equippedSkins : {});
                     return (
                       <button
                         key={char.id}
@@ -284,7 +287,8 @@ export default function GuideModal({
                       >
                         <div className="relative aspect-square w-full overflow-hidden rounded-md border border-white/10 bg-[#0A0E17]">
                           <CharacterArt
-                            src={char.portrait}
+                            src={visuals.portrait}
+                            fallbackSrc={visuals.fallbackPortrait}
                             alt={char.name}
                             name={char.name}
                             ambientColor={char.ambientColor}
@@ -336,12 +340,18 @@ export default function GuideModal({
                 </div>
 
                 {/* Selected Character Detail Panel */}
-                {activeDetailChar && (
+                {activeDetailChar && (() => {
+                  const detailVisuals = resolveCharacterVisuals(
+                    activeDetailChar,
+                    ownedCharacters.includes(activeDetailChar.id) ? equippedSkins : {}
+                  );
+                  return (
                   <div className="rounded-lg border border-white/10 bg-[#111827] p-4">
                     <div className="flex items-start gap-3">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#0A0E17]">
                         <CharacterArt
-                          src={activeDetailChar.portrait}
+                          src={detailVisuals.portrait}
+                          fallbackSrc={detailVisuals.fallbackPortrait}
                           alt={activeDetailChar.name}
                           name={activeDetailChar.name}
                           ambientColor={activeDetailChar.ambientColor}
@@ -426,7 +436,8 @@ export default function GuideModal({
                       </div>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           )}

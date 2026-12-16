@@ -11,9 +11,11 @@ import TopUpModal from './components/TopUpModal.jsx';
 import GuideModal from './components/GuideModal.jsx';
 import FriendsModal from './components/FriendsModal.jsx';
 import PatchNotesModal, { PATCH_NOTES_SEEN_KEY } from './components/PatchNotesModal.jsx';
+import ProfileModal from './components/ProfileModal.jsx';
 import {
   clearPlayerSession,
   fetchPlayerProfile,
+  fetchPublicPlayerProfile,
   getFriends,
   getIncomingRequests,
   getOutgoingRequests,
@@ -26,10 +28,13 @@ import {
   subscribeToFriendships,
 } from './lib/supabase.js';
 import {
+  buySkinWithPrisms,
   claimMahoragaReward,
   exchangeTickets,
   grantDummyTopUp,
   performBannerSummon,
+  toggleEquipSkin,
+  updatePlayerProfileCustomization,
 } from './engine/gachaEngine.js';
 import { createPvpDuelState } from './engine/cardDuelEngine.js';
 import { createPvpRoomSession, generateRoomCode } from './engine/pvpSync.js';
@@ -50,6 +55,13 @@ function App() {
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showPatchNotesModal, setShowPatchNotesModal] = useState(false);
+  const [profileModalState, setProfileModalState] = useState({
+    isOpen: false,
+    isViewOnly: false,
+    loading: false,
+    error: '',
+    targetProfile: null,
+  });
   const [hasUnreadPatchNotes, setHasUnreadPatchNotes] = useState(() => {
     try {
       return !window.localStorage.getItem(PATCH_NOTES_SEEN_KEY);
@@ -126,6 +138,7 @@ function App() {
     opponentIds: [],
     opponentReady: false,
     opponentCount: 0,
+    opponentSkins: {},
   });
   const [pvpInitialState, setPvpInitialState] = useState(null);
 
@@ -184,6 +197,7 @@ function App() {
       opponentIds: [],
       opponentReady: false,
       opponentCount: 0,
+      opponentSkins: {},
     });
     setPvpInitialState(null);
     pendingDuelMsgsRef.current = [];
@@ -212,14 +226,16 @@ function App() {
         pvpDraft.localIds,
         pvpDraft.opponentIds,
         player?.username || 'Host',
-        pvpRoom.opponentName || 'Guest'
+        pvpRoom.opponentName || 'Guest',
+        player?.equippedSkins || {},
+        pvpDraft.opponentSkins || {}
       );
       pendingDuelMsgsRef.current = [];
       setPvpInitialState(initialState);
       pvpSessionRef.current.send('INITIAL_STATE', { initialState });
       setScreen('PVP_DUEL');
     }
-  }, [screen, pvpRoom.role, pvpRoom.opponentName, pvpDraft, player?.username]);
+  }, [screen, pvpRoom.role, pvpRoom.opponentName, pvpDraft, player?.username, player?.equippedSkins]);
 
   // Selalu perbarui handler PvP di useRef agar onEvent membaca state terbaru (hindari stale closure)
   pvpHandlersRef.current = {
@@ -278,6 +294,7 @@ function App() {
           opponentIds: payload?.ids || [],
           opponentReady: Boolean(payload?.ready),
           opponentCount: payload?.ids?.length ?? prev.opponentCount,
+          opponentSkins: payload?.equippedSkins || prev.opponentSkins || {},
         }));
       } else if (type === 'INITIAL_STATE' && currentRole === 'guest') {
         pendingDuelMsgsRef.current = [];
@@ -448,6 +465,13 @@ function App() {
     setShowGuideModal(false);
     setShowFriendsModal(false);
     setShowPatchNotesModal(false);
+    setProfileModalState({
+      isOpen: false,
+      isViewOnly: false,
+      loading: false,
+      error: '',
+      targetProfile: null,
+    });
     setDuelInviteBanner(null);
     setChallengeToast('');
     setScreen('AUTH');
@@ -481,6 +505,65 @@ function App() {
     if (!res.ok) return res;
     persistProgression(res.nextProgression);
     return res;
+  };
+
+  const handleBuySkin = (skinId) => {
+    const res = buySkinWithPrisms(player, skinId);
+    if (!res.ok) return res;
+    persistProgression(res.nextProgression);
+    return res;
+  };
+
+  const handleToggleEquipSkin = (skinId) => {
+    const res = toggleEquipSkin(player, skinId);
+    if (!res.ok) return res;
+    persistProgression(res.nextProgression);
+    return res;
+  };
+
+  const handleSaveProfileCustomization = (customization) => {
+    const res = updatePlayerProfileCustomization(player, customization);
+    if (!res.ok) return;
+    persistProgression(res.nextProgression);
+  };
+
+  const handleOpenOwnProfile = () => {
+    setProfileModalState({
+      isOpen: true,
+      isViewOnly: false,
+      loading: false,
+      error: '',
+      targetProfile: null,
+    });
+  };
+
+  const handleViewFriendProfile = async (friendUsername) => {
+    if (!friendUsername) return;
+    setProfileModalState({
+      isOpen: true,
+      isViewOnly: true,
+      loading: true,
+      error: '',
+      targetProfile: null,
+    });
+    const res = await fetchPublicPlayerProfile(friendUsername);
+    if (!res.ok) {
+      setProfileModalState({
+        isOpen: true,
+        isViewOnly: true,
+        loading: false,
+        error: res.error || 'Gagal memuat profil teman.',
+        targetProfile: null,
+      });
+      return;
+    }
+    setProfileModalState({
+      isOpen: true,
+      isViewOnly: true,
+      loading: false,
+      error: '',
+      targetProfile: res.profile,
+    });
   };
 
   const handleClaimMahoraga = () => {
@@ -552,6 +635,9 @@ function App() {
           onOpenGuide={() => setShowGuideModal(true)}
           onOpenFriends={() => setShowFriendsModal(true)}
           onOpenPatchNotes={handleOpenPatchNotes}
+          onOpenProfile={handleOpenOwnProfile}
+          onBuySkin={handleBuySkin}
+          onToggleEquipSkin={handleToggleEquipSkin}
           onOpenTopUp={() => {
             setTopUpFeedback('');
             setShowTopUpModal(true);
@@ -582,7 +668,24 @@ function App() {
           onRefresh={refreshFriendData}
           onUnreadChange={refreshUnreadCount}
           onChallengePvp={handleChallengeFriendPvp}
+          onViewProfile={handleViewFriendProfile}
           onClose={() => setShowFriendsModal(false)}
+        />
+        <ProfileModal
+          isOpen={profileModalState.isOpen}
+          profile={profileModalState.isViewOnly ? profileModalState.targetProfile : player}
+          isViewOnly={profileModalState.isViewOnly}
+          loading={profileModalState.loading}
+          errorMessage={profileModalState.error}
+          onSaveCustomization={handleSaveProfileCustomization}
+          onClose={() =>
+            setProfileModalState((prev) => ({
+              ...prev,
+              isOpen: false,
+              loading: false,
+              error: '',
+            }))
+          }
         />
         <PatchNotesModal
           isOpen={showPatchNotesModal}
@@ -606,6 +709,7 @@ function App() {
         <GuideModal
           isOpen={showGuideModal}
           ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
           onClose={() => setShowGuideModal(false)}
         />
       </>
@@ -643,6 +747,7 @@ function App() {
           mode="solo"
           playerName={player.username}
           ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
           initialSelectedIds={soloDraftedIds || activeSquadIds}
           onOpenGuide={() => setShowGuideModal(true)}
           onBackToMenu={() => setScreen('MENU')}
@@ -656,6 +761,7 @@ function App() {
         <GuideModal
           isOpen={showGuideModal}
           ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
           onClose={() => setShowGuideModal(false)}
         />
       </>
@@ -681,6 +787,7 @@ function App() {
         <GuideModal
           isOpen={showGuideModal}
           ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
           onClose={() => setShowGuideModal(false)}
         />
       </>
@@ -696,6 +803,7 @@ function App() {
           playerName={player.username}
           opponentName={pvpRoom.opponentName}
           ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
           initialSelectedIds={activeSquadIds}
           onOpenGuide={() => setShowGuideModal(true)}
           pvpLocalReady={pvpDraft.localReady}
@@ -715,6 +823,7 @@ function App() {
             pvpSessionRef.current?.send('DRAFT_READY', {
               ids,
               ready: nextReady,
+              equippedSkins: player?.equippedSkins || {},
             });
           }}
           onBackToMenu={async () => {
@@ -725,6 +834,7 @@ function App() {
         <GuideModal
           isOpen={showGuideModal}
           ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
           onClose={() => setShowGuideModal(false)}
         />
       </>
@@ -753,6 +863,7 @@ function App() {
         <GuideModal
           isOpen={showGuideModal}
           ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
           onClose={() => setShowGuideModal(false)}
         />
       </>

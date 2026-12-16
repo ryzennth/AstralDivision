@@ -1,22 +1,30 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Gambar portrait / ultimate art karakter dengan fallback gradasi + inisial yang aman
- * jika file asset gambar belum tersedia di public/.
+ * Gambar portrait / ultimate art karakter dengan fallback bertingkat:
+ * 1) src utama (mis. Alt Skin) -> 2) fallbackSrc (aset default karakter) -> 3) gradasi inisial aman.
  */
 export default function CharacterArt({
   src,
+  fallbackSrc = null,
   alt = '',
   name = '',
   ambientColor = null,
   className = 'h-full w-full object-cover object-top',
   fallbackClassName = '',
 }) {
-  const [failed, setFailed] = useState(false);
+  const [stage, setStage] = useState('primary'); // 'primary' | 'fallback' | 'placeholder'
 
   useEffect(() => {
-    setFailed(false);
-  }, [src]);
+    setStage('primary');
+  }, [src, fallbackSrc]);
+
+  const activeSrc =
+    stage === 'primary'
+      ? src || fallbackSrc
+      : stage === 'fallback'
+        ? fallbackSrc
+        : null;
 
   const primary = ambientColor?.hex || '#22d3ee';
   const secondary = ambientColor?.secondaryHex || '#6366f1';
@@ -27,7 +35,7 @@ export default function CharacterArt({
     .map((part) => part[0]?.toUpperCase() || '')
     .join('');
 
-  if (!src || failed) {
+  if (!activeSrc || stage === 'placeholder') {
     return (
       <div
         aria-label={alt || name}
@@ -45,9 +53,15 @@ export default function CharacterArt({
 
   return (
     <img
-      src={src}
+      src={activeSrc}
       alt={alt}
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (stage === 'primary' && fallbackSrc && fallbackSrc !== src) {
+          setStage('fallback');
+        } else {
+          setStage('placeholder');
+        }
+      }}
       className={className}
     />
   );

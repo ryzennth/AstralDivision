@@ -18,6 +18,7 @@ import {
   STARTER_CHARACTER_IDS,
   getCharacterObtainLabel,
 } from '../data/characters.js';
+import { resolveCharacterVisuals } from '../data/skins.js';
 import { pickRandomDraftIds } from '../engine/cardDuelEngine.js';
 import {
   isSoundMuted,
@@ -35,6 +36,7 @@ export default function SquadDraft({
   playerName = 'Pemain',
   opponentName = 'AI Lawan',
   ownedCharacters = STARTER_CHARACTER_IDS,
+  equippedSkins = {},
   initialSelectedIds = [],
   pvpLocalReady = false,
   pvpOpponentReady = false,
@@ -388,6 +390,7 @@ export default function SquadDraft({
               char.origin === 'Outer Rift' ||
               char.origin === 'Another Dimension';
             const el = ELEMENTS[char.element];
+            const visuals = resolveCharacterVisuals(char, equippedSkins);
             const obtainLabel = getCharacterObtainLabel(char);
             const disabled =
               !isOwned || selectionLocked || (!isSelected && selectedIds.length >= 4);
@@ -424,7 +427,8 @@ export default function SquadDraft({
                   {/* 1:1 Portrait Artwork with Dark Vignette */}
                   <div className="relative aspect-square w-full overflow-hidden rounded-xs border border-white/10 bg-slate-950">
                     <CharacterArt
-                      src={char.portrait}
+                      src={visuals.portrait}
+                      fallbackSrc={visuals.fallbackPortrait}
                       alt={char.name}
                       name={char.name}
                       ambientColor={char.ambientColor}
@@ -432,6 +436,11 @@ export default function SquadDraft({
                         !isOwned ? 'grayscale contrast-75 brightness-75' : ''
                       }`}
                     />
+                    {visuals.isAltSkin && isOwned && (
+                      <span className="absolute right-1.5 bottom-7 z-10 rounded bg-rose-500/90 px-1.5 py-0 font-mono text-[7.5px] font-black text-white">
+                        SKIN AKTIF
+                      </span>
+                    )}
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
 
                     {!isOwned && (

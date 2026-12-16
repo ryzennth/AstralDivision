@@ -3,6 +3,7 @@ import {
   CHARACTERS,
   getCharacterById,
 } from '../data/characters.js';
+import { resolveCharacterVisuals } from '../data/skins.js';
 import {
   CARDS,
   CHAOS_CARDS,
@@ -32,7 +33,8 @@ function uidSuffix() {
 /**
  * Buat state awal unit di arena dari template karakter.
  */
-export function createUnitState(charTemplate, side, slot) {
+export function createUnitState(charTemplate, side, slot, equippedSkins = {}) {
+  const visuals = resolveCharacterVisuals(charTemplate, equippedSkins);
   return {
     uid: `${side}-${charTemplate.id}`,
     side,
@@ -41,8 +43,12 @@ export function createUnitState(charTemplate, side, slot) {
     name: charTemplate.name,
     title: charTemplate.title,
     origin: charTemplate.origin || null,
-    portrait: charTemplate.portrait || null,
-    ultimateArt: charTemplate.ultimateArt || null,
+    skinId: visuals.skin?.id || null,
+    skinName: visuals.skin?.name || null,
+    portrait: visuals.portrait || charTemplate.portrait || null,
+    ultimateArt: visuals.ultimateArt || charTemplate.ultimateArt || null,
+    fallbackPortrait: visuals.fallbackPortrait || charTemplate.portrait || null,
+    fallbackUltimateArt: visuals.fallbackUltimateArt || charTemplate.ultimateArt || null,
     element: charTemplate.element,
     ambientColor: charTemplate.ambientColor
       ? { ...charTemplate.ambientColor }
@@ -119,7 +125,11 @@ export function drawFromSharedDeck(deck, discardPile, count) {
 /**
  * Inisialisasi match 4v4 baru dari daftar 4 ID karakter pemain.
  */
-export function createDuelState(playerCharIds, aiDifficulty = 'normal') {
+export function createDuelState(
+  playerCharIds,
+  aiDifficulty = 'normal',
+  playerEquippedSkins = {}
+) {
   const validPlayerIds =
     playerCharIds && playerCharIds.length === 4
       ? playerCharIds
@@ -132,7 +142,7 @@ export function createDuelState(playerCharIds, aiDifficulty = 'normal') {
     .map((c) => c.id);
 
   const playerUnits = validPlayerIds.map((id, idx) =>
-    createUnitState(getCharacterById(id), 'player', idx)
+    createUnitState(getCharacterById(id), 'player', idx, playerEquippedSkins)
   );
   const aiUnits = aiCharIds.map((id, idx) => {
     const unit = createUnitState(getCharacterById(id), 'ai', idx);
@@ -2754,7 +2764,9 @@ export function createPvpDuelState(
   hostCharIds,
   guestCharIds,
   hostName = 'Host',
-  guestName = 'Guest'
+  guestName = 'Guest',
+  hostEquippedSkins = {},
+  guestEquippedSkins = {}
 ) {
   const validHostIds =
     hostCharIds && hostCharIds.length === 4
@@ -2766,10 +2778,10 @@ export function createPvpDuelState(
       : pickRandomDraftIds().aiIds;
 
   const hostUnits = validHostIds.map((id, idx) =>
-    createUnitState(getCharacterById(id), 'player', idx)
+    createUnitState(getCharacterById(id), 'player', idx, hostEquippedSkins)
   );
   const guestUnits = validGuestIds.map((id, idx) =>
-    createUnitState(getCharacterById(id), 'ai', idx)
+    createUnitState(getCharacterById(id), 'ai', idx, guestEquippedSkins)
   );
 
   let deck = shuffleArray(buildActionDeck(2));
@@ -2891,13 +2903,23 @@ export function executeHostAuthoritativeAction(currentState, actorRole, action) 
   }
 
   if (action?.type === 'REMATCH') {
-    const hostIds = (currentState.hostTeam || currentState.player.units).map((u) => u.id);
-    const guestIds = (currentState.guestTeam || currentState.ai.units).map((u) => u.id);
+    const hostTeam = currentState.hostTeam || currentState.player.units;
+    const guestTeam = currentState.guestTeam || currentState.ai.units;
+    const hostIds = hostTeam.map((u) => u.id);
+    const guestIds = guestTeam.map((u) => u.id);
+    const hostSkins = Object.fromEntries(
+      hostTeam.filter((u) => u.skinId).map((u) => [u.id, u.skinId])
+    );
+    const guestSkins = Object.fromEntries(
+      guestTeam.filter((u) => u.skinId).map((u) => [u.id, u.skinId])
+    );
     const nextState = createPvpDuelState(
       hostIds,
       guestIds,
       currentState.hostName,
-      currentState.guestName
+      currentState.guestName,
+      hostSkins,
+      guestSkins
     );
     return {
       ok: true,

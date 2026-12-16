@@ -4,8 +4,9 @@ import {
   STARTER_CHARACTER_IDS,
   getCharacterById,
 } from '../data/characters.js';
+import { SKIN_MAP, getSkinById } from '../data/skins.js';
 
-export const APP_VERSION_LABEL = 'v1.3';
+export const APP_VERSION_LABEL = 'v1.4';
 export const BANNER_DURATION_BADGE = 'PERMANENT // PRE-RELEASE';
 export const EVENT_TITLE = 'Exorcist x Sorcerer';
 export const EVENT_DURATION_DAYS = 40;
@@ -208,6 +209,56 @@ export function normalizeEventQuests(rawQuests) {
   };
 }
 
+export function normalizeOwnedSkins(rawSkins) {
+  if (!Array.isArray(rawSkins)) return [];
+  const set = new Set();
+  rawSkins.forEach((id) => {
+    if (typeof id === 'string' && SKIN_MAP[id]) {
+      set.add(id);
+    }
+  });
+  return Array.from(set);
+}
+
+export function normalizeEquippedSkins(rawEquipped, ownedSkins = []) {
+  if (!rawEquipped || typeof rawEquipped !== 'object') return {};
+  const ownedSet = new Set(ownedSkins);
+  const out = {};
+  Object.entries(rawEquipped).forEach(([charId, skinId]) => {
+    const skin = getSkinById(skinId);
+    if (skin && skin.characterId === charId && ownedSet.has(skinId)) {
+      out[charId] = skinId;
+    }
+  });
+  return out;
+}
+
+export function normalizeShowcaseCharacters(rawShowcase, ownedCharacters = STARTER_CHARACTER_IDS) {
+  const ownedSet = new Set(ownedCharacters);
+  const out = [];
+  if (Array.isArray(rawShowcase)) {
+    rawShowcase.forEach((id) => {
+      if (typeof id === 'string' && ownedSet.has(id) && !out.includes(id) && out.length < 4) {
+        out.push(id);
+      }
+    });
+  }
+  if (out.length === 0) {
+    return STARTER_CHARACTER_IDS.filter((id) => ownedSet.has(id)).slice(0, 4);
+  }
+  return out;
+}
+
+export function normalizeMatchHistory(rawHistory) {
+  if (!Array.isArray(rawHistory)) return [];
+  return rawHistory.slice(0, 20);
+}
+
+export function normalizeSummonHistory(rawHistory) {
+  if (!Array.isArray(rawHistory)) return [];
+  return rawHistory.slice(0, 50);
+}
+
 export function createDefaultProgression() {
   return {
     astralShards: 0,
@@ -219,18 +270,34 @@ export function createDefaultProgression() {
     standardPityCounter: 0,
     isGuaranteed: false,
     eventQuests: createDefaultEventQuests(),
+    ownedSkins: [],
+    equippedSkins: {},
+    profileAvatar: STARTER_CHARACTER_IDS[0],
+    profileBanner: STARTER_CHARACTER_IDS[0],
+    showcaseCharacters: [...STARTER_CHARACTER_IDS],
+    matchHistory: [],
+    summonHistory: [],
   };
 }
 
 export function normalizeProgression(raw = {}) {
+  const ownedCharacters = normalizeOwnedCharacters(
+    raw.ownedCharacters ?? raw.owned_characters
+  );
+  const ownedSkins = normalizeOwnedSkins(raw.ownedSkins ?? raw.owned_skins);
+  const equippedSkins = normalizeEquippedSkins(
+    raw.equippedSkins ?? raw.equipped_skins,
+    ownedSkins
+  );
+  const rawAvatar = raw.profileAvatar ?? raw.profile_avatar;
+  const rawBanner = raw.profileBanner ?? raw.profile_banner;
+
   return {
     astralShards: Math.max(0, Number(raw.astralShards ?? raw.astral_shards ?? 0)),
     astralPrisms: Math.max(0, Number(raw.astralPrisms ?? raw.astral_prisms ?? 0)),
     f2pTickets: Math.max(0, Number(raw.f2pTickets ?? raw.f2p_tickets ?? 0)),
     paidTickets: Math.max(0, Number(raw.paidTickets ?? raw.paid_tickets ?? 0)),
-    ownedCharacters: normalizeOwnedCharacters(
-      raw.ownedCharacters ?? raw.owned_characters
-    ),
+    ownedCharacters,
     pityCounter: Math.max(
       0,
       Math.min(HARD_PITY - 1, Number(raw.pityCounter ?? raw.pity_counter ?? 0))
@@ -244,6 +311,22 @@ export function normalizeProgression(raw = {}) {
     ),
     isGuaranteed: Boolean(raw.isGuaranteed ?? raw.is_guaranteed ?? false),
     eventQuests: normalizeEventQuests(raw.eventQuests ?? raw.event_quests),
+    ownedSkins,
+    equippedSkins,
+    profileAvatar:
+      typeof rawAvatar === 'string' && rawAvatar.trim()
+        ? rawAvatar.trim()
+        : STARTER_CHARACTER_IDS[0],
+    profileBanner:
+      typeof rawBanner === 'string' && rawBanner.trim()
+        ? rawBanner.trim()
+        : STARTER_CHARACTER_IDS[0],
+    showcaseCharacters: normalizeShowcaseCharacters(
+      raw.showcaseCharacters ?? raw.showcase_characters,
+      ownedCharacters
+    ),
+    matchHistory: normalizeMatchHistory(raw.matchHistory ?? raw.match_history),
+    summonHistory: normalizeSummonHistory(raw.summonHistory ?? raw.summon_history),
   };
 }
 
@@ -429,6 +512,20 @@ export function performBannerSummon(
     next.standardPityCounter = currentPity;
   }
 
+  const nowIso = new Date().toISOString();
+  const newSummonEntries = results.map((r) => ({
+    id: r.id,
+    rarity: r.rarity,
+    charId: r.character?.id || null,
+    name: r.character?.name || r.itemName,
+    bannerName: banner.shortTitle || banner.name,
+    ticketType,
+    isNew: r.isNew,
+    isDuplicate: r.isDuplicate,
+    pulledAt: nowIso,
+  }));
+  next.summonHistory = [...newSummonEntries, ...(next.summonHistory || [])].slice(0, 50);
+
   return {
     ok: true,
     nextProgression: next,
@@ -437,6 +534,79 @@ export function performBannerSummon(
     banner,
     ticketType,
   };
+}
+
+/**
+ * Beli Alt Skin kosmetik dengan Astral Prism (tidak mewajibkan karakter dasar sudah dimiliki).
+ */
+export function buySkinWithPrisms(progression, skinId) {
+  const skin = getSkinById(skinId);
+  if (!skin) {
+    return { ok: false, error: 'Skin tidak ditemukan.' };
+  }
+  const next = normalizeProgression(progression);
+  if (next.ownedSkins.includes(skin.id)) {
+    return { ok: false, error: 'Skin ini sudah kamu miliki.' };
+  }
+  if (next.astralPrisms < skin.pricePrisms) {
+    return {
+      ok: false,
+      error: `Astral Prism tidak cukup (butuh ${skin.pricePrisms}, tersedia ${next.astralPrisms}).`,
+    };
+  }
+  next.astralPrisms -= skin.pricePrisms;
+  next.ownedSkins = [...next.ownedSkins, skin.id];
+  // Pasang otomatis jika belum ada skin lain yang terpasang di karakter tersebut
+  if (!next.equippedSkins[skin.characterId]) {
+    next.equippedSkins = { ...next.equippedSkins, [skin.characterId]: skin.id };
+  }
+  return { ok: true, nextProgression: next, skin };
+}
+
+/**
+ * Equip atau Unequip skin yang sudah dimiliki.
+ */
+export function toggleEquipSkin(progression, skinId) {
+  const skin = getSkinById(skinId);
+  if (!skin) {
+    return { ok: false, error: 'Skin tidak ditemukan.' };
+  }
+  const next = normalizeProgression(progression);
+  if (!next.ownedSkins.includes(skin.id)) {
+    return { ok: false, error: 'Kamu belum memiliki skin ini.' };
+  }
+  const isCurrentlyEquipped = next.equippedSkins[skin.characterId] === skin.id;
+  const updatedEquipped = { ...next.equippedSkins };
+  if (isCurrentlyEquipped) {
+    delete updatedEquipped[skin.characterId];
+  } else {
+    updatedEquipped[skin.characterId] = skin.id;
+  }
+  next.equippedSkins = updatedEquipped;
+  return { ok: true, nextProgression: next, equipped: !isCurrentlyEquipped, skin };
+}
+
+/**
+ * Perbarui kustomisasi Profil (Avatar 1:1, Banner 16:9, & 4-Slot Showcase).
+ */
+export function updatePlayerProfileCustomization(
+  progression,
+  { profileAvatar, profileBanner, showcaseCharacters }
+) {
+  const next = normalizeProgression(progression);
+  if (typeof profileAvatar === 'string' && profileAvatar.trim()) {
+    next.profileAvatar = profileAvatar.trim();
+  }
+  if (typeof profileBanner === 'string' && profileBanner.trim()) {
+    next.profileBanner = profileBanner.trim();
+  }
+  if (Array.isArray(showcaseCharacters)) {
+    next.showcaseCharacters = normalizeShowcaseCharacters(
+      showcaseCharacters,
+      next.ownedCharacters
+    );
+  }
+  return { ok: true, nextProgression: next };
 }
 
 export function areAllEventQuestsComplete(eventQuests) {
@@ -479,7 +649,17 @@ export function claimMahoragaReward(progression) {
  */
 export function applyMatchRewardsToProgression(
   progression,
-  { mode = 'solo', didWin = false, isDraw = false, aiDifficulty = 'normal', usedOgChar = false, ultimatesUsed = 0 }
+  {
+    mode = 'solo',
+    didWin = false,
+    isDraw = false,
+    aiDifficulty = 'normal',
+    usedOgChar = false,
+    ultimatesUsed = 0,
+    opponentName = 'Enemy AI',
+    rounds = 1,
+    playerTeamIds = [],
+  }
 ) {
   const next = normalizeProgression(progression);
   const shardsEarned =
@@ -502,8 +682,22 @@ export function applyMatchRewardsToProgression(
     }
   }
 
+  const matchEntry = {
+    id: `match-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    mode,
+    aiDifficulty,
+    opponentName: opponentName || (mode === 'pvp' ? 'Lawan PvP' : 'Enemy AI'),
+    result: isDraw ? 'DRAW' : didWin ? 'WIN' : 'LOSE',
+    rounds: Math.max(1, Number(rounds || 1)),
+    playerTeamIds: Array.isArray(playerTeamIds) ? playerTeamIds.slice(0, 4) : [],
+    shardsEarned,
+    playedAt: new Date().toISOString(),
+  };
+  next.matchHistory = [matchEntry, ...(next.matchHistory || [])].slice(0, 20);
+
   return {
     nextProgression: next,
     shardsEarned,
+    matchEntry,
   };
 }
