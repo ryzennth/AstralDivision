@@ -238,6 +238,26 @@ export function getCardById(id) {
   return CARD_MAP[id] ?? null;
 }
 
+export const ACTION_CARDS = CARDS.filter((card) => card.category !== 'CHAOS');
+export const CHAOS_CARDS = CARDS.filter((card) => card.category === 'CHAOS');
+
+/**
+ * Membuat salinan dek kartu Action (BUFF & DEBUFF) tanpa Chaos Card.
+ * Chaos Card di-spawn terpisah berdasarkan aturan ronde.
+ */
+export function buildActionDeck(copiesPerCard = 2) {
+  const deck = [];
+  for (let copy = 0; copy < copiesPerCard; copy += 1) {
+    for (const card of ACTION_CARDS) {
+      deck.push({
+        ...card,
+        instanceId: `${card.id}#${copy + 1}`,
+      });
+    }
+  }
+  return deck;
+}
+
 /**
  * Membuat salinan dek bersama (Shared Chaos Deck) yang siap dikocok.
  * Setiap jenis kartu muncul sesuai jumlah salinan (default 2 salinan = 36 kartu).

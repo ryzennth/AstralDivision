@@ -1361,8 +1361,8 @@ export default function DuelTable({
         const caster = findUnit(working, action.casterUid);
         setUltimateCutIn({
           character: caster,
-          actorLabel: 'AI ULTIMATE',
-          key: `${caster?.uid || 'ai-ult'}-${Date.now()}`,
+          actorLabel: 'ENEMY ULTIMATE',
+          key: `${caster?.uid || 'enemy-ult'}-${Date.now()}`,
         });
         playUltimate();
         await sleep(ULTIMATE_CUTIN_DURATION_MS);
@@ -1397,7 +1397,7 @@ export default function DuelTable({
 
         setAiShowcase({
           kind: cardObj?.category || 'CARD',
-          title: cardObj?.name || 'AI Card',
+          title: cardObj?.name || 'Enemy Card',
           desc: cardObj?.desc || '',
         });
         setGameState(working);
@@ -1603,7 +1603,7 @@ export default function DuelTable({
           <div className="chaos-rainbow-border w-full max-w-xl rounded-2xl p-[2px] shadow-[0_0_60px_rgba(217,70,239,0.55)]">
             <div className="rounded-[14px] bg-slate-950/95 px-6 py-5 text-center backdrop-blur-md">
               <p className="text-[11px] font-extrabold uppercase tracking-[0.35em] text-fuchsia-300">
-                ⚡ ABSURD CHAOS EVENT ({chaosBanner.playedBy === 'player' ? 'PEMAIN' : 'AI'}) ⚡
+                ⚡ ABSURD CHAOS EVENT ({chaosBanner.playedBy === mySide ? 'PEMAIN' : 'ENEMY'}) ⚡
               </p>
               <h2 className="chaos-glitch-text mt-1 text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">
                 {chaosBanner.title}
@@ -2049,7 +2049,7 @@ export default function DuelTable({
                     }`}
                   >
                     {aiShowcase
-                      ? `${isPvp ? opponentName : 'AI'} MEMAINKAN ${aiShowcase.kind}`
+                      ? `${isPvp ? opponentName : 'Enemy'} MEMAINKAN ${aiShowcase.kind}`
                       : `${playedCardShowcase.actor} MEMAINKAN ${playedCardShowcase.kind}`}
                   </p>
                   <p className="font-display text-xs font-bold text-white lg:text-base">

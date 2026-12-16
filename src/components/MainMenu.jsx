@@ -340,7 +340,7 @@ export default function MainMenu({
         </div>
 
         <footer className="text-center font-mono text-[10px] text-slate-600">
-          ASTRAL DIVISION • SHARED CHAOS DECK ENGINE • SUPABASE REALTIME READY
+          ASTRAL DIVISION v1.1 • SHARED CHAOS DECK ENGINE • SUPABASE REALTIME READY
         </footer>
       </div>
     </div>

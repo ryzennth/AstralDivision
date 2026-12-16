@@ -1,5 +1,10 @@
 import { CHARACTERS, getCharacterById } from '../data/characters.js';
-import { CARDS, MAX_AP_PER_TURN, buildSharedDeck } from '../data/cards.js';
+import {
+  CARDS,
+  CHAOS_CARDS,
+  MAX_AP_PER_TURN,
+  buildActionDeck,
+} from '../data/cards.js';
 
 export const HAND_LIMIT = 5;
 export const MAX_HAND_SIZE = 7;
@@ -70,7 +75,7 @@ export function pickRandomDraftIds() {
 }
 
 /**
- * Ambil N kartu dari Shared Chaos Deck (otomatis kocok ulang discard jika deck habis).
+ * Ambil N kartu Action dari Shared Deck (otomatis kocok ulang discard non-Chaos jika deck habis).
  */
 export function drawFromSharedDeck(deck, discardPile, count) {
   let currentDeck = [...deck];
@@ -79,11 +84,12 @@ export function drawFromSharedDeck(deck, discardPile, count) {
 
   for (let i = 0; i < count; i += 1) {
     if (currentDeck.length === 0) {
-      if (currentDiscard.length === 0) {
-        currentDeck = shuffleArray(buildSharedDeck(2));
+      const actionDiscard = currentDiscard.filter((c) => c.category !== 'CHAOS');
+      if (actionDiscard.length === 0) {
+        currentDeck = shuffleArray(buildActionDeck(2));
       } else {
-        currentDeck = shuffleArray(currentDiscard);
-        currentDiscard = [];
+        currentDeck = shuffleArray(actionDiscard);
+        currentDiscard = currentDiscard.filter((c) => c.category === 'CHAOS');
       }
     }
     const top = currentDeck.shift();
@@ -120,7 +126,7 @@ export function createDuelState(playerCharIds) {
     createUnitState(getCharacterById(id), 'ai', idx)
   );
 
-  let deck = shuffleArray(buildSharedDeck(2));
+  let deck = shuffleArray(buildActionDeck(2));
   let discardPile = [];
 
   const playerDraw = drawFromSharedDeck(deck, discardPile, HAND_LIMIT);
@@ -240,9 +246,13 @@ export function getEffectiveAtk(unit) {
   if (overclockCount > 0) {
     multiplier += overclockCount * 0.6;
   }
-  const atkDownCount = unit.debuffs.filter((d) => d.key === 'atk_down').length;
-  if (atkDownCount > 0) {
-    multiplier = Math.max(0.35, multiplier - atkDownCount * 0.3);
+  const atkDownDebuffs = unit.debuffs.filter((d) => d.key === 'atk_down');
+  if (atkDownDebuffs.length > 0) {
+    const totalAtkDown = atkDownDebuffs.reduce(
+      (sum, d) => sum + 0.3 * (d.potency ?? 1),
+      0
+    );
+    multiplier = Math.max(0.35, multiplier - totalAtkDown);
   }
   return Math.max(10, Math.round(unit.baseAtk * multiplier));
 }
@@ -287,30 +297,51 @@ function applyHeal(state, targetUnit, rawHeal, events, sourceLabel = '') {
   if (!targetUnit.alive || rawHeal <= 0) return 0;
   const amount = Math.round(rawHeal);
 
-  if (hasDebuff(targetUnit, 'parasite_tether')) {
+  const tetherDebuff = targetUnit.debuffs.find((d) => d.key === 'parasite_tether');
+  if (tetherDebuff) {
+    const stealRatio = tetherDebuff.potency ?? 1;
+    const stolenAmt = Math.round(amount * stealRatio);
+    const selfAmt = Math.max(0, amount - stolenAmt);
     const oppSide = getOpponentSide(targetUnit.side);
     const oppAlive = getAliveUnits(state[oppSide]);
-    if (oppAlive.length > 0) {
+    let actualStolen = 0;
+    if (oppAlive.length > 0 && stolenAmt > 0) {
       const lowestOpp = [...oppAlive].sort(
         (a, b) => a.hp / a.maxHp - b.hp / b.maxHp
       )[0];
       const before = lowestOpp.hp;
-      lowestOpp.hp = Math.min(lowestOpp.maxHp, lowestOpp.hp + amount);
-      const actual = lowestOpp.hp - before;
-      events.push({
-        type: 'heal',
-        targetUid: lowestOpp.uid,
-        amount: actual,
-        label: 'Parasite Tether',
-      });
+      lowestOpp.hp = Math.min(lowestOpp.maxHp, lowestOpp.hp + stolenAmt);
+      actualStolen = lowestOpp.hp - before;
+      if (actualStolen > 0) {
+        events.push({
+          type: 'heal',
+          targetUid: lowestOpp.uid,
+          amount: actualStolen,
+          label: 'Parasite Tether',
+        });
+      }
       state.logs = appendLog(
         state.logs,
         state.turn,
-        `Parasite Tether mengalihkan +${actual} Heal dari ${targetUnit.name} ke ${lowestOpp.name}!`,
+        `Parasite Tether mengalihkan +${actualStolen} Heal dari ${targetUnit.name} ke ${lowestOpp.name}!`,
         'debuff'
       );
-      return actual;
     }
+    if (selfAmt > 0) {
+      const beforeSelf = targetUnit.hp;
+      targetUnit.hp = Math.min(targetUnit.maxHp, targetUnit.hp + selfAmt);
+      const actualSelf = targetUnit.hp - beforeSelf;
+      if (actualSelf > 0) {
+        events.push({
+          type: 'heal',
+          targetUid: targetUnit.uid,
+          amount: actualSelf,
+          label: sourceLabel,
+        });
+      }
+      return actualStolen + actualSelf;
+    }
+    return actualStolen;
   }
 
   const before = targetUnit.hp;
@@ -353,8 +384,11 @@ function applyDamage(
   let finalDmg = rawDamage;
   const elem = damageElement || attackerUnit?.element || null;
 
-  if (!bypassShield && !ignoreDamageReduction && hasDebuff(targetUnit, 'armor_fracture')) {
-    finalDmg *= 1.4;
+  const armorFracture = targetUnit.debuffs.find(
+    (d) => d.key === 'armor_fracture'
+  );
+  if (!bypassShield && !ignoreDamageReduction && armorFracture) {
+    finalDmg *= 1 + 0.4 * (armorFracture.potency ?? 1);
   }
 
   if (!ignoreDamageReduction) {
@@ -480,21 +514,24 @@ function applyDamage(
 function inflictDebuff(state, casterSide, targetUnit, debuffObj, events) {
   if (!targetUnit.alive) return { applied: false, reflectedTo: null };
 
-  // Cek Pasif Gojo Satoru: kebal terhadap Debuff pertama tiap giliran
-  if (targetUnit.id === 'gojo' && !targetUnit.infinityDebuffBlockedThisTurn) {
-    targetUnit.infinityDebuffBlockedThisTurn = true;
-    events.push({
-      type: 'buff',
-      targetUid: targetUnit.uid,
-      label: 'Infinity Block!',
-    });
-    state.logs = appendLog(
-      state.logs,
-      state.turn,
-      `Infinity Barrier: Gojo Satoru menangkis Debuff pertama (${debuffObj.label}) giliran ini!`,
-      'buff'
-    );
-    return { applied: false, reflectedTo: null, blockedByInfinity: true };
+  // Cek Pasif Gojo Satoru: peluang kebal Debuff dinamis per ronde (R1: 30%, R2: 35%, R3+: 45%)
+  if (targetUnit.id === 'gojo') {
+    const turn = state.turn || 1;
+    const blockChance = turn === 1 ? 0.3 : turn === 2 ? 0.35 : 0.45;
+    if (Math.random() < blockChance) {
+      events.push({
+        type: 'buff',
+        targetUid: targetUnit.uid,
+        label: 'Infinity Block!',
+      });
+      state.logs = appendLog(
+        state.logs,
+        state.turn,
+        `Infinity Barrier (${Math.round(blockChance * 100)}% R${turn}): Gojo Satoru menangkis Debuff (${debuffObj.label})!`,
+        'buff'
+      );
+      return { applied: false, reflectedTo: null, blockedByInfinity: true };
+    }
   }
 
   // Cek Mirror Ward terlebih dahulu
@@ -546,7 +583,9 @@ function inflictDebuff(state, casterSide, targetUnit, debuffObj, events) {
     }
   }
 
-  // Cek Pasif Mahoraga: kebal jika debuff sudah ada di adaptedDebuffs, selain itu catat
+  // Cek Pasif Mahoraga: kebal jika jenis debuff sudah diterima sebelumnya (ke-2+), selain itu kurangi efek 50% & catat
+  let appliedPotency = 1;
+  let appliedLabel = debuffObj.label;
   if (targetUnit.id === 'mahoraga') {
     if (targetUnit.adaptedDebuffs.includes(debuffObj.key)) {
       events.push({
@@ -563,21 +602,28 @@ function inflictDebuff(state, casterSide, targetUnit, debuffObj, events) {
       return { applied: false, reflectedTo: null, adaptedImmune: true };
     }
     targetUnit.adaptedDebuffs.push(debuffObj.key);
+    appliedPotency = 0.5;
+    appliedLabel = `${debuffObj.label} (-50%)`;
     state.logs = appendLog(
       state.logs,
       state.turn,
-      `Wheel of Adaptation: Mahoraga mencatat ${debuffObj.label} ke daftar adaptasi.`,
+      `Wheel of Adaptation: Efek ${debuffObj.label} pada Mahoraga dikurangi 50% & dicatat (kebal pada penerapan berikutnya).`,
       'chaos'
     );
   }
 
-  targetUnit.debuffs.push({ ...debuffObj, id: `deb-${uidSuffix()}` });
+  targetUnit.debuffs.push({
+    ...debuffObj,
+    label: appliedLabel,
+    potency: appliedPotency,
+    id: `deb-${uidSuffix()}`,
+  });
   events.push({
     type: 'debuff',
     targetUid: targetUnit.uid,
-    label: debuffObj.label,
+    label: appliedLabel,
   });
-  return { applied: true, reflectedTo: null };
+  return { applied: true, reflectedTo: null, potency: appliedPotency };
 }
 
 /**
@@ -692,16 +738,18 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
   }
 
   const events = [];
-  const sideLabel = side === 'player' ? 'Pemain' : 'AI';
+  const sideLabel = side === 'player' ? 'Pemain' : 'Enemy';
 
-  // Konsumsi AP & pindahkan kartu ke discard
+  // Konsumsi AP & pindahkan kartu Action ke discard (Chaos Card tidak masuk ulang ke pool Action)
   sideState.ap -= apCost;
   if (card.category === 'BUFF' && !sideState.usedFirstBuffDiscount) {
     const hasHannah = getAliveUnits(sideState).some((u) => u.id === 'hannah');
     if (hasHannah) sideState.usedFirstBuffDiscount = true;
   }
   sideState.hand.splice(cardIdx, 1);
-  next.discardPile.push(card);
+  if (card.category !== 'CHAOS') {
+    next.discardPile.push(card);
+  }
 
   // Resolusi per kategori & effectKey
   if (card.category === 'BUFF') {
@@ -921,19 +969,27 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
           events
         );
         if (res.applied) {
+          const mult = res.potency ?? 1;
           target.debuffs = target.debuffs.filter((d) => d.key !== 'nullified_pulse');
-          target.buffs = [];
-          target.shield = 0;
-          target.ultimateGauge = Math.max(0, target.ultimateGauge - 30);
+          if (mult >= 1) {
+            target.buffs = [];
+            target.shield = 0;
+          } else {
+            const removeCount = Math.ceil(target.buffs.length * mult);
+            target.buffs = target.buffs.slice(removeCount);
+            target.shield = Math.round(target.shield * (1 - mult));
+          }
+          const ultDrain = Math.round(30 * mult);
+          target.ultimateGauge = Math.max(0, target.ultimateGauge - ultDrain);
           events.push({
             type: 'debuff',
             targetUid: target.uid,
-            label: 'Strip + -30% ULT',
+            label: mult >= 1 ? 'Strip + -30% ULT' : `-${ultDrain}% ULT (-50%)`,
           });
           next.logs = appendLog(
             next.logs,
             next.turn,
-            `${sideLabel} mengaktifkan Contract Nullifier pada ${target.name} (hapus Buff/Shield & -30% Ult)!`,
+            `${sideLabel} mengaktifkan Contract Nullifier pada ${target.name} (${mult >= 1 ? 'hapus Buff/Shield & ' : 'kurangi 50% Buff/Shield & '}-${ultDrain}% Ult)!`,
             'debuff'
           );
         }
@@ -1450,40 +1506,66 @@ export function activateUltimate(state, casterUid, targetUid = null) {
     }
 
     case 'sword_of_extermination': {
-      // Mahoraga: Sword of Extermination (+60% vs ABY/COR + heal 35% Max HP diri sendiri)
+      // Mahoraga: Sword of Extermination (hapus Buff/Debuff target; curi 100% Shield target, atau +15% sisa HP sebagai Shield)
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
-        [...aliveEnemies].sort((a, b) => {
-          const aBonus = a.element === 'ABY' || a.element === 'COR' ? 1 : 0;
-          const bBonus = b.element === 'ABY' || b.element === 'COR' ? 1 : 0;
-          if (bBonus !== aBonus) return bBonus - aBonus;
-          return a.hp - b.hp;
-        })[0];
+        [...aliveEnemies].sort(
+          (a, b) =>
+            b.shield - a.shield ||
+            b.buffs.length + b.debuffs.length - (a.buffs.length + a.debuffs.length) ||
+            b.hp - a.hp
+        )[0];
+
       if (target) {
-        let dmg = atk * 2.25;
-        if (target.element === 'ABY' || target.element === 'COR') {
-          dmg *= 1.6;
+        const hadStatus = target.buffs.length > 0 || target.debuffs.length > 0;
+        target.buffs = [];
+        target.debuffs = [];
+        if (hadStatus) {
+          events.push({
+            type: 'debuff',
+            targetUid: target.uid,
+            label: 'Status Purged',
+          });
         }
-        applyDamage(next, target, Math.round(dmg), {
-          attackerUnit: caster,
-          isSingleTarget: true,
-          events,
-          label: 'Sword of Extermination',
-        });
+
+        if (target.shield > 0) {
+          const stolenShield = target.shield;
+          target.shield = 0;
+          caster.shield += stolenShield;
+          events.push({
+            type: 'debuff',
+            targetUid: target.uid,
+            label: `-${stolenShield} Shield`,
+          });
+          events.push({
+            type: 'shield',
+            targetUid: caster.uid,
+            amount: stolenShield,
+            label: `+${stolenShield} Shield`,
+          });
+          next.logs = appendLog(
+            next.logs,
+            next.turn,
+            `[ULTIMATE] Mahoraga menebas ${target.name} dengan Sword of Extermination, menghapus seluruh Buff/Debuff & mencuri ${stolenShield} Shield!`,
+            'ultimate'
+          );
+        } else {
+          const shieldGain = Math.max(1, Math.round(caster.hp * 0.15));
+          caster.shield += shieldGain;
+          events.push({
+            type: 'shield',
+            targetUid: caster.uid,
+            amount: shieldGain,
+            label: `+${shieldGain} Shield`,
+          });
+          next.logs = appendLog(
+            next.logs,
+            next.turn,
+            `[ULTIMATE] Mahoraga menebas ${target.name} dengan Sword of Extermination, menghapus seluruh Buff/Debuff & memperoleh +${shieldGain} Shield (15% sisa HP)!`,
+            'ultimate'
+          );
+        }
       }
-      const selfHeal = applyHeal(
-        next,
-        caster,
-        Math.round(caster.maxHp * 0.35),
-        events,
-        'Extermination Heal'
-      );
-      next.logs = appendLog(
-        next.logs,
-        next.turn,
-        `[ULTIMATE] Mahoraga menebas ${target?.name ?? 'lawan'} dengan Sword of Extermination & memulihkan +${selfHeal} HP!`,
-        'ultimate'
-      );
       break;
     }
 
@@ -1716,22 +1798,31 @@ export function resolveSingleClashActor(state, actorUid) {
     return { state: next, skipped: true, events };
   }
 
-  if (
-    hasDebuff(actor, 'mugen_binding') ||
-    hasDebuff(actor, 'spatial_lockdown')
-  ) {
-    const reason = hasDebuff(actor, 'spatial_lockdown')
+  const bindingDebuff = actor.debuffs.find((d) => d.key === 'mugen_binding');
+  const lockdownDebuff = actor.debuffs.find((d) => d.key === 'spatial_lockdown');
+  const fullSkipReason =
+    lockdownDebuff && (lockdownDebuff.potency ?? 1) >= 1
       ? 'Spatial Lockdown'
-      : 'Mugen Binding';
-    events.push({ type: 'skip', actorUid: actor.uid, reason });
+      : bindingDebuff && (bindingDebuff.potency ?? 1) >= 1
+        ? 'Mugen Binding'
+        : null;
+
+  if (fullSkipReason) {
+    events.push({ type: 'skip', actorUid: actor.uid, reason: fullSkipReason });
     next.logs = appendLog(
       next.logs,
       next.turn,
-      `${actor.name} tidak dapat menyerang karena ${reason}!`,
+      `${actor.name} tidak dapat menyerang karena ${fullSkipReason}!`,
       'debuff'
     );
     return { state: next, skipped: true, events };
   }
+
+  const reducedBindMult =
+    (bindingDebuff && (bindingDebuff.potency ?? 1) < 1) ||
+    (lockdownDebuff && (lockdownDebuff.potency ?? 1) < 1)
+      ? 0.5
+      : 1;
 
   const oppSide = getOpponentSide(actor.side);
   const strikes = hasBuff(actor, 'double_strike') ? 2 : 1;
@@ -1747,7 +1838,7 @@ export function resolveSingleClashActor(state, actorUid) {
       tauntTarget ||
       [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
 
-    let rawDmg = getEffectiveAtk(actor);
+    let rawDmg = Math.round(getEffectiveAtk(actor) * reducedBindMult);
     if (actor.id === 'kaito' && target.hp / target.maxHp < 0.5) {
       rawDmg = Math.round(rawDmg * 1.35);
     }
@@ -1836,10 +1927,14 @@ export function resolveEndTurnPhase(state) {
   for (const unit of allUnits) {
     if (!unit.alive) continue;
 
-    // Tick Spirit Sickness (15% Max HP True Damage)
+    // Tick Spirit Sickness (15% Max HP True Damage, dikurangi potency jika ada)
     const poisonStacks = unit.debuffs.filter((d) => d.key === 'spirit_sickness');
     if (poisonStacks.length > 0) {
-      const poisonDmg = Math.round(unit.maxHp * 0.15 * poisonStacks.length);
+      const poisonRatio = poisonStacks.reduce(
+        (sum, d) => sum + 0.15 * (d.potency ?? 1),
+        0
+      );
+      const poisonDmg = Math.round(unit.maxHp * poisonRatio);
       applyDamage(next, unit, poisonDmg, {
         bypassShield: true,
         ignoreDamageReduction: true,
@@ -1895,27 +1990,97 @@ export function resolveEndTurnPhase(state) {
     sideState.usedFirstBuffDiscount = false;
 
     const needed = Math.max(0, HAND_LIMIT - sideState.hand.length);
+    let newlyDrawnStartIdx = sideState.hand.length;
     if (needed > 0) {
       const res = drawFromSharedDeck(next.deck, next.discardPile, needed);
       next.deck = res.deck;
       next.discardPile = res.discardPile;
       sideState.hand.push(...res.drawn);
     }
+    return newlyDrawnStartIdx;
   };
 
-  prepareSideForNewTurn(next.player);
-  prepareSideForNewTurn(next.ai);
+  const playerNewStartIdx = prepareSideForNewTurn(next.player);
+  const aiNewStartIdx = prepareSideForNewTurn(next.ai);
+
+  // Atur kemunculan Chaos Card sesuai nomor ronde (R1: 0, R2: tepat 1, R3+: 2-3 dengan batas maks 3)
+  let spawnedChaosCount = 0;
+  if (next.turn >= 2 && CHAOS_CARDS.length > 0) {
+    const existingChaosCount = [...next.player.hand, ...next.ai.hand].filter(
+      (c) => c.category === 'CHAOS'
+    ).length;
+
+    const desiredTotalForRound =
+      next.turn === 2 ? 1 : 2 + Math.floor(Math.random() * 2); // R2: 1, R3+: 2 atau 3
+    const spawnTarget =
+      next.turn === 2
+        ? existingChaosCount === 0
+          ? 1
+          : 0
+        : Math.min(desiredTotalForRound, Math.max(0, 3 - existingChaosCount));
+
+    if (spawnTarget > 0) {
+      const chaosPool = shuffleArray(CHAOS_CARDS);
+      let firstSide = Math.random() < 0.5 ? 'player' : 'ai';
+
+      const injectChaosIntoSide = (sideKey, chaosTemplate) => {
+        const sideState = next[sideKey];
+        const newStartIdx = sideKey === 'player' ? playerNewStartIdx : aiNewStartIdx;
+
+        // Prioritaskan mengganti kartu yang baru ditarik ronde ini (non-Chaos), jika tidak ada cari slot non-Chaos di tangan
+        let candidateIndices = sideState.hand
+          .map((c, idx) => (idx >= newStartIdx && c.category !== 'CHAOS' ? idx : -1))
+          .filter((idx) => idx !== -1);
+        if (candidateIndices.length === 0) {
+          candidateIndices = sideState.hand
+            .map((c, idx) => (c.category !== 'CHAOS' ? idx : -1))
+            .filter((idx) => idx !== -1);
+        }
+        if (candidateIndices.length === 0) return false;
+
+        const replaceIdx =
+          candidateIndices[Math.floor(Math.random() * candidateIndices.length)];
+        const displaced = sideState.hand[replaceIdx];
+        if (displaced) {
+          next.deck.push(displaced);
+        }
+        sideState.hand[replaceIdx] = {
+          ...chaosTemplate,
+          instanceId: `${chaosTemplate.id}-${uidSuffix()}`,
+        };
+        return true;
+      };
+
+      for (let i = 0; i < spawnTarget; i += 1) {
+        const chaosTemplate = chaosPool[i % chaosPool.length];
+        const preferredSide = i % 2 === 0 ? firstSide : getOpponentSide(firstSide);
+        const fallbackSide = getOpponentSide(preferredSide);
+        if (
+          injectChaosIntoSide(preferredSide, chaosTemplate) ||
+          injectChaosIntoSide(fallbackSide, chaosTemplate)
+        ) {
+          spawnedChaosCount += 1;
+        }
+      }
+      if (spawnedChaosCount > 0) {
+        next.deck = shuffleArray(next.deck);
+      }
+    }
+  }
 
   if (next.mode === 'pvp') {
     syncCanonicalPvpFields(next);
   }
 
+  const chaosNote =
+    spawnedChaosCount > 0 ? ` (${spawnedChaosCount} Chaos Card muncul!)` : '';
+
   next.logs = appendLog(
     next.logs,
     next.turn,
     next.mode === 'pvp'
-      ? `Ronde ${next.turn} dimulai! Giliran ${next.hostName || 'Host'} (${next.player.ap} AP).`
-      : `Ronde ${next.turn} dimulai! Pemain (${next.player.ap} AP) vs AI (${next.ai.ap} AP).`,
+      ? `Ronde ${next.turn} dimulai! Giliran ${next.hostName || 'Host'} (${next.player.ap} AP).${chaosNote}`
+      : `Ronde ${next.turn} dimulai! Pemain (${next.player.ap} AP) vs Enemy (${next.ai.ap} AP).${chaosNote}`,
     'system'
   );
 
@@ -1942,12 +2107,12 @@ export function planAiAction(state) {
     if (readyUlt.ultimate.targetType === 'single_enemy') {
       const sorted =
         readyUlt.ultimate.effectKey === 'sword_of_extermination'
-          ? [...playerUnits].sort((a, b) => {
-              const aAby = a.element === 'ABY' || a.element === 'COR' ? 1 : 0;
-              const bAby = b.element === 'ABY' || b.element === 'COR' ? 1 : 0;
-              if (bAby !== aAby) return bAby - aAby;
-              return a.hp - b.hp;
-            })
+          ? [...playerUnits].sort(
+              (a, b) =>
+                b.shield - a.shield ||
+                b.buffs.length + b.debuffs.length - (a.buffs.length + a.debuffs.length) ||
+                b.hp - a.hp
+            )
           : readyUlt.ultimate.effectKey === 'zaphkiel_yud_bet'
             ? [...playerUnits].sort(
                 (a, b) => b.ultimateGauge - a.ultimateGauge || a.hp - b.hp
@@ -2140,7 +2305,7 @@ export function createPvpDuelState(
     createUnitState(getCharacterById(id), 'ai', idx)
   );
 
-  let deck = shuffleArray(buildSharedDeck(2));
+  let deck = shuffleArray(buildActionDeck(2));
   let discardPile = [];
 
   const hostDraw = drawFromSharedDeck(deck, discardPile, HAND_LIMIT);
