@@ -20,6 +20,7 @@ import {
   Crosshair,
   RefreshCw,
   ArrowDownWideNarrow,
+  HelpCircle,
 } from 'lucide-react';
 import { ELEMENTS, getCharacterById } from '../data/characters.js';
 import { CARD_CATEGORIES } from '../data/cards.js';
@@ -140,38 +141,36 @@ function TacticalUnitCard({
     !isSealed &&
     canUseUltimate;
   const isUltFull = unit.alive && unit.ultimateGauge >= 100 && !isSealed;
-  const isAnotherDimension = unit.origin === 'Another Dimension';
-  const ambientHex = unit.ambientColor?.hex || '#a855f7';
-  const ambientSecondary = unit.ambientColor?.secondaryHex || ambientHex;
+  const isAnotherDimension =
+    unit.origin === 'Outer Rift' || unit.origin === 'Another Dimension';
 
-  const frameGradientClass = (() => {
-    if (!unit.alive) return 'bg-slate-800/70 opacity-45 grayscale';
-    if (isSelected) return 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500';
+  const frameBorderClass = (() => {
+    if (!unit.alive) return 'border-white/5 bg-[#0A0E17] opacity-45 grayscale';
+    if (isSelected) return 'border-amber-400 bg-[#171E2E] ring-1 ring-amber-400/50';
     if (isDragOver && isTargetable) {
-      if (targetTone === 'buff') return 'bg-gradient-to-br from-sky-300 via-cyan-400 to-amber-300 scale-[1.02]';
-      if (targetTone === 'debuff') return 'bg-gradient-to-br from-rose-400 via-red-500 to-fuchsia-400 scale-[1.02]';
-      return 'bg-gradient-to-br from-fuchsia-300 via-purple-400 to-cyan-300 scale-[1.02]';
+      if (targetTone === 'buff') return 'border-cyan-300 bg-[#142033] ring-2 ring-cyan-400/60 scale-[1.01]';
+      if (targetTone === 'debuff') return 'border-rose-400 bg-[#23121E] ring-2 ring-rose-400/60 scale-[1.01]';
+      return 'border-amber-400 bg-[#1E1A2A] ring-2 ring-amber-400/60 scale-[1.01]';
     }
     if (isTargetable) {
       if (targetTone === 'buff') {
-        return 'bg-gradient-to-br from-sky-400 via-blue-500/85 to-amber-400/80 cursor-pointer ring-1 ring-sky-400/70';
+        return 'border-cyan-400/80 bg-[#111A2B] cursor-pointer ring-1 ring-cyan-400/40';
       }
       if (targetTone === 'debuff' || targetTone === 'ult') {
-        return 'bg-gradient-to-br from-rose-400 via-red-500/85 to-fuchsia-500/80 cursor-pointer ring-1 ring-rose-400/70';
+        return 'border-rose-400/80 bg-[#1D121B] cursor-pointer ring-1 ring-rose-400/40';
       }
-      return 'bg-gradient-to-br from-fuchsia-400 via-purple-500 to-cyan-400 cursor-pointer ring-1 ring-fuchsia-400/70';
+      return 'border-amber-400/80 bg-[#191624] cursor-pointer ring-1 ring-amber-400/40';
+    }
+    if (isUltFull) {
+      return 'border-amber-400/75 bg-[#161B29]';
     }
     if (isAnotherDimension) {
-      return 'bg-gradient-to-br from-fuchsia-500/85 via-purple-600/70 to-fuchsia-400/85';
+      return 'border-amber-400/35 bg-[#111827]';
     }
     return isPlayerSide
-      ? 'bg-gradient-to-br from-sky-500/50 via-slate-700/80 to-slate-600/70'
-      : 'bg-gradient-to-br from-rose-500/50 via-slate-700/80 to-slate-800/85';
+      ? 'border-white/10 bg-[#111827]'
+      : 'border-white/10 bg-[#101521]';
   })();
-
-  const innerSurfaceClass = isAnotherDimension
-    ? 'bg-gradient-to-br from-[#19092b] via-[#0e091b] to-[#080913]'
-    : 'bg-gradient-to-br from-[#0d1220] via-[#090d17] to-[#060810]';
 
   const lungeClass = isLunging
     ? isPlayerSide
@@ -190,15 +189,6 @@ function TacticalUnitCard({
   return (
     <div className={`relative min-w-0 w-full lg:flex-1 lg:min-h-0 ${lungeClass} ${hitClass}`}>
       <FloatingCombatText popups={floatingPopups} />
-
-      {isUltFull && (
-        <div
-          className="animate-ult-pulse pointer-events-none absolute -inset-0.5 z-0 rounded-md blur-sm"
-          style={{
-            background: `radial-gradient(circle at center, ${ambientHex}99 0%, ${ambientSecondary}44 60%, transparent 80%)`,
-          }}
-        />
-      )}
 
       <div
         onMouseEnter={() => {
@@ -221,21 +211,13 @@ function TacticalUnitCard({
           }
         }}
         title={`${unit.name} — Pasif: ${unit.passiveDesc} | Ult (${unit.ultimate.name}): ${unit.ultimate.desc}`}
-        style={
-          isUltFull
-            ? {
-                background: `linear-gradient(135deg, ${ambientHex}, ${ambientSecondary}, ${ambientHex})`,
-              }
-            : undefined
-        }
-        className={`clip-card-chamfer relative z-10 h-full w-full touch-manipulation p-[1.5px] transition-transform duration-150 ${frameGradientClass}`}
+        className={`relative z-10 h-full w-full touch-manipulation overflow-hidden rounded-lg border transition-transform duration-150 ${frameBorderClass}`}
       >
         <div
-          className={`clip-card-chamfer-inner relative flex h-full w-full flex-col justify-between gap-0.5 overflow-hidden p-1 text-left sm:items-center sm:gap-1.5 sm:p-1.5 lg:items-stretch lg:gap-2 lg:p-2 ${innerSurfaceClass} ${
+          className={`relative flex h-full w-full flex-col justify-between gap-1 p-1.5 text-left sm:items-center sm:gap-2 sm:p-2 lg:items-stretch lg:gap-2 lg:p-2 ${
             isPlayerSide ? 'sm:flex-row sm:text-left' : 'sm:flex-row-reverse sm:text-right'
           }`}
         >
-          <div className="pointer-events-none absolute inset-[2px] border border-white/[0.05]" />
 
           {isHit && (
             <div className="animate-hit-flash-overlay pointer-events-none absolute inset-0 z-30 bg-gradient-to-r from-white/70 via-rose-500/50 to-transparent" />
@@ -314,20 +296,20 @@ function TacticalUnitCard({
                 )}
               </div>
 
-              <div className="relative h-1.5 w-full overflow-hidden rounded-xs bg-slate-950 ring-1 ring-slate-800 lg:h-2">
+              <div className="relative h-2 w-full overflow-hidden rounded-xs border border-white/10 bg-[#0A0E17] lg:h-2.5">
                 <div
                   className={`h-full transition-all duration-300 ${
                     hpPct > 50
-                      ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                      ? 'bg-emerald-500'
                       : hpPct > 25
-                        ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
-                        : 'bg-gradient-to-r from-rose-600 to-red-400'
+                        ? 'bg-amber-400'
+                        : 'bg-rose-500'
                   }`}
                   style={{ width: `${hpPct}%` }}
                 />
                 {unit.shield > 0 && (
                   <div
-                    className="absolute inset-y-0 left-0 bg-sky-400/75 transition-all duration-300"
+                    className="absolute inset-y-0 left-0 bg-cyan-400/80 transition-all duration-300"
                     style={{ width: `${shieldPct}%` }}
                   />
                 )}
@@ -420,20 +402,12 @@ function TacticalUnitCard({
                     e.stopPropagation();
                     if (ultReady) onUltimateClick?.(unit);
                   }}
-                  style={
+                  className={`w-full shrink-0 touch-manipulation rounded px-1.5 py-0.5 font-display text-[8px] font-extrabold uppercase tracking-wider transition sm:w-auto lg:px-2 lg:text-[10px] ${
                     ultReady
-                      ? {
-                          background: `linear-gradient(90deg, ${ambientHex}, #fde047, ${ambientSecondary})`,
-                          boxShadow: `0 0 14px ${ambientHex}99`,
-                        }
-                      : undefined
-                  }
-                  className={`clip-tag-chamfer w-full shrink-0 touch-manipulation px-1 py-0.5 font-display text-[7.5px] font-extrabold uppercase tracking-wider transition-transform sm:w-auto sm:px-1.5 lg:px-2 lg:text-[10px] ${
-                    ultReady
-                      ? 'cursor-pointer text-slate-950 hover:brightness-110 active:scale-95'
+                      ? 'cursor-pointer bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95'
                       : isSealed
-                        ? 'cursor-not-allowed border border-purple-700/50 bg-purple-950/40 text-purple-300/70'
-                        : 'cursor-not-allowed border border-slate-800 bg-slate-950/80 text-slate-400'
+                        ? 'cursor-not-allowed border border-purple-500/40 bg-purple-950/40 text-purple-300/80'
+                        : 'cursor-not-allowed border border-white/10 bg-[#0A0E17] text-slate-400'
                   }`}
                 >
                   {isSealed
@@ -444,10 +418,10 @@ function TacticalUnitCard({
                 </button>
               ) : (
                 <span
-                  className={`hidden shrink-0 rounded-xs border px-1 py-0 font-mono text-[8px] font-bold sm:inline-block lg:text-[8.5px] ${
+                  className={`hidden shrink-0 rounded border px-1 py-0 font-mono text-[8px] font-bold sm:inline-block lg:text-[8.5px] ${
                     isUltFull
-                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                      : 'border-slate-800 bg-slate-950/75 text-slate-400'
+                      ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                      : 'border-white/10 bg-[#0A0E17] text-slate-400'
                   }`}
                 >
                   {unit.ultimateGauge}%
@@ -456,16 +430,12 @@ function TacticalUnitCard({
             </div>
 
             {/* Thin Ult Gauge Progress */}
-            <div className="h-0.5 w-full overflow-hidden rounded-xs bg-slate-950 lg:h-1">
+            <div className="h-1 w-full overflow-hidden rounded-xs bg-[#0A0E17] lg:h-1">
               <div
-                className="h-full transition-all duration-300"
-                style={{
-                  width: `${unit.ultimateGauge}%`,
-                  background:
-                    unit.ultimateGauge >= 100
-                      ? `linear-gradient(90deg, ${ambientHex}, #fde047, ${ambientSecondary})`
-                      : `linear-gradient(90deg, #a855f7, ${ambientHex})`,
-                }}
+                className={`h-full transition-all duration-300 ${
+                  unit.ultimateGauge >= 100 ? 'bg-amber-400' : 'bg-cyan-400'
+                }`}
+                style={{ width: `${unit.ultimateGauge}%` }}
               />
             </div>
           </div>
@@ -515,23 +485,23 @@ function TacticalHandCard({
         if (!disabled && canAfford) onSelect?.(card);
       }}
       title={`${card.name} (${effectiveApCost} AP): ${card.desc}`}
-      className={`clip-card-chamfer group relative min-h-[84px] w-full min-w-0 touch-manipulation select-none p-[1.5px] transition-transform duration-150 sm:min-h-[96px] lg:min-h-[146px] xl:min-h-[160px] ${
+      className={`group relative min-h-[84px] w-full min-w-0 touch-manipulation select-none overflow-hidden rounded-lg border bg-[#111827] transition-transform duration-150 sm:min-h-[96px] lg:min-h-[146px] xl:min-h-[160px] ${
         isChaos
-          ? 'chaos-rainbow-border shadow-md shadow-fuchsia-500/25'
+          ? 'border-amber-400/60'
           : card.category === 'BUFF'
-            ? 'bg-gradient-to-br from-sky-400/80 via-blue-500/45 to-amber-400/80'
-            : 'bg-gradient-to-br from-rose-500/85 via-red-600/45 to-purple-500/85'
+            ? 'border-cyan-400/35'
+            : 'border-rose-400/40'
       } ${
         disabled || !canAfford
           ? 'cursor-not-allowed opacity-45 grayscale-[40%]'
           : 'cursor-pointer lg:cursor-grab lg:active:cursor-grabbing hover:-translate-y-1'
       } ${
         isSelected
-          ? '-translate-y-1.5 ring-2 ring-amber-300 shadow-lg shadow-amber-400/35'
+          ? '-translate-y-1.5 border-amber-400 ring-1 ring-amber-400/70'
           : ''
       }`}
     >
-      <div className="clip-card-chamfer-inner relative flex h-full w-full flex-col justify-between gap-0.5 overflow-hidden bg-gradient-to-b from-[#0d1220] via-[#080b14] to-[#05070c] p-1 sm:p-1.5 lg:p-2">
+      <div className="relative flex h-full w-full flex-col justify-between gap-0.5 overflow-hidden p-1.5 lg:p-2">
         {isChaos && (
           <div
             className={`holo-foil-sheen pointer-events-none absolute -inset-4 z-0 transition-opacity duration-300 ${
@@ -674,6 +644,7 @@ export default function DuelTable({
   opponentName = 'AI Lawan',
   onRegisterPvpHandler,
   onMatchRecorded,
+  onOpenGuide,
   onBackToDraft,
   onBackToMenu,
 }) {
@@ -1594,14 +1565,14 @@ export default function DuelTable({
       {/* Collapsible Battle Log Drawer */}
       {isLogOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-slate-950/65 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-xs"
           onClick={() => setIsLogOpen(false)}
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="animate-drawer-in flex h-full w-full max-w-sm flex-col border-l border-slate-700/80 bg-[#080b13]/95 p-4 shadow-2xl"
+            className="animate-drawer-in flex h-full w-full max-w-sm flex-col border-l border-white/10 bg-[#0A0E17] p-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-cyan-400">
                   // BATTLE TELEMETRY
@@ -1614,7 +1585,7 @@ export default function DuelTable({
                 type="button"
                 onMouseEnter={playMenuHover}
                 onClick={() => setIsLogOpen(false)}
-                className="touch-manipulation cursor-pointer rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white"
+                className="touch-manipulation cursor-pointer rounded-lg border border-white/10 bg-[#111827] p-1.5 text-slate-300 hover:border-white/25 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1623,15 +1594,15 @@ export default function DuelTable({
               {gameState.logs.map((entry) => (
                 <div
                   key={entry.id}
-                  className={`border-l-2 bg-slate-900/60 px-2.5 py-1.5 ${
+                  className={`rounded-r border-l-2 bg-[#111827] px-2.5 py-2 ${
                     entry.tone === 'chaos'
-                      ? 'border-fuchsia-400 text-fuchsia-200'
+                      ? 'border-amber-400 text-amber-100'
                       : entry.tone === 'ultimate'
-                        ? 'border-amber-400 text-amber-200'
+                        ? 'border-amber-300 text-amber-200'
                         : entry.tone === 'buff'
-                          ? 'border-sky-400 text-sky-300'
+                          ? 'border-cyan-400 text-cyan-200'
                           : entry.tone === 'debuff'
-                            ? 'border-rose-400 text-rose-300'
+                            ? 'border-rose-400 text-rose-200'
                             : entry.tone === 'clash'
                               ? 'border-slate-500 text-slate-200'
                               : 'border-slate-700 text-slate-400'
@@ -1755,14 +1726,14 @@ export default function DuelTable({
 
       {/* RESPONSIVE ADAPTIVE LAYOUT: <lg Layout Mobile 5-Baris | lg: 3-Kolom Desktop */}
       <main className="relative z-10 mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col gap-1.5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)_minmax(0,1fr)] lg:gap-3">
-        {/* MOBILE (<lg) BARIS 1 (TOP HUD): Enemy Info + Ronde/Giliran + Log, Mute, Keluar */}
-        <header className="order-1 flex shrink-0 items-center justify-between gap-1.5 rounded-md border border-slate-800/90 bg-[#0d101c]/95 px-2 py-1 backdrop-blur-md lg:hidden">
+        {/* MOBILE (<lg) BARIS 1 (TOP HUD): Enemy Info + Ronde/Giliran + Panduan ?, Log, Mute, Keluar */}
+        <header className="order-1 flex shrink-0 items-center justify-between gap-1.5 rounded-lg border border-white/10 bg-[#111827] px-2 py-1.5 lg:hidden">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 rounded-xs border border-rose-400/50 bg-rose-500/20 px-1 py-0.5 font-mono text-[7px] font-extrabold uppercase text-rose-300">
+            <span className="shrink-0 rounded border border-rose-400/40 bg-rose-500/15 px-1 py-0.5 font-mono text-[7px] font-extrabold uppercase text-rose-300">
               ENEMY
             </span>
             <span className="truncate font-display text-[10px] font-bold text-white">
-              {isPvp ? opponentName : 'AI'}
+              {isPvp ? opponentName : 'Enemy'}
             </span>
             <span className="shrink-0 font-mono text-[8.5px] font-bold text-amber-300">
               {view.oppAp}/{view.oppMaxAp}AP
@@ -1770,16 +1741,16 @@ export default function DuelTable({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            <span className="rounded-xs bg-slate-800 px-1 py-0.5 font-mono text-[8.5px] font-bold text-slate-200">
+            <span className="rounded bg-[#0A0E17] px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-slate-200 border border-white/10">
               R{gameState.turn}
             </span>
             <span
-              className={`rounded-xs border px-1.5 py-0.5 font-mono text-[7.5px] font-extrabold uppercase ${
+              className={`rounded border px-1.5 py-0.5 font-mono text-[7.5px] font-extrabold uppercase ${
                 isMyTurn
-                  ? 'border-sky-400/60 bg-sky-500/20 text-sky-300'
+                  ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-300'
                   : isWaitingForOpponent || gameState.phase === 'AI_ACTION'
-                    ? 'border-rose-400/60 bg-rose-500/20 text-rose-300'
-                    : 'border-amber-400/60 bg-amber-500/20 text-amber-300'
+                    ? 'border-rose-400/50 bg-rose-500/15 text-rose-300'
+                    : 'border-amber-400/50 bg-amber-500/15 text-amber-300'
               }`}
             >
               {isMyTurn
@@ -1787,11 +1758,25 @@ export default function DuelTable({
                 : isWaitingForOpponent
                   ? 'LAWAN'
                   : gameState.phase === 'AI_ACTION'
-                    ? 'AI'
+                    ? 'ENEMY'
                     : gameState.phase === 'CLASH'
                       ? 'CLASH'
                       : 'END'}
             </span>
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={() => {
+                  playCardSelect();
+                  onOpenGuide();
+                }}
+                title="Panduan Duel & Codex"
+                aria-label="Panduan Duel"
+                className="inline-flex touch-manipulation cursor-pointer items-center rounded border border-cyan-400/35 bg-cyan-500/10 p-1 text-cyan-300"
+              >
+                <HelpCircle className="h-3 w-3" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -1799,9 +1784,9 @@ export default function DuelTable({
                 setIsLogOpen((prev) => !prev);
               }}
               title="Battle Log"
-              className="inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded border border-slate-700 bg-slate-800/90 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold text-fuchsia-200"
+              className="inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded border border-white/10 bg-[#0A0E17] px-1.5 py-0.5 font-mono text-[8.5px] font-semibold text-slate-200"
             >
-              <ScrollText className="h-2.5 w-2.5" />
+              <ScrollText className="h-2.5 w-2.5 text-cyan-400" />
               <span>{gameState.logs.length}</span>
             </button>
             <button
@@ -1810,8 +1795,8 @@ export default function DuelTable({
               title={muted ? 'Unmute' : 'Mute'}
               className={`inline-flex touch-manipulation cursor-pointer items-center rounded border p-1 ${
                 muted
-                  ? 'border-rose-500/40 bg-rose-950/50 text-rose-300'
-                  : 'border-slate-700 bg-slate-800/90 text-cyan-300'
+                  ? 'border-rose-500/40 bg-rose-950/40 text-rose-300'
+                  : 'border-white/10 bg-[#0A0E17] text-cyan-300'
               }`}
             >
               {muted ? <VolumeX className="h-2.5 w-2.5" /> : <Volume2 className="h-2.5 w-2.5" />}
@@ -1821,7 +1806,7 @@ export default function DuelTable({
                 type="button"
                 onClick={onBackToMenu || onBackToDraft}
                 title="Keluar"
-                className="inline-flex touch-manipulation cursor-pointer items-center rounded border border-rose-500/40 bg-rose-950/45 p-1 text-rose-200"
+                className="inline-flex touch-manipulation cursor-pointer items-center rounded border border-rose-500/35 bg-rose-950/40 p-1 text-rose-200"
               >
                 <ArrowLeft className="h-2.5 w-2.5" />
               </button>
@@ -1835,25 +1820,25 @@ export default function DuelTable({
           className="contents lg:flex lg:h-full lg:min-h-0 lg:min-w-0 lg:flex-col lg:gap-2"
         >
           {/* Player Info (Desktop: top of left col | Mobile: order-5 strip above Deck) */}
-          <div className="order-5 shrink-0 rounded-md border border-sky-500/35 bg-[#09111f]/90 px-2 py-1 backdrop-blur-md lg:order-none lg:rounded-lg lg:px-3 lg:py-2.5">
+          <div className="order-5 shrink-0 rounded-lg border border-white/10 bg-[#111827] px-2.5 py-1.5 lg:order-none lg:px-3 lg:py-2.5">
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-xs border font-mono text-[7px] font-black lg:h-7 lg:w-7 lg:text-[9px] ${playerEl.badgeClass}`}
-                  title={`Elemen Utama: ${leadPlayerUnit?.element || 'LIGHT'}`}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border font-mono text-[7px] font-black lg:h-7 lg:w-7 lg:text-[9px] ${playerEl.badgeClass}`}
+                  title={`Elemen Utama: ${leadPlayerUnit?.element || 'PUR'}`}
                 >
                   {leadPlayerUnit?.element?.slice(0, 3) || 'AST'}
                 </span>
-                <div className="flex min-w-0 items-center gap-1.5 lg:block">
+                <div className="flex min-w-0 items-center gap-2 lg:block">
                   <div className="flex items-center gap-1">
-                    <span className="truncate font-display text-[10px] font-bold text-white lg:text-sm">
+                    <span className="truncate font-display text-[10.5px] font-bold text-white lg:text-sm">
                       {playerProfile?.username || 'PLAYER'}
                     </span>
-                    <span className="rounded-xs border border-sky-400/50 bg-sky-500/20 px-1 py-0 font-mono text-[7px] font-extrabold uppercase tracking-wider text-sky-300 lg:text-[8.5px]">
+                    <span className="rounded border border-cyan-400/40 bg-cyan-500/15 px-1 py-0 font-mono text-[7px] font-extrabold uppercase tracking-wider text-cyan-300 lg:text-[8.5px]">
                       PLAYER
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 font-mono text-[9.5px] text-amber-300 lg:mt-0.5 lg:text-xs">
+                  <div className="flex items-center gap-1.5 font-mono text-[9.5px] text-cyan-300 lg:mt-0.5 lg:text-xs">
                     <span className="inline-flex items-center gap-0.5 font-bold">
                       <Zap className="h-2.5 w-2.5 text-amber-400 lg:h-3 lg:w-3" />
                       AP: {view.ap}/{view.maxAp}
@@ -1862,10 +1847,8 @@ export default function DuelTable({
                       {Array.from({ length: view.maxAp }).map((_, idx) => (
                         <span
                           key={idx}
-                          className={`h-1.5 w-1.5 rounded-full lg:h-2 lg:w-2 ${
-                            idx < view.ap
-                              ? 'bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.85)]'
-                              : 'bg-slate-800'
+                          className={`h-1.5 w-2.5 rounded-xs lg:h-2 lg:w-3 ${
+                            idx < view.ap ? 'bg-cyan-400' : 'bg-[#0A0E17] border border-white/10'
                           }`}
                         />
                       ))}
@@ -1925,9 +1908,9 @@ export default function DuelTable({
           className="contents lg:flex lg:h-full lg:min-h-0 lg:min-w-0 lg:flex-col lg:gap-2"
         >
           {/* Desktop Realtime Stats HUD (hidden on <lg, merged into mobile top bar) */}
-          <header className="hidden shrink-0 flex-wrap items-center justify-between gap-1 rounded-lg border border-slate-800/90 bg-[#090d16]/90 px-3 py-1.5 backdrop-blur-md lg:flex">
+          <header className="hidden shrink-0 flex-wrap items-center justify-between gap-1 rounded-lg border border-white/10 bg-[#111827] px-3 py-1.5 lg:flex">
             <div className="flex items-center gap-2">
-              <span className="rounded-xs bg-slate-800 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-slate-200">
+              <span className="rounded border border-white/10 bg-[#0A0E17] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-slate-200">
                 R{gameState.turn}
               </span>
               <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-400">
@@ -1935,12 +1918,12 @@ export default function DuelTable({
                 {gameState.deck.length}
               </span>
               <span
-                className={`rounded-xs border px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider ${
+                className={`rounded border px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider ${
                   isMyTurn
-                    ? 'border-sky-400/60 bg-sky-500/20 text-sky-300'
+                    ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-300'
                     : isWaitingForOpponent || gameState.phase === 'AI_ACTION'
-                      ? 'border-rose-400/60 bg-rose-500/20 text-rose-300'
-                      : 'border-amber-400/60 bg-amber-500/20 text-amber-300'
+                      ? 'border-rose-400/50 bg-rose-500/15 text-rose-300'
+                      : 'border-amber-400/50 bg-amber-500/15 text-amber-300'
                 }`}
               >
                 {isMyTurn
@@ -1948,7 +1931,7 @@ export default function DuelTable({
                   : isWaitingForOpponent
                     ? 'GILIRAN LAWAN'
                     : gameState.phase === 'AI_ACTION'
-                      ? 'AI TURN'
+                      ? 'ENEMY TURN'
                       : gameState.phase === 'CLASH'
                         ? 'CLASH!'
                         : 'SELESAI'}
@@ -1956,6 +1939,21 @@ export default function DuelTable({
             </div>
 
             <div className="flex items-center gap-1.5">
+              {onOpenGuide && (
+                <button
+                  type="button"
+                  onMouseEnter={playMenuHover}
+                  onClick={() => {
+                    playCardSelect();
+                    onOpenGuide();
+                  }}
+                  title="Panduan Duel & Codex"
+                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border border-cyan-400/35 bg-cyan-500/10 px-2 py-1 font-mono text-[10.5px] font-semibold text-cyan-200 hover:bg-cyan-500/20"
+                >
+                  <HelpCircle className="h-3 w-3" />
+                  <span>?</span>
+                </button>
+              )}
               <button
                 type="button"
                 onMouseEnter={playMenuHover}
@@ -1964,11 +1962,11 @@ export default function DuelTable({
                   setIsLogOpen((prev) => !prev);
                 }}
                 title="Buka Battle Log"
-                className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border border-slate-700 bg-slate-800/90 px-2 py-1 font-mono text-[10.5px] font-semibold text-fuchsia-200 hover:border-fuchsia-400/60 hover:bg-slate-700"
+                className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border border-white/10 bg-[#0A0E17] px-2 py-1 font-mono text-[10.5px] font-semibold text-slate-200 hover:border-cyan-400/40"
               >
-                <ScrollText className="h-3 w-3" />
+                <ScrollText className="h-3 w-3 text-cyan-400" />
                 <span>Log</span>
-                <span className="rounded-xs bg-fuchsia-500/20 px-1 text-[8px] text-fuchsia-300">
+                <span className="rounded bg-cyan-500/15 px-1 text-[8px] text-cyan-300">
                   {gameState.logs.length}
                 </span>
               </button>
@@ -1979,8 +1977,8 @@ export default function DuelTable({
                 title={muted ? 'Aktifkan Suara (Unmute)' : 'Bisukan Suara (Mute)'}
                 className={`inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[10.5px] font-semibold ${
                   muted
-                    ? 'border-rose-500/40 bg-rose-950/50 text-rose-300'
-                    : 'border-slate-700 bg-slate-800/90 text-cyan-300 hover:bg-slate-700'
+                    ? 'border-rose-500/40 bg-rose-950/40 text-rose-300'
+                    : 'border-white/10 bg-[#0A0E17] text-cyan-300 hover:border-white/25'
                 }`}
               >
                 {muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
@@ -1990,7 +1988,7 @@ export default function DuelTable({
                 onMouseEnter={playMenuHover}
                 onClick={handleRematch}
                 title="Reset / Rematch"
-                className="inline-flex touch-manipulation cursor-pointer rounded border border-slate-700 bg-slate-800/90 p-1 text-slate-300 hover:bg-slate-700 hover:text-white"
+                className="inline-flex touch-manipulation cursor-pointer rounded border border-white/10 bg-[#0A0E17] p-1 text-slate-300 hover:border-white/25 hover:text-white"
               >
                 <RotateCcw className="h-3 w-3" />
               </button>
@@ -2000,7 +1998,7 @@ export default function DuelTable({
                   onMouseEnter={playMenuHover}
                   onClick={onBackToMenu || onBackToDraft}
                   title="Keluar / Menyerah"
-                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border border-rose-500/40 bg-rose-950/45 px-2 py-1 font-mono text-[10px] font-bold text-rose-200 hover:bg-rose-900/60"
+                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded border border-rose-500/35 bg-rose-950/40 px-2 py-1 font-mono text-[10px] font-bold text-rose-200 hover:bg-rose-900/55"
                 >
                   <ArrowLeft className="h-3 w-3" />
                   <span>Keluar</span>
@@ -2160,10 +2158,10 @@ export default function DuelTable({
                 if (!isPlayerBusy) playMenuHover();
               }}
               onClick={handleExecuteTurnAndClash}
-              className={`clip-tag-chamfer flex w-full shrink-0 touch-manipulation items-center justify-center gap-1.5 px-3 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider transition-transform sm:py-2 lg:gap-2 lg:px-4 lg:py-3 lg:text-sm ${
+              className={`flex w-full shrink-0 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-display text-[11px] font-extrabold uppercase tracking-wider transition sm:py-2.5 lg:gap-2 lg:px-4 lg:py-3 lg:text-sm ${
                 isPlayerBusy
-                  ? 'cursor-not-allowed border border-slate-800 bg-slate-900 text-slate-500'
-                  : 'cursor-pointer bg-gradient-to-r from-fuchsia-600 via-rose-500 to-amber-500 text-white shadow-[0_0_24px_rgba(244,63,94,0.45)] hover:brightness-110 active:scale-[0.99]'
+                  ? 'cursor-not-allowed border border-white/10 bg-[#0A0E17] text-slate-500'
+                  : 'cursor-pointer bg-cyan-500 text-slate-950 hover:bg-cyan-400 active:scale-[0.99]'
               }`}
             >
               <Swords className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" />
@@ -2264,21 +2262,21 @@ export default function DuelTable({
           className="contents lg:flex lg:h-full lg:min-h-0 lg:min-w-0 lg:flex-col lg:gap-2"
         >
           {/* Desktop Enemy Info (hidden on <lg, merged into mobile top bar) */}
-          <div className="hidden shrink-0 rounded-lg border border-rose-500/35 bg-[#170b14]/90 px-3 py-2.5 backdrop-blur-md lg:block">
+          <div className="hidden shrink-0 rounded-lg border border-white/10 bg-[#111827] px-3 py-2.5 lg:block">
             <div className="flex flex-row-reverse items-center justify-between gap-1.5">
               <div className="flex min-w-0 flex-row-reverse items-center gap-1.5 text-right">
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xs border font-mono text-[9px] font-black ${enemyEl.badgeClass}`}
-                  title={`Elemen Utama: ${leadEnemyUnit?.element || 'DARK'}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded border font-mono text-[9px] font-black ${enemyEl.badgeClass}`}
+                  title={`Elemen Utama: ${leadEnemyUnit?.element || 'ABY'}`}
                 >
                   {leadEnemyUnit?.element?.slice(0, 3) || 'FOE'}
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-row-reverse items-center gap-1">
                     <span className="truncate font-display text-sm font-bold text-white">
-                      {isPvp ? opponentName : 'AI COMMANDER'}
+                      {isPvp ? opponentName : 'ENEMY COMMANDER'}
                     </span>
-                    <span className="rounded-xs border border-rose-400/50 bg-rose-500/20 px-1 py-0 font-mono text-[8.5px] font-extrabold uppercase tracking-wider text-rose-300">
+                    <span className="rounded border border-rose-400/40 bg-rose-500/15 px-1 py-0 font-mono text-[8.5px] font-extrabold uppercase tracking-wider text-rose-300">
                       ENEMY
                     </span>
                   </div>
@@ -2339,13 +2337,13 @@ export default function DuelTable({
 
 function isDragOverChaos(isChaosZoneOver, isChaosActive, isPlayerBusy) {
   if (isPlayerBusy) {
-    return 'border-slate-800 bg-slate-950/50';
+    return 'border-white/5 bg-[#0A0E17]/60';
   }
   if (isChaosZoneOver && isChaosActive) {
-    return 'border-cyan-300 bg-fuchsia-950/80 ring-4 ring-fuchsia-400/60 scale-[1.02] cursor-pointer shadow-[0_0_32px_rgba(217,70,239,0.65)]';
+    return 'border-amber-400 bg-[#182030] ring-2 ring-amber-400/50 scale-[1.01] cursor-pointer';
   }
   if (isChaosActive) {
-    return 'border-fuchsia-400 bg-fuchsia-950/30 cursor-pointer ring-2 ring-fuchsia-400/40 shadow-[0_0_20px_rgba(217,70,239,0.3)]';
+    return 'border-cyan-400/60 bg-[#111827] cursor-pointer ring-1 ring-cyan-400/30';
   }
-  return 'border-slate-700/80 bg-slate-950/60';
+  return 'border-white/10 bg-[#0A0E17]/60';
 }

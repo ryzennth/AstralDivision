@@ -8,6 +8,7 @@ import DuelTable from './components/DuelTable.jsx';
 import SummonScreen from './components/SummonScreen.jsx';
 import EventQuestModal from './components/EventQuestModal.jsx';
 import TopUpModal from './components/TopUpModal.jsx';
+import GuideModal from './components/GuideModal.jsx';
 import {
   clearPlayerSession,
   fetchPlayerProfile,
@@ -33,11 +34,49 @@ function App() {
   const [soloDraftedIds, setSoloDraftedIds] = useState(null);
   const [soloAiDifficulty, setSoloAiDifficulty] = useState('normal');
 
-  // Event / Summon / TopUp modals
+  // Event / Summon / TopUp / Guide modals + active squad
   const [showQuestModal, setShowQuestModal] = useState(false);
   const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [topUpFeedback, setTopUpFeedback] = useState('');
   const [questFeedback, setQuestFeedback] = useState('');
+  const [activeSquadIds, setActiveSquadIds] = useState(() => {
+    try {
+      const pid = getStoredPlayerSession()?.id;
+      if (!pid) return [];
+      const raw = window.localStorage.getItem(`astral_division_active_squad_${pid}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const handleUpdateActiveSquad = (nextIds) => {
+    setActiveSquadIds(nextIds);
+    if (player?.id) {
+      try {
+        window.localStorage.setItem(
+          `astral_division_active_squad_${player.id}`,
+          JSON.stringify(nextIds)
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!player?.id) {
+      setActiveSquadIds([]);
+      return;
+    }
+    try {
+      const raw = window.localStorage.getItem(`astral_division_active_squad_${player.id}`);
+      setActiveSquadIds(raw ? JSON.parse(raw) : []);
+    } catch {
+      setActiveSquadIds([]);
+    }
+  }, [player?.id]);
 
   // PvP state
   const [pvpRoom, setPvpRoom] = useState({
@@ -284,6 +323,7 @@ function App() {
     setSoloDraftedIds(null);
     setShowQuestModal(false);
     setShowTopUpModal(false);
+    setShowGuideModal(false);
     setScreen('AUTH');
   };
 
@@ -348,19 +388,21 @@ function App() {
         <MainMenu
           player={player}
           pvpRoomState={pvpRoom}
-          onStartSolo={() => {
-            setSoloDraftedIds(null);
+          activeSquadIds={activeSquadIds}
+          onUpdateActiveSquad={handleUpdateActiveSquad}
+          onStartSolo={(preselectedIds) => {
+            setSoloDraftedIds(preselectedIds || null);
             setScreen('SOLO_DRAFT');
           }}
-          onOpenSummon={() => setScreen('SUMMON')}
-          onOpenQuests={() => {
-            setQuestFeedback('');
-            setShowQuestModal(true);
-          }}
+          onOpenGuide={() => setShowGuideModal(true)}
           onOpenTopUp={() => {
             setTopUpFeedback('');
             setShowTopUpModal(true);
           }}
+          onExchangeTicket={handleExchangeTicket}
+          onSummon={handleBannerSummon}
+          onClaimMahoraga={handleClaimMahoraga}
+          questFeedback={questFeedback}
           onCreatePvpRoom={(code) => startPvpConnection(code, 'host')}
           onJoinPvpRoom={(code) => startPvpConnection(code, 'guest')}
           onCancelPvpRoom={cleanupPvpSession}
@@ -384,6 +426,11 @@ function App() {
           feedbackMessage={topUpFeedback}
           onPurchasePackage={handleDummyTopUp}
           onClose={() => setShowTopUpModal(false)}
+        />
+        <GuideModal
+          isOpen={showGuideModal}
+          ownedCharacters={player.ownedCharacters}
+          onClose={() => setShowGuideModal(false)}
         />
       </>
     );
@@ -415,88 +462,124 @@ function App() {
 
   if (screen === 'SOLO_DRAFT') {
     return (
-      <SquadDraft
-        mode="solo"
-        playerName={player.username}
-        ownedCharacters={player.ownedCharacters}
-        onBackToMenu={() => setScreen('MENU')}
-        onStartDuel={(ids, difficulty = 'normal') => {
-          setSoloDraftedIds(ids);
-          setSoloAiDifficulty(difficulty);
-          setScreen('SOLO_DUEL');
-        }}
-      />
+      <>
+        <SquadDraft
+          mode="solo"
+          playerName={player.username}
+          ownedCharacters={player.ownedCharacters}
+          initialSelectedIds={soloDraftedIds || activeSquadIds}
+          onOpenGuide={() => setShowGuideModal(true)}
+          onBackToMenu={() => setScreen('MENU')}
+          onStartDuel={(ids, difficulty = 'normal') => {
+            handleUpdateActiveSquad(ids);
+            setSoloDraftedIds(ids);
+            setSoloAiDifficulty(difficulty);
+            setScreen('SOLO_DUEL');
+          }}
+        />
+        <GuideModal
+          isOpen={showGuideModal}
+          ownedCharacters={player.ownedCharacters}
+          onClose={() => setShowGuideModal(false)}
+        />
+      </>
     );
   }
 
   if (screen === 'SOLO_DUEL' && soloDraftedIds) {
     return (
-      <DuelTable
-        mode="solo"
-        aiDifficulty={soloAiDifficulty}
-        playerCharIds={soloDraftedIds}
-        playerProfile={player}
-        onMatchRecorded={(updated) => setPlayer(updated)}
-        onBackToDraft={() => setScreen('SOLO_DRAFT')}
-        onBackToMenu={() => {
-          setSoloDraftedIds(null);
-          setScreen('MENU');
-        }}
-      />
+      <>
+        <DuelTable
+          mode="solo"
+          aiDifficulty={soloAiDifficulty}
+          playerCharIds={soloDraftedIds}
+          playerProfile={player}
+          onOpenGuide={() => setShowGuideModal(true)}
+          onMatchRecorded={(updated) => setPlayer(updated)}
+          onBackToDraft={() => setScreen('SOLO_DRAFT')}
+          onBackToMenu={() => {
+            setSoloDraftedIds(null);
+            setScreen('MENU');
+          }}
+        />
+        <GuideModal
+          isOpen={showGuideModal}
+          ownedCharacters={player.ownedCharacters}
+          onClose={() => setShowGuideModal(false)}
+        />
+      </>
     );
   }
 
   if (screen === 'PVP_DRAFT') {
     return (
-      <SquadDraft
-        mode="pvp"
-        roomCode={pvpRoom.roomCode}
-        playerName={player.username}
-        opponentName={pvpRoom.opponentName}
-        ownedCharacters={player.ownedCharacters}
-        pvpLocalReady={pvpDraft.localReady}
-        pvpOpponentReady={pvpDraft.opponentReady}
-        pvpOpponentCount={pvpDraft.opponentCount}
-        onPvpDraftChange={(ids) => {
-          setPvpDraft((prev) => ({ ...prev, localIds: ids }));
-          pvpSessionRef.current?.send('DRAFT_PROGRESS', { count: ids.length });
-        }}
-        onPvpReadyToggle={(ids, nextReady) => {
-          setPvpDraft((prev) => ({
-            ...prev,
-            localIds: ids,
-            localReady: nextReady,
-          }));
-          pvpSessionRef.current?.send('DRAFT_READY', {
-            ids,
-            ready: nextReady,
-          });
-        }}
-        onBackToMenu={async () => {
-          await cleanupPvpSession();
-          setScreen('MENU');
-        }}
-      />
+      <>
+        <SquadDraft
+          mode="pvp"
+          roomCode={pvpRoom.roomCode}
+          playerName={player.username}
+          opponentName={pvpRoom.opponentName}
+          ownedCharacters={player.ownedCharacters}
+          initialSelectedIds={activeSquadIds}
+          onOpenGuide={() => setShowGuideModal(true)}
+          pvpLocalReady={pvpDraft.localReady}
+          pvpOpponentReady={pvpDraft.opponentReady}
+          pvpOpponentCount={pvpDraft.opponentCount}
+          onPvpDraftChange={(ids) => {
+            setPvpDraft((prev) => ({ ...prev, localIds: ids }));
+            pvpSessionRef.current?.send('DRAFT_PROGRESS', { count: ids.length });
+          }}
+          onPvpReadyToggle={(ids, nextReady) => {
+            if (nextReady) handleUpdateActiveSquad(ids);
+            setPvpDraft((prev) => ({
+              ...prev,
+              localIds: ids,
+              localReady: nextReady,
+            }));
+            pvpSessionRef.current?.send('DRAFT_READY', {
+              ids,
+              ready: nextReady,
+            });
+          }}
+          onBackToMenu={async () => {
+            await cleanupPvpSession();
+            setScreen('MENU');
+          }}
+        />
+        <GuideModal
+          isOpen={showGuideModal}
+          ownedCharacters={player.ownedCharacters}
+          onClose={() => setShowGuideModal(false)}
+        />
+      </>
     );
   }
 
   if (screen === 'PVP_DUEL' && pvpInitialState) {
     return (
-      <DuelTable
-        mode="pvp"
-        initialDuelState={pvpInitialState}
-        pvpRole={pvpRoom.role}
-        pvpSession={pvpSessionRef.current}
-        pvpOpponentLeft={pvpRoom.opponentLeft}
-        playerProfile={player}
-        opponentName={pvpRoom.opponentName}
-        onRegisterPvpHandler={registerDuelHandler}
-        onMatchRecorded={(updated) => setPlayer(updated)}
-        onBackToMenu={async () => {
-          await cleanupPvpSession();
-          setScreen('MENU');
-        }}
-      />
+      <>
+        <DuelTable
+          mode="pvp"
+          initialDuelState={pvpInitialState}
+          pvpRole={pvpRoom.role}
+          pvpSession={pvpSessionRef.current}
+          pvpOpponentLeft={pvpRoom.opponentLeft}
+          playerProfile={player}
+          opponentName={pvpRoom.opponentName}
+          onOpenGuide={() => setShowGuideModal(true)}
+          onRegisterPvpHandler={registerDuelHandler}
+          onMatchRecorded={(updated) => setPlayer(updated)}
+          onBackToMenu={async () => {
+            await cleanupPvpSession();
+            setScreen('MENU');
+          }}
+        />
+        <GuideModal
+          isOpen={showGuideModal}
+          ownedCharacters={player.ownedCharacters}
+          onClose={() => setShowGuideModal(false)}
+        />
+      </>
     );
   }
 

@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   Loader2,
   Lock,
+  BookOpen,
 } from 'lucide-react';
 import {
   CHARACTERS,
@@ -33,15 +34,19 @@ export default function SquadDraft({
   playerName = 'Pemain',
   opponentName = 'AI Lawan',
   ownedCharacters = STARTER_CHARACTER_IDS,
+  initialSelectedIds = [],
   pvpLocalReady = false,
   pvpOpponentReady = false,
   pvpOpponentCount = 0,
   onPvpDraftChange,
   onPvpReadyToggle,
+  onOpenGuide,
   onStartDuel,
   onBackToMenu,
 }) {
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [selectedIds, setSelectedIds] = useState(() =>
+    (initialSelectedIds || []).filter((id) => ownedCharacters.includes(id)).slice(0, 4)
+  );
   const [aiDifficulty, setAiDifficulty] = useState('normal'); // 'normal' | 'hard'
   const [muted, setMuted] = useState(() => isSoundMuted());
 
@@ -84,9 +89,9 @@ export default function SquadDraft({
 
   return (
     <div className="cyber-duel-bg min-h-[100dvh] px-3 py-4 sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6">
+      <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
         {/* Header */}
-        <header className="flex flex-col gap-3 rounded-xl border border-slate-800/90 bg-[#090d16]/85 p-4 backdrop-blur-md shadow-2xl shadow-purple-950/20 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
+        <header className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#111827] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               {onBackToMenu && (
@@ -97,18 +102,31 @@ export default function SquadDraft({
                     playCardSelect();
                     onBackToMenu();
                   }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-300 hover:bg-slate-800 hover:text-white"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-[#0A0E17] px-2.5 py-1 font-mono text-[10px] font-bold text-slate-300 hover:border-white/25 hover:text-white"
                 >
                   <ArrowLeft className="h-3 w-3" /> Menu
                 </button>
               )}
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-fuchsia-400 sm:text-[11px] sm:tracking-[0.28em]">
+              {onOpenGuide && (
+                <button
+                  type="button"
+                  onMouseEnter={playMenuHover}
+                  onClick={() => {
+                    playCardSelect();
+                    onOpenGuide();
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/20"
+                >
+                  <BookOpen className="h-3 w-3" /> Panduan
+                </button>
+              )}
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-400 sm:text-[11px]">
                 {isPvp
                   ? `// PVP ROOM: ${roomCode}`
-                  : '// ASTRAL DIVISION • CHAOS CARD DUEL'}
+                  : '// ASTRAL DIVISION • SQUAD DRAFT'}
               </p>
             </div>
-            <h1 className="mt-0.5 font-display text-xl font-bold tracking-tight text-white sm:mt-1 sm:text-3xl">
+            <h1 className="mt-1 font-display text-xl font-bold tracking-tight text-white sm:text-3xl">
               {isPvp ? 'PvP Squad Draft (4v4)' : 'Pre-Match Squad Draft (4v4)'}
             </h1>
             <p className="mt-1 text-xs text-slate-400 sm:text-sm">
@@ -121,22 +139,22 @@ export default function SquadDraft({
               ) : (
                 <>
                   Pilih <span className="font-semibold text-amber-300">4 Karakter</span> yang kamu miliki dari{' '}
-                  {visibleRoster.length} roster aktif (menang VS AI = <span className="font-semibold text-cyan-300">+100 Shard</span>, menang PvP = <span className="font-semibold text-fuchsia-300">+135 Shard</span>).
+                  {visibleRoster.length} roster aktif (menang VS AI = <span className="font-semibold text-cyan-300">+100 Shard</span>, menang PvP = <span className="font-semibold text-amber-300">+135 Shard</span>).
                 </>
               )}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onMouseEnter={playMenuHover}
               onClick={() => setMuted(toggleSoundMuted())}
               title={muted ? 'Aktifkan Suara (Unmute)' : 'Bisukan Suara (Mute)'}
-              className={`inline-flex touch-manipulation cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition active:scale-95 sm:py-2.5 sm:text-sm ${
+              className={`inline-flex touch-manipulation cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition sm:py-2.5 sm:text-sm ${
                 muted
-                  ? 'border-rose-500/40 bg-rose-950/50 text-rose-300 hover:bg-rose-900/60'
-                  : 'border-slate-700 bg-slate-800/80 text-cyan-300 hover:bg-slate-700 hover:text-white'
+                  ? 'border-rose-500/40 bg-rose-950/40 text-rose-300'
+                  : 'border-white/10 bg-[#0A0E17] text-cyan-300 hover:border-white/25'
               }`}
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -144,16 +162,16 @@ export default function SquadDraft({
             </button>
 
             {!isPvp && (
-              <div className="inline-flex rounded-xl border border-slate-700 bg-slate-900/90 p-0.5 font-mono text-xs">
+              <div className="inline-flex rounded-lg border border-white/10 bg-[#0A0E17] p-0.5 font-mono text-xs">
                 <button
                   type="button"
                   onClick={() => {
                     playCardSelect();
                     setAiDifficulty('normal');
                   }}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 font-bold transition ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1.5 font-bold transition ${
                     aiDifficulty === 'normal'
-                      ? 'bg-cyan-500/25 text-cyan-200'
+                      ? 'bg-cyan-500/20 text-cyan-200'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -165,9 +183,9 @@ export default function SquadDraft({
                     playCardSelect();
                     setAiDifficulty('hard');
                   }}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 font-bold transition ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1.5 font-bold transition ${
                     aiDifficulty === 'hard'
-                      ? 'bg-rose-500/30 text-rose-200'
+                      ? 'bg-rose-500/25 text-rose-200'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -181,8 +199,8 @@ export default function SquadDraft({
               disabled={selectionLocked}
               onMouseEnter={playMenuHover}
               onClick={handleRandomSquad}
-              className={`inline-flex touch-manipulation items-center gap-1.5 rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/15 px-3.5 py-2 text-xs font-bold text-fuchsia-200 transition active:scale-95 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm ${
-                selectionLocked ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:bg-fuchsia-500/25'
+              className={`inline-flex touch-manipulation items-center gap-1.5 rounded-lg border border-white/10 bg-[#0A0E17] px-3.5 py-2 text-xs font-bold text-cyan-200 transition sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm ${
+                selectionLocked ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:border-cyan-400/50'
               }`}
             >
               <Shuffle className="h-4 w-4" />
@@ -202,12 +220,12 @@ export default function SquadDraft({
                     onPvpReadyToggle?.(selectedIds, !pvpLocalReady);
                   }
                 }}
-                className={`inline-flex flex-1 touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition sm:flex-none sm:px-5 sm:py-2.5 sm:text-sm ${
+                className={`inline-flex flex-1 touch-manipulation items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition sm:flex-none sm:px-5 sm:py-2.5 sm:text-sm ${
                   !isReady
-                    ? 'cursor-not-allowed border border-slate-800 bg-slate-900 text-slate-500'
+                    ? 'cursor-not-allowed border border-white/10 bg-[#0A0E17] text-slate-500'
                     : pvpLocalReady
-                      ? 'cursor-pointer border border-emerald-300 bg-emerald-500 text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.5)] hover:brightness-110'
-                      : 'cursor-pointer bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:brightness-110 active:scale-95'
+                      ? 'cursor-pointer border border-emerald-400 bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                      : 'cursor-pointer bg-amber-400 text-slate-950 hover:bg-amber-300'
                 }`}
               >
                 {pvpLocalReady ? (
@@ -235,10 +253,10 @@ export default function SquadDraft({
                     onStartDuel(selectedIds, aiDifficulty);
                   }
                 }}
-                className={`inline-flex flex-1 touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition sm:flex-none sm:px-5 sm:py-2.5 sm:text-sm ${
+                className={`inline-flex flex-1 touch-manipulation items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-extrabold uppercase tracking-wider transition sm:flex-none sm:px-5 sm:py-2.5 sm:text-sm ${
                   isReady
-                    ? 'cursor-pointer bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.45)] hover:brightness-110 active:scale-95'
-                    : 'cursor-not-allowed border border-slate-800 bg-slate-900 text-slate-500'
+                    ? 'cursor-pointer bg-cyan-500 text-slate-950 hover:bg-cyan-400'
+                    : 'cursor-not-allowed border border-white/10 bg-[#0A0E17] text-slate-500'
                 }`}
               >
                 <Swords className="h-4 w-4" />
@@ -380,30 +398,23 @@ export default function SquadDraft({
                   if (!disabled) playCardHover();
                 }}
                 onClick={() => toggleCharacter(char.id)}
-                className={`clip-card-chamfer group relative flex w-full max-w-[260px] min-h-[250px] touch-manipulation flex-col justify-between p-[1.5px] text-left transition-transform duration-150 sm:min-h-[340px] ${
+                className={`relative flex w-full max-w-[260px] min-h-[250px] touch-manipulation flex-col justify-between rounded-xl border p-2.5 text-left transition duration-150 sm:min-h-[340px] sm:p-3.5 ${
                   isSelected
-                    ? 'cursor-pointer bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 shadow-xl shadow-amber-500/15 -translate-y-0.5'
+                    ? 'cursor-pointer border-amber-400 bg-[#171E2E] -translate-y-0.5'
                     : !isOwned
-                      ? 'cursor-not-allowed bg-slate-800/80 opacity-75'
+                      ? 'cursor-not-allowed border-white/5 bg-[#0A0E17]/80 opacity-75'
                       : disabled
-                        ? 'cursor-not-allowed bg-slate-800/70 opacity-45'
+                        ? 'cursor-not-allowed border-white/10 bg-[#111827] opacity-45'
                         : isAnotherDim
-                          ? 'cursor-pointer bg-gradient-to-br from-fuchsia-500/90 via-purple-600/80 to-fuchsia-400/90 shadow-[0_0_24px_rgba(217,70,239,0.2)] hover:scale-[1.01]'
-                          : 'cursor-pointer bg-gradient-to-br from-slate-700/80 via-slate-800 to-slate-700/80 hover:from-fuchsia-400/60 hover:to-cyan-400/50'
+                          ? 'cursor-pointer border-amber-400/35 bg-[#111827] hover:border-amber-400/70'
+                          : 'cursor-pointer border-white/10 bg-[#111827] hover:border-cyan-400/50'
                 }`}
               >
-                <div
-                  className={`clip-card-chamfer-inner relative flex h-full w-full flex-col justify-between gap-2 p-2.5 sm:gap-3 sm:p-4 ${
-                    isAnotherDim
-                      ? 'bg-gradient-to-b from-[#19092b] via-[#0e091b] to-[#080913]'
-                      : 'bg-gradient-to-b from-[#0d1220] via-[#090d17] to-[#060810]'
-                  }`}
-                >
-                  <div className="pointer-events-none absolute inset-[3px] border border-white/[0.06]" />
+                <div className="relative flex h-full w-full flex-col justify-between gap-2 sm:gap-2.5">
                   {isAnotherDim && (
-                    <div className="-mt-0.5 flex items-center justify-between border border-fuchsia-400/55 bg-gradient-to-r from-purple-950/90 via-fuchsia-900/60 to-purple-950/90 px-1.5 py-0.5 sm:-mt-1 sm:px-2">
-                      <span className="chaos-glitch-text truncate font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-fuchsia-200 sm:text-[9.5px] sm:tracking-[0.18em]">
-                        // {char.origin?.toUpperCase()} • {char.pool === 'limited' ? 'S-LIMITED' : 'S-RANK'}
+                    <div className="flex items-center justify-between rounded border border-amber-400/35 bg-amber-500/10 px-2 py-0.5">
+                      <span className="truncate font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-amber-300 sm:text-[9.5px]">
+                        // {char.origin?.toUpperCase()} • S-LIMITED
                       </span>
                     </div>
                   )}
