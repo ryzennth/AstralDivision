@@ -733,18 +733,18 @@ export default function MainMenu({
             <div className="rounded-[2px] bg-[var(--bg-canvas)] p-4 text-[13px] text-[var(--text-secondary)]">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-display text-[15px] font-semibold text-[var(--text-primary)]">
-                  Rush Break (Card-Driven)
+                  Rush Break (5v5 Turn-Based AE)
                 </p>
                 <span className="rounded-[2px] border border-[#C8A97E]/40 bg-[#C8A97E]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#C8A97E]">
-                  BREAK &amp; RUSH
+                  1 MORE &amp; SWAP
                 </span>
               </div>
               <p className="mt-1.5 leading-relaxed">
-                Pertempuran kartu bergantian per tim (mulai{' '}
-                <strong className="text-[var(--text-primary)]">3–5 AP</strong>). Kikis{' '}
-                <strong className="text-[var(--text-primary)]">Break Meter</strong> musuh hingga 0 untuk memicu{' '}
-                <strong className="text-[#C8A97E]">STUN (+40% DMG)</strong> serta{' '}
-                <strong className="text-[var(--accent-astral)]">RUSH (+1 AP &amp; +1 Kartu)</strong> dan lepaskan Kartu Ultimate Emas (0 AP).
+                Mode turn-based 5v5 memakai{' '}
+                <strong className="text-[var(--accent-astral)]">Team AE (Astral Energy, 3–6 AE)</strong>. Bebas pilih unit tim mana saja untuk beraksi (Basic Attack{' '}
+                <strong className="text-[var(--text-primary)]">+1 AE</strong>, Skill, dan Ultimate). Pecahkan{' '}
+                <strong className="text-[#C8A97E]">Break Meter</strong> musuh untuk memicu STUN (+40% DMG),{' '}
+                <strong className="text-[#C8A97E]">1 MORE!</strong>, dan <strong className="text-[var(--text-primary)]">Swap Card (+20%)</strong>.
               </p>
             </div>
 

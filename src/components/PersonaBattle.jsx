@@ -5,10 +5,10 @@ import {
   ArrowLeftRight,
   Check,
   Crosshair,
-  HeartPulse,
   HelpCircle,
   Layers,
   Play,
+  Repeat,
   RotateCcw,
   ScrollText,
   Shield,
@@ -23,11 +23,13 @@ import {
 } from 'lucide-react';
 import {
   advanceToNextPlayerRound,
+  buildCharacterDeckCards,
   confirmRushFormation,
   createRushBreakState,
-  playRushCard,
+  executeCharacterDeckCard,
+  performRushSwapCard,
   resolveEnemyStep,
-  resolveRushCardActor,
+  selectPlayerActor,
   startEnemyRushTurn,
   swapRushFormationSlots,
 } from '../engine/personaBattleEngine.js';
@@ -46,38 +48,48 @@ import UltimateCutIn from './UltimateCutIn.jsx';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const CARD_VISUAL_META = {
-  attack: {
-    icon: Swords,
-    badgeBg: 'bg-[#C76D6D]/15 text-[#C76D6D] border-[#C76D6D]/40',
-    accentBorder: 'border-[#C76D6D]/45',
-    tagText: 'ATTACK',
-  },
-  shield: {
-    icon: Shield,
-    badgeBg: 'bg-[#5B8FB9]/15 text-[#5B8FB9] border-[#5B8FB9]/40',
-    accentBorder: 'border-[#5B8FB9]/45',
-    tagText: 'SHIELD',
-  },
-  heal: {
-    icon: HeartPulse,
-    badgeBg: 'bg-[#6BA384]/15 text-[#6BA384] border-[#6BA384]/40',
-    accentBorder: 'border-[#6BA384]/45',
-    tagText: 'HEAL',
-  },
-  utility: {
+function getCardVisualMeta(card, unit) {
+  if (card.kind === 'ULTIMATE') {
+    return {
+      icon: Sparkles,
+      badgeBg: card.ready
+        ? 'bg-[#C8A97E] text-[#111317] border-[#C8A97E]'
+        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
+      accentBorder: card.ready ? 'border-[#C8A97E]' : 'border-[var(--border-subtle)]',
+      tagText: card.ready ? 'ULT READY' : `ULT ${unit?.ultimateGauge || 0}%`,
+    };
+  }
+  if (card.kind === 'SWAP') {
+    return {
+      icon: Repeat,
+      badgeBg: 'bg-[#6BA384] text-[#111317] border-[#6BA384]',
+      accentBorder: 'border-[#6BA384]',
+      tagText: '1 MORE!',
+    };
+  }
+  if (card.kind === 'BASIC') {
+    const basicIcon =
+      unit?.roleClass === 'vanguard'
+        ? Shield
+        : unit?.roleClass === 'tactician'
+          ? Crosshair
+          : unit?.roleClass === 'support'
+            ? Sparkles
+            : Swords;
+    return {
+      icon: basicIcon,
+      badgeBg: 'bg-[#6BA384]/15 text-[#6BA384] border-[#6BA384]/40',
+      accentBorder: 'border-[#6BA384]/45',
+      tagText: 'BASIC · +1 AE',
+    };
+  }
+  return {
     icon: Layers,
     badgeBg: 'bg-[#0184FF]/15 text-[#0184FF] border-[#0184FF]/40',
-    accentBorder: 'border-[#0184FF]/45',
-    tagText: 'RUSH',
-  },
-  ultimate: {
-    icon: Sparkles,
-    badgeBg: 'bg-[#C8A97E] text-[#111317] border-[#C8A97E]',
-    accentBorder: 'border-[#C8A97E]',
-    tagText: 'ULT 0 AP',
-  },
-};
+    accentBorder: 'border-[#0184FF]/50',
+    tagText: 'SKILL',
+  };
+}
 
 function getSideViewCoords(side, slot) {
   const isFront = slot < 2;
@@ -117,8 +129,8 @@ export default function PersonaBattle({
     )
   );
   const [setupSwapSlot, setSetupSwapSlot] = useState(null);
-  const [selectedCardUid, setSelectedCardUid] = useState(null);
-  const [hoveredCardUid, setHoveredCardUid] = useState(null);
+  const [selectedCardKind, setSelectedCardKind] = useState(null); // 'BASIC' | 'SKILL' | 'ULTIMATE'
+  const [swapMode, setSwapMode] = useState(false);
   const [actingUid, setActingUid] = useState(null);
   const [focusDuel, setFocusDuel] = useState(null); // { attackerUid, targetUids }
   const [meleeLungeUid, setMeleeLungeUid] = useState(null);
@@ -131,7 +143,7 @@ export default function PersonaBattle({
   const [actionFeed, setActionFeed] = useState(
     'Setup Formasi 5v5 · Tap 2 unit di kiri untuk tukar Baris Depan & Belakang'
   );
-  const [turnTransition, setTurnTransition] = useState(null); // { label, side }
+  const [turnTransition, setTurnTransition] = useState(null);
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [muted, setMuted] = useState(() => isSoundMuted());
 
@@ -152,18 +164,22 @@ export default function PersonaBattle({
 
   const isSetup = battle.phase === 'SETUP';
   const isPlayerTurn = battle.phase === 'ACTIVE' && battle.activeSide === 'player';
-  const selectedCard = battle.hand.find((c) => c.uid === selectedCardUid) || null;
-  const hoveredCard = battle.hand.find((c) => c.uid === hoveredCardUid) || null;
-  const previewCard = selectedCard || hoveredCard;
-  const readyCaster =
-    isPlayerTurn && !isBusy && previewCard
-      ? resolveRushCardActor(battle, previewCard)
-      : null;
+  const activeActor =
+    battle.playerUnits.find((u) => u.uid === battle.selectedActorUid && u.alive) ||
+    battle.playerUnits.find((u) => u.alive && !u.hasActed) ||
+    null;
+  const isOneMoreForActor = Boolean(
+    activeActor && battle.oneMoreUid && battle.oneMoreUid === activeActor.uid
+  );
+  const actorDeck = activeActor
+    ? buildCharacterDeckCards(activeActor, isOneMoreForActor)
+    : [];
+  const selectedCard = actorDeck.find((c) => c.kind === selectedCardKind) || null;
   const needsEnemyTarget = Boolean(
-    isPlayerTurn && selectedCard && selectedCard.targetRule === 'enemy'
+    isPlayerTurn && !swapMode && selectedCard && selectedCard.targetRule === 'enemy'
   );
   const instantReadyToConfirm = Boolean(
-    isPlayerTurn && selectedCard && selectedCard.targetRule === 'instant'
+    isPlayerTurn && !swapMode && selectedCard && selectedCard.targetRule === 'instant'
   );
 
   useEffect(() => {
@@ -221,11 +237,6 @@ export default function PersonaBattle({
     }, 700);
   };
 
-  /**
-   * Animasi 2D Side-View dengan fokus Attacker <-> Target & redupkan unit lain:
-   * - 'melee': unit meluncur maju ke tengah mendekati target lalu memukul & kembali
-   * - 'ranged': unit diam di tempat dan meluncurkan proyektil cahaya ke target
-   */
   const playUnitAttackMotion = async (animMeta, token, onImpact = null) => {
     if (!animMeta || !animMeta.attackerUid) {
       onImpact?.();
@@ -240,7 +251,11 @@ export default function PersonaBattle({
       targetUids: Array.isArray(targetUids) ? targetUids : [],
     });
 
-    if (cardCategory !== 'attack' && cardCategory !== 'ultimate') {
+    if (
+      cardCategory !== 'attack' &&
+      cardCategory !== 'aoe_attack' &&
+      cardCategory !== 'ultimate'
+    ) {
       onImpact?.();
       await sleep(220);
       if (runTokenRef.current === token) {
@@ -307,127 +322,13 @@ export default function PersonaBattle({
     setFocusDuel(null);
   };
 
-  const handleSetupUnitTap = (slotIdx) => {
-    if (!isSetup || isBusy) return;
-    playSfx('tab_switch');
-    if (setupSwapSlot === null) {
-      setSetupSwapSlot(slotIdx);
-      return;
-    }
-    if (setupSwapSlot === slotIdx) {
-      setSetupSwapSlot(null);
-      return;
-    }
-    setBattle((prev) => swapRushFormationSlots(prev, setupSwapSlot, slotIdx));
-    playSfx('card_pick');
-    setSetupSwapSlot(null);
-  };
-
-  const handleConfirmSetup = () => {
-    if (!isSetup) return;
-    playSfx('card_drop');
-    setSetupSwapSlot(null);
-    setBattle((prev) => confirmRushFormation(prev));
-    setActionFeed('Ronde 1 dimulai (3 AP) — Pilih kartu dari kotak DECK');
-    triggerTurnTransition('GILIRAN KAMU', 'player');
-  };
-
-  const executeCardPlay = async (card, targetEnemyUid = null) => {
-    if (!card || !isPlayerTurn || isBusy) return;
-    if (!card.isUltimate && battleRef.current.playerAp < card.cost) {
-      triggerBanner(`Butuh ${card.cost} AP!`);
-      playSfx('tab_switch');
-      return;
-    }
-
-    setSelectedCardUid(null);
-    setHoveredCardUid(null);
+  const runEnemyTurnSequence = async (startingState, token) => {
     setIsBusy(true);
-    const token = ++runTokenRef.current;
-
-    if (card.isUltimate) {
-      const caster = resolveRushCardActor(battleRef.current, card);
-      if (caster) {
-        setUltimateCutIn({
-          character: caster,
-          actorLabel: 'RUSH BREAK ULTIMATE',
-          key: `rb-ult-${Date.now()}`,
-        });
-        playSfx('ultimate_cutin');
-        triggerHeavyHaptic();
-        await sleep(2200);
-        if (runTokenRef.current !== token) return;
-        setUltimateCutIn(null);
-      }
-    }
-
-    const res = playRushCard(battleRef.current, card.uid, targetEnemyUid);
-    if (!res.ok) {
-      setIsBusy(false);
-      triggerBanner(res.error || 'Kartu gagal dimainkan.');
-      return;
-    }
-
-    await playUnitAttackMotion(res.animMeta, token, () => {
-      playSfx(res.sfx || 'card_drop');
-      if (res.actionFeed) setActionFeed(res.actionFeed);
-      if (res.triggeredBreak) {
-        triggerBanner('BREAK!! STUN 1 GILIRAN · RUSH +1 AP & +1 KARTU!');
-        triggerHeavyHaptic();
-      }
-      spawnPopups(res.events);
-      setBattle(res.state);
-    });
-    if (runTokenRef.current !== token) return;
-    setIsBusy(false);
-  };
-
-  const handleCardClick = (card) => {
-    if (!isPlayerTurn || isBusy) return;
-    const affordable = card.isUltimate || battle.playerAp >= card.cost;
-    if (!affordable) {
-      triggerBanner(`AP kurang! Butuh ${card.cost} AP.`);
-      playSfx('tab_switch');
-      return;
-    }
-
-    if (selectedCardUid === card.uid) {
-      if (card.targetRule === 'instant') {
-        executeCardPlay(card, null);
-      } else {
-        playSfx('tab_switch');
-        setSelectedCardUid(null);
-      }
-      return;
-    }
-
-    playSfx('card_pick');
-    setSelectedCardUid(card.uid);
-  };
-
-  const handleEnemyClick = (enemy) => {
-    if (!enemy?.alive || !isPlayerTurn || isBusy) return;
-    if (!selectedCard || selectedCard.targetRule !== 'enemy') {
-      triggerBanner('Pilih kartu serangan dari kotak DECK terlebih dahulu.');
-      playSfx('tab_switch');
-      return;
-    }
-    executeCardPlay(selectedCard, enemy.uid);
-  };
-
-  const handleEndTurn = async () => {
-    if (!isPlayerTurn || isBusy) return;
-    playSfx('tab_switch');
-    setSelectedCardUid(null);
-    setHoveredCardUid(null);
-    setIsBusy(true);
-
-    const token = ++runTokenRef.current;
-    let working = startEnemyRushTurn(battleRef.current);
+    let working = startEnemyRushTurn(startingState);
     setBattle(working);
     setActionFeed('Giliran Tim Pemain berakhir — Tim Musuh bergerak');
     triggerTurnTransition('GILIRAN MUSUH', 'ai');
-    await sleep(520);
+    await sleep(560);
     if (runTokenRef.current !== token) return;
 
     const enemyOrder = working.enemyUnits.filter((u) => u.alive).map((u) => u.uid);
@@ -458,7 +359,7 @@ export default function PersonaBattle({
         setBattle(working);
       }
 
-      await sleep(stepRes.skipped ? 220 : 240);
+      await sleep(stepRes.skipped ? 220 : 250);
     }
 
     if (runTokenRef.current !== token) return;
@@ -469,10 +370,201 @@ export default function PersonaBattle({
       working = advanceToNextPlayerRound(working);
       playSfx('card_pick');
       setBattle(working);
-      setActionFeed(`Ronde ${working.round} dimulai (${working.playerAp} AP) · Giliran Tim Pemain`);
+      setActionFeed(
+        `Ronde ${working.round} (+2 AE → ${working.playerAe}/${working.maxAe} AE) · Pilih unit untuk beraksi`
+      );
       triggerTurnTransition('GILIRAN KAMU', 'player');
     }
     setIsBusy(false);
+  };
+
+  const handleSetupUnitTap = (slotIdx) => {
+    if (!isSetup || isBusy) return;
+    playSfx('tab_switch');
+    if (setupSwapSlot === null) {
+      setSetupSwapSlot(slotIdx);
+      return;
+    }
+    if (setupSwapSlot === slotIdx) {
+      setSetupSwapSlot(null);
+      return;
+    }
+    setBattle((prev) => swapRushFormationSlots(prev, setupSwapSlot, slotIdx));
+    playSfx('card_pick');
+    setSetupSwapSlot(null);
+  };
+
+  const handleConfirmSetup = () => {
+    if (!isSetup) return;
+    playSfx('card_drop');
+    setSetupSwapSlot(null);
+    setBattle((prev) => confirmRushFormation(prev));
+    setActionFeed('Ronde 1 dimulai (3/6 AE) — Bebas pilih unit & mainkan kartu');
+    triggerTurnTransition('GILIRAN KAMU', 'player');
+  };
+
+  const handlePlayerUnitClick = (unit) => {
+    if (isSetup) {
+      handleSetupUnitTap(unit.slot);
+      return;
+    }
+    if (!isPlayerTurn || isBusy || !unit.alive) return;
+
+    if (swapMode && battle.oneMoreUid) {
+      if (unit.uid === battle.oneMoreUid) {
+        setSwapMode(false);
+        return;
+      }
+      const res = performRushSwapCard(battle, unit.uid);
+      if (!res.ok) {
+        triggerBanner(res.error);
+        return;
+      }
+      playSfx('card_pick');
+      setSwapMode(false);
+      setSelectedCardKind(null);
+      if (res.actionFeed) setActionFeed(res.actionFeed);
+      spawnPopups(res.events);
+      triggerBanner(`SWAP → ${unit.name.split(' ')[0]} (+20% DMG/SHD)!`);
+      setBattle(res.state);
+      return;
+    }
+
+    if (battle.oneMoreUid && unit.uid !== battle.oneMoreUid) {
+      triggerBanner('1 MORE! aktif — selesaikan aksi atau pakai Swap Card!');
+      playSfx('tab_switch');
+      return;
+    }
+
+    if (unit.hasActed && battle.oneMoreUid !== unit.uid) {
+      triggerBanner(`${unit.name.split(' ')[0]} sudah beraksi ronde ini.`);
+      playSfx('tab_switch');
+      return;
+    }
+
+    playSfx('tab_switch');
+    setSelectedCardKind(null);
+    setBattle((prev) => selectPlayerActor(prev, unit.uid));
+  };
+
+  const executeCardPlay = async (card, targetEnemyUid = null) => {
+    if (!card || !activeActor || !isPlayerTurn || isBusy) return;
+    if (card.kind === 'ULTIMATE' && (activeActor.ultimateGauge || 0) < 100) {
+      triggerBanner('Ultimate Gauge belum 100%!');
+      playSfx('tab_switch');
+      return;
+    }
+    if (card.cost > 0 && battleRef.current.playerAe < card.cost) {
+      triggerBanner(`AE tidak cukup! Butuh ${card.cost} AE (pakai Basic Attack +1 AE).`);
+      playSfx('tab_switch');
+      return;
+    }
+
+    setSelectedCardKind(null);
+    setSwapMode(false);
+    setIsBusy(true);
+    const token = ++runTokenRef.current;
+
+    if (card.kind === 'ULTIMATE') {
+      setUltimateCutIn({
+        character: activeActor,
+        actorLabel: 'RUSH BREAK ULTIMATE',
+        key: `rb-ult-${Date.now()}`,
+      });
+      playSfx('ultimate_cutin');
+      triggerHeavyHaptic();
+      await sleep(2200);
+      if (runTokenRef.current !== token) return;
+      setUltimateCutIn(null);
+    }
+
+    const res = executeCharacterDeckCard(
+      battleRef.current,
+      activeActor.uid,
+      card.kind,
+      targetEnemyUid
+    );
+    if (!res.ok) {
+      setIsBusy(false);
+      triggerBanner(res.error || 'Aksi gagal.');
+      return;
+    }
+
+    let latestState = res.state;
+    await playUnitAttackMotion(res.animMeta, token, () => {
+      playSfx(res.sfx || 'card_drop');
+      if (res.actionFeed) setActionFeed(res.actionFeed);
+      if (res.triggeredBreak) {
+        triggerBanner('BREAK!! STUN 1 GILIRAN · 1 MORE! (Swap Card Terbuka)');
+        triggerHeavyHaptic();
+      }
+      spawnPopups(res.events);
+      setBattle(res.state);
+    });
+    if (runTokenRef.current !== token) return;
+
+    if (res.allPlayerActed) {
+      await sleep(320);
+      if (runTokenRef.current !== token) return;
+      await runEnemyTurnSequence(latestState, token);
+      return;
+    }
+
+    setIsBusy(false);
+  };
+
+  const handleCardClick = (card) => {
+    if (!isPlayerTurn || isBusy || !activeActor) return;
+    if (card.kind === 'ULTIMATE' && !card.ready) {
+      triggerBanner(`Ultimate ${activeActor.name.split(' ')[0]} baru ${activeActor.ultimateGauge}%!`);
+      playSfx('tab_switch');
+      return;
+    }
+    if (card.cost > 0 && battle.playerAe < card.cost) {
+      triggerBanner(`AE kurang! Butuh ${card.cost} AE (pakai Basic Attack untuk +1 AE).`);
+      playSfx('tab_switch');
+      return;
+    }
+
+    if (card.kind === 'SWAP') {
+      playSfx('tab_switch');
+      setSelectedCardKind(null);
+      setSwapMode((prev) => !prev);
+      return;
+    }
+
+    setSwapMode(false);
+    if (selectedCardKind === card.kind) {
+      if (card.targetRule === 'instant') {
+        executeCardPlay(card, null);
+      } else {
+        playSfx('tab_switch');
+        setSelectedCardKind(null);
+      }
+      return;
+    }
+
+    playSfx('card_pick');
+    setSelectedCardKind(card.kind);
+  };
+
+  const handleEnemyClick = (enemy) => {
+    if (!enemy?.alive || !isPlayerTurn || isBusy) return;
+    if (!selectedCard || selectedCard.targetRule !== 'enemy') {
+      triggerBanner('Pilih Basic Attack atau Skill dari kotak DECK dahulu.');
+      playSfx('tab_switch');
+      return;
+    }
+    executeCardPlay(selectedCard, enemy.uid);
+  };
+
+  const handleEndTurn = async () => {
+    if (!isPlayerTurn || isBusy) return;
+    playSfx('tab_switch');
+    setSelectedCardKind(null);
+    setSwapMode(false);
+    const token = ++runTokenRef.current;
+    await runEnemyTurnSequence(battleRef.current, token);
   };
 
   const handleRestart = () => {
@@ -480,8 +572,8 @@ export default function PersonaBattle({
     recordedMatchRef.current = false;
     setUltimateCutIn(null);
     setSetupSwapSlot(null);
-    setSelectedCardUid(null);
-    setHoveredCardUid(null);
+    setSelectedCardKind(null);
+    setSwapMode(false);
     setActingUid(null);
     setFocusDuel(null);
     setMeleeLungeUid(null);
@@ -536,8 +628,18 @@ export default function PersonaBattle({
     const isDimmedForDuel = Boolean(
       focusDuel && !isFocusAttacker && !isFocusTarget && unit.alive
     );
-    const isReadyCaster = Boolean(
-      !focusDuel && isPlayer && readyCaster && readyCaster.uid === unit.uid && unit.alive
+    const isSelectedActor = Boolean(
+      !focusDuel && isPlayerTurn && isPlayer && activeActor?.uid === unit.uid && unit.alive
+    );
+    const isSwapCandidate = Boolean(
+      isPlayer &&
+        swapMode &&
+        battle.oneMoreUid &&
+        unit.alive &&
+        unit.uid !== battle.oneMoreUid
+    );
+    const isDone = Boolean(
+      isPlayer && battle.phase === 'ACTIVE' && unit.alive && unit.hasActed && battle.oneMoreUid !== unit.uid
     );
     const isActing = actingUid === unit.uid && unit.alive;
     const isLunging = meleeLungeUid === unit.uid;
@@ -552,42 +654,45 @@ export default function PersonaBattle({
         : '-translate-x-12 sm:-translate-x-24 scale-105 z-30'
       : isFocusAttacker
         ? 'scale-[1.04] z-30'
-        : isReadyCaster
-          ? '-translate-y-2 z-20'
+        : isSelectedActor
+          ? '-translate-y-1.5 z-20'
           : '';
 
     return (
       <button
         key={unit.uid}
         type="button"
-        disabled={!unit.alive && !isSetup ? true : isPlayer && !isSetup}
+        disabled={!unit.alive}
         onClick={() => {
-          if (isSetup && isPlayer) {
-            handleSetupUnitTap(slotIdx);
-          } else if (!isPlayer) {
-            handleEnemyClick(unit);
-          }
+          if (isPlayer) handlePlayerUnitClick(unit);
+          else handleEnemyClick(unit);
         }}
         className={`relative flex w-24 aspect-[3/4] flex-col justify-between overflow-visible rounded-[2px] border p-1 text-left transition-all duration-150 sm:w-28 md:w-32 lg:w-36 lg:p-1.5 xl:w-40 [@media(max-height:800px)]:aspect-auto [@media(max-height:800px)]:h-[124px] [@media(max-height:660px)]:h-[96px] [@media(max-height:520px)]:h-[64px] [@media(max-height:520px)]:w-[74px] [@media(max-height:520px)]:p-0.5 ${lungeClass} ${
           isHit ? 'animate-unit-hit' : ''
-        } ${isDimmedForDuel ? 'opacity-45 brightness-75' : ''} ${
+        } ${
           !unit.alive
             ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface)]/45 opacity-35 grayscale'
-            : isFocusAttacker
-              ? 'border-[#0184FF] bg-[var(--bg-surface)] ring-2 ring-[#0184FF]'
-              : isFocusTarget
-                ? 'border-[#E05252] bg-[var(--bg-surface)] ring-2 ring-[#E05252]'
-                : isSwapSelected
-                  ? 'cursor-pointer border-[#0184FF] bg-[var(--bg-surface)] ring-2 ring-[#0184FF]'
-                  : isReadyCaster
-                    ? 'border-[#0184FF] bg-[var(--bg-surface)] ring-2 ring-[#0184FF]'
-                    : targetable
-                      ? 'cursor-pointer border-[#C76D6D] bg-[var(--bg-surface)] ring-2 ring-[#C76D6D]'
-                      : isActing
-                        ? 'border-[#C8A97E] bg-[var(--bg-surface)] ring-2 ring-[#C8A97E]'
-                        : isPlayer && isSetup
-                          ? 'cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[#0184FF]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/95'
+            : isDimmedForDuel
+              ? 'opacity-45 brightness-75 border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+              : isFocusAttacker
+                ? 'border-[#0184FF] bg-[var(--bg-surface)] ring-2 ring-[#0184FF]'
+                : isFocusTarget
+                  ? 'border-[#E05252] bg-[var(--bg-surface)] ring-2 ring-[#E05252]'
+                  : isSwapCandidate
+                    ? 'cursor-pointer border-[#6BA384] bg-[var(--bg-surface)] ring-2 ring-[#6BA384]'
+                    : isSwapSelected
+                      ? 'cursor-pointer border-[#0184FF] bg-[var(--bg-surface)] ring-2 ring-[#0184FF]'
+                      : isSelectedActor
+                        ? 'cursor-pointer border-[#0184FF] bg-[var(--bg-surface)] ring-2 ring-[#0184FF]'
+                        : targetable
+                          ? 'cursor-pointer border-[#C76D6D] bg-[var(--bg-surface)] ring-2 ring-[#C76D6D]'
+                          : isActing
+                            ? 'border-[#C8A97E] bg-[var(--bg-surface)] ring-2 ring-[#C8A97E]'
+                            : isDone
+                              ? 'opacity-60 border-[var(--border-subtle)] bg-[var(--bg-surface)]/85'
+                              : isPlayer
+                                ? 'cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[#0184FF]'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/95'
         } ${
           unit.alive
             ? isPlayer
@@ -598,14 +703,30 @@ export default function PersonaBattle({
       >
         {renderPopupStack(popups)}
 
-        {/* Badge SIAP di atas unit penyerang saat kartu di-hover/dipilih */}
-        {isReadyCaster && (
-          <span className="pointer-events-none absolute -top-2.5 left-1/2 z-30 -translate-x-1/2 rounded-[2px] bg-[#0184FF] px-2 py-0.5 font-display text-[9px] font-bold tracking-wider text-white shadow-sm">
-            SIAP
+        {/* Badge ACTIVE / 1 MORE! / DONE / OPER */}
+        {isSelectedActor && (
+          <span
+            className={`pointer-events-none absolute -top-2.5 left-1/2 z-30 -translate-x-1/2 rounded-[2px] px-2 py-0.5 font-display text-[8.5px] font-bold tracking-wider shadow-sm ${
+              battle.oneMoreUid === unit.uid
+                ? 'bg-[#C8A97E] text-[#111317]'
+                : 'bg-[#0184FF] text-white'
+            }`}
+          >
+            {battle.oneMoreUid === unit.uid ? '1 MORE!' : 'ACTIVE'}
+          </span>
+        )}
+        {isDone && !isSelectedActor && !isSwapCandidate && (
+          <span className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2 rounded-[2px] bg-[var(--bg-elevated)] px-1.5 py-0 font-display text-[8px] font-bold text-[var(--text-secondary)]">
+            DONE
+          </span>
+        )}
+        {isSwapCandidate && (
+          <span className="pointer-events-none absolute -top-2.5 left-1/2 z-30 -translate-x-1/2 rounded-[2px] bg-[#6BA384] px-1.5 py-0.5 font-display text-[8.5px] font-bold text-[#111317]">
+            SWAP +20%
           </span>
         )}
 
-        {/* Top Strip: Break Meter (Enemy) atau Melee/Ranged + Ult (Player) */}
+        {/* Top Strip */}
         {!isPlayer ? (
           <div className="flex shrink-0 items-center justify-between gap-1">
             {unit.isBroken && unit.alive ? (
@@ -638,7 +759,11 @@ export default function PersonaBattle({
             <span className="rounded-[2px] bg-[var(--bg-elevated)] px-1 py-0 text-[8px] font-bold uppercase text-[var(--text-secondary)] [@media(max-height:520px)]:text-[7px]">
               {unit.attackType}
             </span>
-            {ultPct >= 100 && unit.alive ? (
+            {unit.swapBuffPct > 0 && unit.alive ? (
+              <span className="rounded-[2px] bg-[#6BA384] px-1 py-0 text-[8px] font-bold text-[#111317]">
+                +{unit.swapBuffPct}%
+              </span>
+            ) : ultPct >= 100 && unit.alive ? (
               <span className="rounded-[2px] bg-[#C8A97E] px-1 py-0 text-[8px] font-bold text-[#111317]">
                 ULT
               </span>
@@ -718,7 +843,6 @@ export default function PersonaBattle({
     );
   };
 
-  // Formasi 5v5: 2 Depan [0, 1] + 3 Belakang [2, 3, 4]
   const playerFrontIndices = [0, 1].filter((i) => battle.playerUnits[i]);
   const playerBackIndices = [2, 3, 4].filter((i) => battle.playerUnits[i]);
   const enemyFrontIndices = [0, 1].filter((i) => battle.enemyUnits[i]);
@@ -751,10 +875,9 @@ export default function PersonaBattle({
       </svg>
 
       {/* ================================================================
-          1. HEADER ATAS DENGAN TAB TENGAH MENONJOL "RUSH BREAK"
+          1. HEADER ATAS: TURN STATUS (KIRI) | RUSH BREAK (TENGAH) | AE ORBS + UTIL (KANAN)
          ================================================================ */}
       <header className="relative z-20 flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 backdrop-blur-sm sm:h-10 sm:px-4 [@media(max-height:520px)]:h-8 [@media(max-height:520px)]:px-2">
-        {/* Kiri: Status Ronde & Giliran Tim */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <span className="rounded-[2px] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-bold tabular-nums">
             R{battle.round}
@@ -768,16 +891,12 @@ export default function PersonaBattle({
                   : 'bg-[#C76D6D] text-white'
             }`}
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isSetup ? 'bg-[#111317]' : 'bg-white'
-              }`}
-            />
+            <span className={`h-1.5 w-1.5 rounded-full ${isSetup ? 'bg-[#111317]' : 'bg-white'}`} />
             {isSetup ? 'SETUP 5v5' : isPlayerTurn ? 'GILIRAN KAMU' : 'GILIRAN MUSUH'}
           </span>
         </div>
 
-        {/* Tengah: Tab Menonjol RUSH BREAK */}
+        {/* Tab Menonjol RUSH BREAK */}
         <div className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2">
           <div className="flex items-center gap-1.5 rounded-b-[4px] border border-t-0 border-[#C8A97E]/50 bg-[var(--bg-elevated)] px-4 py-1 shadow-sm [@media(max-height:520px)]:px-3 [@media(max-height:520px)]:py-0.5">
             <Zap className="h-3 w-3 text-[#C8A97E]" />
@@ -787,11 +906,27 @@ export default function PersonaBattle({
           </div>
         </div>
 
-        {/* Kanan: AP, Deck, Codex, Log, Sound, Exit */}
+        {/* Kanan: Team AE Bar + Orbs + Codex, Log, Mute, Exit */}
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="hidden rounded-[2px] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--text-secondary)] sm:inline">
-            Deck {battle.drawPile.length}
-          </span>
+          <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10.5px] font-bold tabular-nums">
+            <Zap className="h-3 w-3 text-[#0184FF]" />
+            <span>
+              {battle.playerAe}/{battle.maxAe} AE
+            </span>
+            <span className="hidden items-center gap-0.5 sm:inline-flex">
+              {Array.from({ length: battle.maxAe }).map((_, idx) => (
+                <span
+                  key={`hdr-ae-${idx}`}
+                  className={`h-2 w-2 rounded-full border ${
+                    idx < battle.playerAe
+                      ? 'border-[#0184FF] bg-[#0184FF]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                  }`}
+                />
+              ))}
+            </span>
+          </div>
+
           {onOpenGuide && (
             <button
               type="button"
@@ -842,7 +977,7 @@ export default function PersonaBattle({
       </header>
 
       {/* ================================================================
-          2. ARENA 2D SIDE-VIEW 5v5 (3 BELAKANG + 2 DEPAN PER KUBU)
+          2. ARENA 2D SIDE-VIEW 5v5
          ================================================================ */}
       <main className="relative z-10 flex min-h-0 flex-1 items-center justify-between gap-2 px-3 py-1 sm:px-6 lg:px-10 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-0.5">
         {/* Banner Notice di Atas Tengah */}
@@ -851,15 +986,29 @@ export default function PersonaBattle({
             <div className="rounded-[2px] bg-[#C8A97E] px-3 py-0.5 font-display text-[11px] font-bold text-[#111317] shadow-md">
               {bannerFlash}
             </div>
+          ) : swapMode ? (
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-[2px] bg-[#6BA384] px-3 py-0.5 font-display text-[11px] font-bold text-[#111317] shadow-sm">
+              <Repeat className="h-3 w-3" />
+              <span>Ketuk rekan tim di kiri untuk oper 1 MORE! (+20% DMG/SHD)</span>
+              <button
+                type="button"
+                onClick={() => setSwapMode(false)}
+                className="cursor-pointer rounded-[2px] bg-black/15 px-1.5 py-0 text-[10px]"
+              >
+                Batal
+              </button>
+            </div>
           ) : needsEnemyTarget ? (
             <div className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#C76D6D] px-3 py-0.5 font-display text-[11px] font-bold text-white shadow-sm">
               <Crosshair className="h-3 w-3" />
-              <span>Tap musuh di kanan untuk {selectedCard?.name}</span>
+              <span>
+                {activeActor?.name.split(' ')[0]} · Tap musuh di kanan untuk {selectedCard?.name}
+              </span>
             </div>
           ) : null}
         </div>
 
-        {/* SISI KIRI (TIM PEMAIN 5 UNIT: 3 BELAKANG KIRI + 2 DEPAN AGAK MAJU) */}
+        {/* SISI KIRI (TIM PEMAIN: 3 BELAKANG KIRI + 2 DEPAN) */}
         <section className="flex items-center gap-2.5 sm:gap-4 lg:gap-6 [@media(max-height:520px)]:gap-1.5">
           <div className="flex flex-col items-center gap-1 [@media(max-height:520px)]:gap-0.5">
             <span className="text-[9.5px] font-semibold text-[var(--text-secondary)]">
@@ -873,9 +1022,7 @@ export default function PersonaBattle({
           </div>
 
           <div className="flex flex-col items-center gap-1 [@media(max-height:520px)]:gap-0.5">
-            <span className="text-[9.5px] font-bold text-[#0184FF]">
-              Depan (2)
-            </span>
+            <span className="text-[9.5px] font-bold text-[#0184FF]">Depan (2)</span>
             <div className="flex flex-col gap-2 lg:gap-3 [@media(max-height:520px)]:gap-1.5">
               {playerFrontIndices.map((slotIdx) =>
                 renderSideUnitCard(battle.playerUnits[slotIdx], 'player', slotIdx)
@@ -884,7 +1031,7 @@ export default function PersonaBattle({
           </div>
         </section>
 
-        {/* TENGAH: INFO SETUP FORMASI RINGKAS (Tanpa duplikasi tombol MULAI DUEL) */}
+        {/* TENGAH: INFO SETUP FORMASI RINGKAS */}
         <section className="flex min-w-0 flex-1 flex-col items-center justify-center px-2">
           {isSetup && (
             <div className="pointer-events-none flex max-w-[250px] flex-col items-center gap-1.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 p-3 text-center shadow-md [@media(max-height:520px)]:gap-1 [@media(max-height:520px)]:p-2">
@@ -893,19 +1040,17 @@ export default function PersonaBattle({
                 <span>Setup Formasi 5v5</span>
               </div>
               <p className="text-[10.5px] leading-snug text-[var(--text-secondary)] [@media(max-height:520px)]:text-[9.5px]">
-                Tap 2 unit di kiri untuk tukar posisi Baris Depan (2) &amp; Belakang (3), lalu tekan{' '}
+                Tap 2 unit di kiri untuk tukar posisi Depan (2) &amp; Belakang (3), lalu tekan{' '}
                 <strong className="text-[var(--text-primary)]">MULAI DUEL</strong> di kanan bawah.
               </p>
             </div>
           )}
         </section>
 
-        {/* SISI KANAN (TIM MUSUH 5 UNIT: 2 DEPAN AGAK MAJU + 3 BELAKANG KANAN) */}
+        {/* SISI KANAN (TIM MUSUH: 2 DEPAN + 3 BELAKANG) */}
         <section className="flex items-center gap-2.5 sm:gap-4 lg:gap-6 [@media(max-height:520px)]:gap-1.5">
           <div className="flex flex-col items-center gap-1 [@media(max-height:520px)]:gap-0.5">
-            <span className="text-[9.5px] font-bold text-[#C76D6D]">
-              Depan (2)
-            </span>
+            <span className="text-[9.5px] font-bold text-[#C76D6D]">Depan (2)</span>
             <div className="flex flex-col gap-2 lg:gap-3 [@media(max-height:520px)]:gap-1.5">
               {enemyFrontIndices.map((slotIdx) =>
                 renderSideUnitCard(battle.enemyUnits[slotIdx], 'enemy', slotIdx)
@@ -961,10 +1106,10 @@ export default function PersonaBattle({
       </main>
 
       {/* ================================================================
-          3. BAR BAWAH + MINI ACTION FEED + KOTAK TIMBUL "DECK" + END TURN
+          3. BAR BAWAH + MINI ACTION FEED + KOTAK TIMBUL BESAR "DECK" (3–4 KARTU KARAKTER)
          ================================================================ */}
       <footer className="relative z-20 flex shrink-0 items-end justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 pb-2 pt-1.5 sm:px-5 sm:pb-2.5 [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1">
-        {/* Mini Action Feed (1 Baris Transparan Tepat di Atas Kotak DECK) */}
+        {/* Mini Action Feed 1 Baris */}
         <div className="pointer-events-none absolute -top-[86px] left-1/2 z-30 flex w-[92%] max-w-[660px] -translate-x-1/2 justify-center [@media(max-height:460px)]:-top-[64px]">
           <div className="truncate rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-3 py-1 text-[11px] font-medium text-[var(--text-primary)] backdrop-blur-sm [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:text-[9.5px]">
             {actionFeed}
@@ -975,7 +1120,7 @@ export default function PersonaBattle({
         {instantReadyToConfirm && selectedCard && (
           <div className="pointer-events-auto absolute -top-[122px] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 shadow-lg [@media(max-height:460px)]:-top-[94px]">
             <span className="text-[11px] font-semibold">
-              Aktifkan <strong>{selectedCard.name}</strong>?
+              {activeActor?.name.split(' ')[0]} · Aktifkan <strong>{selectedCard.name}</strong>?
             </span>
             <button
               type="button"
@@ -987,7 +1132,7 @@ export default function PersonaBattle({
             </button>
             <button
               type="button"
-              onClick={() => setSelectedCardUid(null)}
+              onClick={() => setSelectedCardKind(null)}
               className="cursor-pointer rounded-[2px] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]"
             >
               Batal
@@ -995,88 +1140,87 @@ export default function PersonaBattle({
           </div>
         )}
 
-        {/* Info Ringkas Kiri (Desktop Lebar) */}
-        <div className="hidden min-w-[132px] flex-col gap-0.5 xl:flex">
+        {/* Info Unit Aktif Kiri (Desktop Lebar) */}
+        <div className="hidden min-w-[140px] flex-col gap-0.5 xl:flex">
           <span className="text-[11.5px] font-bold text-[var(--text-primary)]">
-            {isSetup ? 'Formasi 5v5' : 'Rush Break Deck'}
+            {isSetup
+              ? 'Formasi 5v5'
+              : activeActor
+                ? `Unit: ${activeActor.name.split(' ')[0]}`
+                : 'Semua Unit Selesai'}
           </span>
           <span className="text-[10.5px] text-[var(--text-secondary)]">
             {isSetup
-              ? '3 Belakang · 2 Depan'
-              : needsEnemyTarget
-                ? 'Tap musuh di kanan.'
-                : `Sisa Deck: ${battle.drawPile.length} kartu`}
+              ? '2 Depan · 3 Belakang'
+              : isOneMoreForActor
+                ? '1 MORE! Pilih aksi / Swap'
+                : 'Klik unit belum DONE untuk ganti'}
           </span>
         </div>
 
-        {/* Tengah: KOTAK TIMBUL BESAR "DECK" (Meja Kartu Fisik Terpisah dari Lantai Arena) */}
+        {/* Tengah: KOTAK TIMBUL BESAR "DECK" DENGAN 3 KARTU KHUSUS KARAKTER (+ SWAP CARD SAAT 1 MORE!) */}
         <div className="relative z-20 -mt-10 flex h-[155px] w-[65%] min-w-0 max-w-[780px] shrink-0 flex-col items-center justify-center rounded-t-[4px] border border-[#5B8FB9]/55 bg-[var(--bg-surface)] px-3 pb-2 pt-3 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] md:w-[48%] md:min-w-[460px] lg:h-[180px] lg:px-4 [@media(max-height:460px)]:-mt-5 [@media(max-height:460px)]:h-[126px] [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1.5">
           {/* Tab Label DECK */}
           <div className="absolute -top-3.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-[2px] border border-[#5B8FB9]/50 bg-[var(--bg-elevated)] px-3.5 py-0.5 shadow-sm">
             <span className="font-display text-[10.5px] font-bold tracking-widest text-[var(--text-primary)]">
-              DECK
-            </span>
-            <span className="text-[10px] font-bold tabular-nums text-[#0184FF]">
-              {battle.hand.length}
+              {activeActor && !isSetup
+                ? `DECK · ${activeActor.name.split(' ')[0].toUpperCase()}`
+                : 'DECK'}
             </span>
           </div>
 
           {isSetup ? (
             <div className="flex w-full items-center justify-center gap-2.5 overflow-visible">
-              {battle.hand.map((card, idx) => (
+              {(activeActor ? buildCharacterDeckCards(activeActor, false) : []).map((card, idx) => (
                 <div
-                  key={`setup-preview-${card.uid}`}
-                  style={{
-                    transform: `rotate(${(idx - (battle.hand.length - 1) / 2) * 2.5}deg)`,
-                  }}
-                  className="flex h-[120px] w-[92px] shrink-0 flex-col justify-between rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 opacity-85 lg:h-[144px] lg:w-[112px] [@media(max-height:460px)]:h-[94px] [@media(max-height:460px)]:w-[76px] [@media(max-height:460px)]:p-1.5"
+                  key={`setup-preview-${card.kind}`}
+                  style={{ transform: `rotate(${(idx - 1) * 2.5}deg)` }}
+                  className="flex h-[120px] w-[96px] shrink-0 flex-col justify-between rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2 opacity-85 lg:h-[144px] lg:w-[116px] [@media(max-height:460px)]:h-[94px] [@media(max-height:460px)]:w-[78px] [@media(max-height:460px)]:p-1.5"
                 >
                   <div className="flex items-center justify-between">
                     <span className="rounded-[2px] bg-[#0184FF] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-white">
-                      {card.cost}
+                      {card.cost} AE
                     </span>
                     <span className="text-[8px] font-bold tracking-wider text-[var(--text-secondary)]">
-                      READY
+                      {card.kind}
                     </span>
                   </div>
-                  <div className="my-auto text-center">
-                    <Layers className="mx-auto mb-1 h-4 w-4 text-[#5B8FB9]" />
-                    <p className="font-display text-[10.5px] font-bold leading-tight text-[var(--text-primary)] lg:text-[11.5px]">
-                      {card.name}
-                    </p>
-                  </div>
-                  <p className="text-center text-[8.5px] text-[var(--text-secondary)]">
-                    R1 Hand Slot
+                  <p className="font-display text-[10.5px] font-bold leading-tight text-[var(--text-primary)] lg:text-[11.5px]">
+                    {card.name}
+                  </p>
+                  <p className="text-[8.5px] leading-tight text-[var(--text-secondary)]">
+                    {card.shortEffect}
                   </p>
                 </div>
               ))}
             </div>
+          ) : !activeActor ? (
+            <div className="flex items-center justify-center text-[12px] font-semibold text-[var(--text-secondary)]">
+              Semua unit tim telah selesai beraksi — Giliran Musuh!
+            </div>
           ) : (
-            <div className="flex w-full items-end justify-center overflow-visible">
-              {battle.hand.map((card, idx) => {
-                const meta = CARD_VISUAL_META[card.category] || CARD_VISUAL_META.attack;
+            <div className="flex w-full items-end justify-center gap-2 overflow-visible sm:gap-2.5">
+              {actorDeck.map((card, idx) => {
+                const meta = getCardVisualMeta(card, activeActor);
                 const IconComp = meta.icon;
-                const cardActor = resolveRushCardActor(battle, card);
-                const isSelected = selectedCardUid === card.uid;
-                const affordable =
-                  isPlayerTurn && !isBusy && (card.isUltimate || battle.playerAp >= card.cost);
-                const total = battle.hand.length;
+                const isSelected =
+                  selectedCardKind === card.kind || (card.kind === 'SWAP' && swapMode);
+                const ultReady = card.kind !== 'ULTIMATE' || card.ready;
+                const aeEnough = card.cost <= 0 || battle.playerAe >= card.cost;
+                const usable = isPlayerTurn && !isBusy && ultReady && aeEnough;
+                const total = actorDeck.length;
                 const mid = (total - 1) / 2;
                 const offset = idx - mid;
-                const rotateDeg = total > 1 ? offset * 2.1 : 0;
-                const liftY = total > 1 ? Math.abs(offset) * 2.2 : 0;
+                const rotateDeg = total > 1 ? offset * 2.0 : 0;
+                const liftY = total > 1 ? Math.abs(offset) * 2.0 : 0;
 
                 return (
                   <button
                     key={card.uid}
                     type="button"
-                    disabled={!affordable}
+                    disabled={!usable}
                     onMouseEnter={() => {
-                      if (affordable) playMenuHover();
-                      setHoveredCardUid(card.uid);
-                    }}
-                    onMouseLeave={() => {
-                      setHoveredCardUid((curr) => (curr === card.uid ? null : curr));
+                      if (usable) playMenuHover();
                     }}
                     onClick={() => handleCardClick(card)}
                     style={{
@@ -1084,30 +1228,36 @@ export default function PersonaBattle({
                         ? 'translate3d(0, -14px, 0) scale(1.06)'
                         : `translate3d(0, ${liftY}px, 0) rotate(${rotateDeg}deg)`,
                     }}
-                    className={`relative -ml-1.5 flex h-[135px] w-[105px] shrink-0 flex-col justify-between rounded-[2px] border p-2 text-left transition-all duration-150 first:ml-0 lg:h-[155px] lg:w-[125px] lg:p-2.5 [@media(max-height:460px)]:-ml-1 [@media(max-height:460px)]:h-[104px] [@media(max-height:460px)]:w-[86px] [@media(max-height:460px)]:p-1.5 ${
-                      card.isUltimate
+                    className={`relative flex h-[135px] w-[105px] shrink-0 flex-col justify-between rounded-[2px] border p-2 text-left transition-all duration-150 lg:h-[155px] lg:w-[125px] lg:p-2.5 [@media(max-height:460px)]:h-[104px] [@media(max-height:460px)]:w-[86px] [@media(max-height:460px)]:p-1.5 ${
+                      card.kind === 'ULTIMATE' && card.ready
                         ? 'border-[#C8A97E] bg-[#C8A97E]/15'
-                        : 'bg-[var(--bg-canvas)] ' + meta.accentBorder
+                        : card.kind === 'SWAP'
+                          ? 'border-[#6BA384] bg-[#6BA384]/15'
+                          : 'bg-[var(--bg-canvas)] ' + meta.accentBorder
                     } ${
                       isSelected
                         ? 'z-30 ring-2 ring-[#0184FF]'
-                        : affordable
+                        : usable
                           ? 'cursor-pointer hover:z-20 hover:-translate-y-2'
                           : 'cursor-not-allowed opacity-45'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span
-                        className={`inline-flex h-4 min-w-[20px] items-center justify-center rounded-[2px] px-1 text-[10px] font-bold tabular-nums lg:text-[11px] ${
-                          card.isUltimate
-                            ? 'bg-[#C8A97E] text-[#111317]'
-                            : 'bg-[#0184FF] text-white'
+                        className={`inline-flex h-4 min-w-[26px] items-center justify-center rounded-[2px] px-1 text-[9.5px] font-bold tabular-nums lg:text-[10.5px] ${
+                          card.kind === 'BASIC'
+                            ? 'bg-[#6BA384] text-[#111317]'
+                            : card.kind === 'SWAP'
+                              ? 'bg-[#6BA384] text-[#111317]'
+                              : card.kind === 'ULTIMATE'
+                                ? 'bg-[#C8A97E] text-[#111317]'
+                                : 'bg-[#0184FF] text-white'
                         }`}
                       >
-                        {card.cost}
+                        {card.kind === 'BASIC' ? '+1 AE' : `${card.cost} AE`}
                       </span>
                       <span
-                        className={`rounded-[2px] border px-1 py-0 text-[8px] font-bold leading-tight ${meta.badgeBg}`}
+                        className={`rounded-[2px] border px-1 py-0 text-[7.5px] font-bold leading-tight ${meta.badgeBg}`}
                       >
                         {meta.tagText}
                       </span>
@@ -1116,7 +1266,7 @@ export default function PersonaBattle({
                     <div className="my-0.5 flex items-center gap-1">
                       <IconComp
                         className={`h-3.5 w-3.5 shrink-0 [@media(max-height:460px)]:h-3 [@media(max-height:460px)]:w-3 ${
-                          card.isUltimate ? 'text-[#C8A97E]' : 'text-[var(--text-primary)]'
+                          card.kind === 'ULTIMATE' ? 'text-[#C8A97E]' : 'text-[var(--text-primary)]'
                         }`}
                       />
                       <span className="truncate font-display text-[11px] font-bold leading-tight text-[var(--text-primary)] lg:text-[12px] [@media(max-height:460px)]:text-[9.5px]">
@@ -1128,23 +1278,21 @@ export default function PersonaBattle({
                       {card.shortEffect}
                     </p>
 
-                    {/* Mini Owner Reference Strip (Unit Penyerang) */}
-                    {cardActor && (
-                      <div className="mt-1 flex items-center gap-1 border-t border-[var(--border-subtle)] pt-1">
-                        <div className="h-4 w-4 shrink-0 overflow-hidden rounded-[2px] bg-[var(--bg-elevated)]">
-                          <CharacterArt
-                            src={cardActor.portrait}
-                            fallbackSrc={cardActor.fallbackPortrait}
-                            alt={cardActor.name}
-                            name={cardActor.name}
-                            className="h-full w-full object-cover object-top"
-                          />
-                        </div>
-                        <span className="truncate text-[9px] font-semibold text-[#0184FF]">
-                          {cardActor.name.split(' ')[0]}
-                        </span>
+                    {/* Mini Owner Strip */}
+                    <div className="mt-1 flex items-center gap-1 border-t border-[var(--border-subtle)] pt-1">
+                      <div className="h-4 w-4 shrink-0 overflow-hidden rounded-[2px] bg-[var(--bg-elevated)]">
+                        <CharacterArt
+                          src={activeActor.portrait}
+                          fallbackSrc={activeActor.fallbackPortrait}
+                          alt={activeActor.name}
+                          name={activeActor.name}
+                          className="h-full w-full object-cover object-top"
+                        />
                       </div>
-                    )}
+                      <span className="truncate text-[9px] font-semibold text-[#0184FF]">
+                        {activeActor.name.split(' ')[0]}
+                      </span>
+                    </div>
                   </button>
                 );
               })}
@@ -1152,27 +1300,25 @@ export default function PersonaBattle({
           )}
         </div>
 
-        {/* Pojok Kanan Bawah: Indikator Sisa AP + END TURN Tegas */}
+        {/* Pojok Kanan Bawah: Indikator AE + Tombol Tegas END TURN / MULAI DUEL */}
         <div className="flex shrink-0 items-center gap-2">
           {!isSetup && (
             <div className="flex flex-col items-end gap-1 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1">
               <div className="flex items-center gap-1 text-[11px] font-bold tabular-nums [@media(max-height:520px)]:text-[10px]">
-                <Zap className="h-3.5 w-3.5 text-[#C8A97E]" />
+                <Zap className="h-3.5 w-3.5 text-[#0184FF]" />
                 <span>
-                  {battle.playerAp}/{battle.roundMaxAp} AP
+                  {battle.playerAe}/{battle.maxAe} AE
                 </span>
               </div>
               <div className="flex items-center gap-0.5">
-                {Array.from({ length: Math.max(battle.roundMaxAp, battle.playerAp) }).map(
-                  (_, i) => (
-                    <span
-                      key={`dock-ap-${i}`}
-                      className={`h-1.5 w-2.5 rounded-[1px] ${
-                        i < battle.playerAp ? 'bg-[#0184FF]' : 'bg-[var(--border-subtle)]'
-                      }`}
-                    />
-                  )
-                )}
+                {Array.from({ length: battle.maxAe }).map((_, i) => (
+                  <span
+                    key={`dock-ae-${i}`}
+                    className={`h-1.5 w-2 rounded-full ${
+                      i < battle.playerAe ? 'bg-[#0184FF]' : 'bg-[var(--border-subtle)]'
+                    }`}
+                  />
+                ))}
               </div>
             </div>
           )}
