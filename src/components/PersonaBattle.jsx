@@ -945,7 +945,15 @@ export default function PersonaBattle({
     if (!unit) return null;
     const isPlayer = side === 'player';
     const hpPct = Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100));
+    const shieldPct = Math.max(
+      0,
+      Math.min(100, Math.round(((unit.shield || 0) / Math.max(1, unit.maxHp)) * 100))
+    );
     const ultPct = Math.max(0, Math.min(100, unit.ultimateGauge || 0));
+    const hpColorClass =
+      hpPct > 55 ? 'bg-[#6BA384]' : hpPct > 25 ? 'bg-[#D9A441]' : 'bg-[#E05252]';
+    const hpTextClass =
+      hpPct > 55 ? 'text-[#6BA384]' : hpPct > 25 ? 'text-[#D9A441]' : 'text-[#E57373]';
     const isFocusAttacker = Boolean(focusDuel && focusDuel.attackerUid === unit.uid);
     const isFocusTarget = Boolean(
       focusDuel && Array.isArray(focusDuel.targetUids) && focusDuel.targetUids.includes(unit.uid)
@@ -984,6 +992,7 @@ export default function PersonaBattle({
           : '';
 
     const isBackline = slotIdx >= 2;
+    const totalBreakPips = Math.max(1, unit.maxBreakPips || 4);
 
     return (
       <button
@@ -994,11 +1003,13 @@ export default function PersonaBattle({
           if (isPlayer) handlePlayerUnitClick(unit);
           else handleEnemyClick(unit);
         }}
-        className={`relative flex w-24 aspect-[3/4] flex-col justify-between overflow-visible rounded-[2px] border p-1 text-left transition-all duration-150 sm:w-28 md:w-32 lg:w-36 lg:p-1.5 xl:w-40 [@media(max-height:800px)]:aspect-auto [@media(max-height:800px)]:h-[118px] [@media(max-height:660px)]:h-[86px] ${
+        className={`relative flex overflow-visible rounded-[2px] border p-1 text-left transition-all duration-150 ${
+          isPlayer ? 'flex-row' : 'flex-row-reverse'
+        } w-28 h-[112px] sm:w-32 sm:h-[124px] md:w-36 md:h-[136px] lg:w-40 lg:h-[146px] lg:p-1.5 xl:w-44 xl:h-[158px] [@media(min-height:661px)_and_(max-height:800px)]:w-32 [@media(min-height:661px)_and_(max-height:800px)]:h-[116px] [@media(min-height:521px)_and_(max-height:660px)]:w-28 [@media(min-height:521px)_and_(max-height:660px)]:h-[90px] ${
           isBackline
-            ? '[@media(max-height:520px)]:h-[56px] [@media(max-height:520px)]:w-[66px] [@media(max-height:520px)]:p-0.5'
-            : '[@media(max-height:520px)]:h-[68px] [@media(max-height:520px)]:w-[74px] [@media(max-height:520px)]:p-0.5'
-        } ${lungeClass} ${
+            ? '[@media(max-height:520px)]:h-[72px] [@media(max-height:520px)]:w-[86px] [@media(max-height:520px)]:p-0.5'
+            : '[@media(max-height:520px)]:h-[84px] [@media(max-height:520px)]:w-[92px] [@media(max-height:520px)]:p-0.5'
+        } gap-1 [@media(max-height:520px)]:gap-0.5 ${lungeClass} ${
           isHit ? 'animate-unit-hit' : ''
         } ${
           !unit.alive
@@ -1024,26 +1035,20 @@ export default function PersonaBattle({
                               : unit.breakPips === 1 && unit.alive
                                 ? `${isDone ? 'opacity-75' : ''} ${
                                     isPlayer ? 'cursor-pointer ' : ''
-                                  }border-[#E05252] bg-[var(--bg-surface)] ring-1 ring-[#E05252]/80`
+                                  }border-[#F97316] bg-[var(--bg-surface)] ring-1 ring-[#F97316]/85`
                                 : isDone
                                   ? 'opacity-60 border-[var(--border-subtle)] bg-[var(--bg-surface)]/85'
                                   : isPlayer
                                     ? 'cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[#0184FF]'
                                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/95'
-        } ${
-          unit.alive
-            ? isPlayer
-              ? 'border-r-2 border-r-[#0184FF]'
-              : 'border-l-2 border-l-[#C76D6D]'
-            : ''
         }`}
       >
         {renderPopupStack(popups)}
 
-        {/* Badge ACTIVE / 1 MORE! / DONE / OPER */}
+        {/* Badge ACTIVE / 1 MORE! / SWAP / BREAK! / DANGER / DONE */}
         {isSelectedActor && (
           <span
-            className={`pointer-events-none absolute -top-2.5 left-1/2 z-30 -translate-x-1/2 rounded-[2px] px-2 py-0.5 font-display text-[8.5px] font-bold tracking-wider shadow-sm ${
+            className={`pointer-events-none absolute -top-2 left-1/2 z-30 -translate-x-1/2 rounded-[2px] px-1.5 py-0 font-display text-[8px] font-bold tracking-wider shadow-sm [@media(max-height:520px)]:text-[7px] ${
               battle.oneMoreUid === unit.uid
                 ? 'bg-[#C8A97E] text-[#111317]'
                 : 'bg-[#0184FF] text-white'
@@ -1052,72 +1057,29 @@ export default function PersonaBattle({
             {battle.oneMoreUid === unit.uid ? '1 MORE!' : 'ACTIVE'}
           </span>
         )}
-        {isDone && !isSelectedActor && !isSwapCandidate && (
-          <span className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2 rounded-[2px] bg-[var(--bg-elevated)] px-1.5 py-0 font-display text-[8px] font-bold text-[var(--text-secondary)]">
-            DONE
-          </span>
-        )}
-        {isSwapCandidate && (
-          <span className="pointer-events-none absolute -top-2.5 left-1/2 z-30 -translate-x-1/2 rounded-[2px] bg-[#6BA384] px-1.5 py-0.5 font-display text-[8.5px] font-bold text-[#111317]">
+        {!isSelectedActor && isSwapCandidate && (
+          <span className="pointer-events-none absolute -top-2 left-1/2 z-30 -translate-x-1/2 rounded-[2px] bg-[#6BA384] px-1.5 py-0 font-display text-[8px] font-bold text-[#111317] [@media(max-height:520px)]:text-[7px]">
             SWAP +20%
           </span>
         )}
+        {!isSelectedActor && !isSwapCandidate && unit.alive && unit.isBroken && (
+          <span className="pointer-events-none absolute -top-2 left-1/2 z-30 -translate-x-1/2 rounded-[2px] bg-[#C8A97E] px-1.5 py-0 font-display text-[8px] font-bold tracking-wide text-[#111317] [@media(max-height:520px)]:text-[7px]">
+            BREAK!
+          </span>
+        )}
+        {!isSelectedActor && !isSwapCandidate && unit.alive && !unit.isBroken && unit.breakPips === 1 && (
+          <span className="pointer-events-none absolute -top-2 left-1/2 z-30 -translate-x-1/2 rounded-[2px] bg-[#991B1B] px-1.5 py-0 font-display text-[8px] font-bold tracking-wide text-white [@media(max-height:520px)]:text-[7px]">
+            DANGER
+          </span>
+        )}
+        {isDone && !isSelectedActor && !isSwapCandidate && !unit.isBroken && unit.breakPips !== 1 && (
+          <span className="pointer-events-none absolute -top-2 left-1/2 z-20 -translate-x-1/2 rounded-[2px] bg-[var(--bg-elevated)] px-1.5 py-0 font-display text-[7.5px] font-bold text-[var(--text-secondary)] [@media(max-height:520px)]:text-[6.5px]">
+            DONE
+          </span>
+        )}
 
-        {/* Top Strip — Break Pip Simetris (Tim Pemain & Tim Musuh) */}
-        <div className="flex h-[16px] shrink-0 items-center justify-between gap-1 sm:h-[18px] [@media(max-height:520px)]:h-[13px] [@media(max-height:520px)]:gap-0.5">
-          {!unit.alive ? (
-            <span className="w-full rounded-[2px] bg-[var(--bg-elevated)] px-1 py-0 text-center font-display text-[8px] font-bold tracking-wider text-[var(--text-secondary)] [@media(max-height:520px)]:text-[7px]">
-              KO
-            </span>
-          ) : unit.isBroken ? (
-            <span className="w-full rounded-[2px] border border-[#991B1B]/60 bg-[#C8A97E] px-1 py-0 text-center font-display text-[8.5px] font-bold tracking-wide text-[#111317] [@media(max-height:520px)]:text-[7px]">
-              BREAK! +40%
-            </span>
-          ) : (
-            <>
-              <div className="flex min-w-0 flex-1 items-center gap-0.5">
-                {Array.from({ length: Math.max(1, unit.maxBreakPips || 4) }).map((_, idx) => {
-                  const filled = idx < unit.breakPips;
-                  const isDanger = unit.breakPips === 1;
-                  const isWarn = unit.breakPips === 2;
-                  return (
-                    <span
-                      key={`brk-${unit.uid}-${idx}`}
-                      className={`h-1.5 flex-1 max-w-[10px] rounded-[1px] border transition-colors sm:h-2 [@media(max-height:520px)]:h-1 ${
-                        filled
-                          ? isDanger
-                            ? 'border-[#E05252] bg-[#E05252]'
-                            : isWarn
-                              ? 'border-[#C8A97E] bg-[#C8A97E]'
-                              : isPlayer
-                                ? 'border-[#5B8FB9] bg-[#ECEEF2]'
-                                : 'border-[#ECEEF2]/85 bg-[#ECEEF2]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] opacity-35'
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-              {unit.breakPips === 1 ? (
-                <span className="inline-flex shrink-0 items-center rounded-[2px] bg-[#991B1B] px-1 py-0 font-display text-[8px] font-bold tracking-wide text-white [@media(max-height:520px)]:px-0.5 [@media(max-height:520px)]:text-[6.5px]">
-                  DANGER
-                </span>
-              ) : (
-                <span
-                  className={`inline-flex shrink-0 items-center gap-0.5 font-display text-[9.5px] font-bold tabular-nums [@media(max-height:520px)]:text-[7.5px] ${
-                    unit.breakPips === 2 ? 'text-[#C8A97E]' : 'text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Shield className="h-2.5 w-2.5 [@media(max-height:520px)]:h-2 [@media(max-height:520px)]:w-2" />
-                  {unit.breakPips}
-                </span>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Portrait */}
-        <div className="relative my-0.5 min-h-0 flex-1 overflow-hidden rounded-[2px] bg-[var(--bg-canvas)]">
+        {/* Kolom Potret + Nama & HP Singkat di Sudut Bawah */}
+        <div className="relative h-full min-w-0 flex-1 overflow-hidden rounded-[2px] bg-[var(--bg-canvas)]">
           <CharacterArt
             src={unit.portrait}
             fallbackSrc={unit.fallbackPortrait}
@@ -1131,69 +1093,114 @@ export default function PersonaBattle({
 
           {unit.stunned && unit.alive && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50">
-              <span className="-rotate-6 rounded-[2px] bg-[#C8A97E] px-1.5 py-0.5 font-display text-[9px] font-bold text-[#111317]">
-                STUNNED
+              <span className="-rotate-6 rounded-[2px] bg-[#C8A97E] px-1.5 py-0.5 font-display text-[8.5px] font-bold text-[#111317] [@media(max-height:520px)]:text-[7px]">
+                BREAK · STUN
               </span>
             </div>
           )}
 
+          {/* Badge Ult % / Swap (Tim Pemain) atau SERANG (Musuh Targetable) di sudut atas luar */}
+          {isPlayer && unit.alive && (
+            unit.swapBuffPct > 0 ? (
+              <span className="pointer-events-none absolute left-0.5 top-0.5 rounded-[2px] bg-[#6BA384] px-1 py-0 text-[7.5px] font-bold tabular-nums text-[#111317] [@media(max-height:520px)]:text-[6.5px]">
+                +{unit.swapBuffPct}%
+              </span>
+            ) : ultPct >= 100 ? (
+              <span className="pointer-events-none absolute left-0.5 top-0.5 rounded-[2px] bg-[#C8A97E] px-1 py-0 text-[7.5px] font-bold text-[#111317] [@media(max-height:520px)]:text-[6.5px]">
+                ULT
+              </span>
+            ) : (
+              <span className="pointer-events-none absolute left-0.5 top-0.5 rounded-[2px] bg-[#111317]/85 px-1 py-0 text-[7.5px] font-bold tabular-nums text-[#8AB4E8] [@media(max-height:520px)]:text-[6.5px]">
+                {ultPct}%
+              </span>
+            )
+          )}
+
           {targetable && (
-            <span className="pointer-events-none absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-[2px] bg-[#C76D6D] px-1 py-0 text-[8px] font-bold text-white [@media(max-height:520px)]:text-[6.5px]">
+            <span className="pointer-events-none absolute right-0.5 top-0.5 inline-flex items-center gap-0.5 rounded-[2px] bg-[#C76D6D] px-1 py-0 text-[7.5px] font-bold text-white [@media(max-height:520px)]:text-[6.5px]">
               <Crosshair className="h-2.5 w-2.5 [@media(max-height:520px)]:h-2 [@media(max-height:520px)]:w-2" />
               SERANG
             </span>
           )}
 
           {unit.shield > 0 && unit.alive && (
-            <span className="pointer-events-none absolute bottom-0.5 left-0.5 rounded-[1px] bg-[#181B21]/90 px-1 py-0 text-[8px] font-bold tabular-nums text-[#5B8FB9] [@media(max-height:520px)]:text-[6.5px]">
-              +{unit.shield} SHD
+            <span className="pointer-events-none absolute bottom-[17px] left-0.5 rounded-[1px] bg-[#111317]/90 px-1 py-0 text-[7.5px] font-bold tabular-nums text-[#38BDF8] sm:bottom-[19px] [@media(max-height:520px)]:bottom-[14px] [@media(max-height:520px)]:text-[6.5px]">
+              +{unit.shield}
             </span>
-          )}
-
-          {isPlayer && unit.alive && (
-            unit.swapBuffPct > 0 ? (
-              <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded-[2px] bg-[#6BA384] px-1 py-0 text-[7.5px] font-bold tabular-nums text-[#111317] [@media(max-height:520px)]:text-[6.5px]">
-                +{unit.swapBuffPct}%
-              </span>
-            ) : ultPct >= 100 ? (
-              <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded-[2px] bg-[#C8A97E] px-1 py-0 text-[7.5px] font-bold text-[#111317] [@media(max-height:520px)]:text-[6.5px]">
-                ULT
-              </span>
-            ) : (
-              <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded-[2px] bg-[#111317]/85 px-1 py-0 text-[7.5px] font-bold tabular-nums text-[#8AB4E8] [@media(max-height:520px)]:text-[6.5px]">
-                {ultPct}%
-              </span>
-            )
           )}
 
           {isSwapSelected && (
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-[#0184FF] py-0.5 text-center text-[8px] font-bold text-white">
+            <span className="pointer-events-none absolute inset-x-0 bottom-[16px] bg-[#0184FF] py-0 text-center text-[7.5px] font-bold text-white sm:bottom-[18px] [@media(max-height:520px)]:bottom-[13px] [@media(max-height:520px)]:text-[6.5px]">
               PINDAH
             </span>
           )}
-        </div>
 
-        {/* Name + HP Bar */}
-        <div className="shrink-0 space-y-0.5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="truncate font-display text-[10.5px] font-bold text-[var(--text-primary)] [@media(max-height:520px)]:text-[8.5px]">
+          {/* Overlay Bawah Ringkas: Nama Pendek & Angka HP */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-[#111317]/88 px-1 py-[1px] sm:px-1.5 sm:py-0.5">
+            <span className="min-w-0 truncate font-display text-[9.5px] font-bold leading-tight text-[#ECEEF2] sm:text-[10.5px] [@media(max-height:520px)]:text-[8px]">
               {unit.name.split(' ')[0]}
             </span>
             <span
-              className={`text-[9.5px] font-bold tabular-nums [@media(max-height:520px)]:text-[8px] ${
-                isPlayer ? 'text-[#6BA384]' : 'text-[#C76D6D]'
-              }`}
+              className={`shrink-0 text-[9px] font-bold leading-tight tabular-nums sm:text-[10px] [@media(max-height:520px)]:text-[7.5px] ${hpTextClass}`}
             >
               {unit.hp}
             </span>
           </div>
-          <div className="h-1 w-full overflow-hidden rounded-[1px] bg-[var(--bg-elevated)]">
+        </div>
+
+        {/* Strip Indikator Vertikal (HP · Shield · Break Pips) menghadap tengah arena */}
+        <div
+          className={`flex h-full shrink-0 items-stretch gap-[2px] ${
+            isPlayer ? 'flex-row' : 'flex-row-reverse'
+          } ${
+            unit.shield > 0 && unit.alive
+              ? 'w-[18px] sm:w-[21px] [@media(max-height:520px)]:w-[16px]'
+              : 'w-[13px] sm:w-[16px] [@media(max-height:520px)]:w-[12px]'
+          }`}
+        >
+          {/* 1. HP Bar Vertikal (bawah -> atas) */}
+          <div className="flex h-full w-[4px] flex-col justify-end overflow-hidden rounded-[1px] bg-[var(--bg-elevated)] sm:w-[5px] [@media(max-height:520px)]:w-[3.5px]">
             <div
-              className={`h-full transition-all duration-300 ${
-                isPlayer ? 'bg-[#6BA384]' : hpPct > 30 ? 'bg-[#C76D6D]' : 'bg-[#E05252]'
-              }`}
-              style={{ width: `${hpPct}%` }}
+              className={`w-full transition-all duration-300 ${hpColorClass}`}
+              style={{ height: `${hpPct}%` }}
             />
+          </div>
+
+          {/* 2. Shield Bar Vertikal (muncul saat shield > 0) */}
+          {unit.shield > 0 && unit.alive && (
+            <div className="flex h-full w-[3px] flex-col justify-end overflow-hidden rounded-[1px] bg-[#38BDF8]/20 sm:w-[4px] [@media(max-height:520px)]:w-[3px]">
+              <div
+                className="w-full bg-[#38BDF8] transition-all duration-300"
+                style={{ height: `${shieldPct}%` }}
+              />
+            </div>
+          )}
+
+          {/* 3. Break Pips Vertikal (atas -> bawah) */}
+          <div className="flex h-full min-w-0 flex-1 flex-col justify-between gap-[2px]">
+            {Array.from({ length: totalBreakPips }).map((_, idx) => {
+              const intact = unit.alive && !unit.isBroken && idx < unit.breakPips;
+              const isDanger = unit.alive && !unit.isBroken && unit.breakPips === 1;
+              const isWarn = unit.alive && !unit.isBroken && unit.breakPips === 2;
+              return (
+                <span
+                  key={`vbrk-${unit.uid}-${idx}`}
+                  className={`w-full flex-1 rounded-[1px] border transition-colors ${
+                    !unit.alive
+                      ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] opacity-25'
+                      : unit.isBroken
+                        ? 'border-dashed border-[#E05252]/65 bg-[#991B1B]/25'
+                        : intact
+                          ? isDanger
+                            ? 'animate-pulse border-[#FB923C] bg-[#F97316]'
+                            : isWarn
+                              ? 'border-[#C8A97E] bg-[#C8A97E]'
+                              : 'border-[#ECEEF2]/90 bg-[#ECEEF2]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] opacity-30'
+                  }`}
+                />
+              );
+            })}
           </div>
         </div>
       </button>
@@ -1404,7 +1411,7 @@ export default function PersonaBattle({
         {/* SISI KIRI (TIM PEMAIN: 3 BELAKANG KIRI + 2 DEPAN) */}
         <section className="flex items-center gap-2.5 sm:gap-4 lg:gap-6 [@media(max-height:520px)]:gap-1.5">
           <div className="flex flex-col items-center gap-1 [@media(max-height:520px)]:gap-0.5">
-            <span className="text-[9.5px] font-semibold text-[var(--text-secondary)]">
+            <span className="text-[9.5px] font-semibold text-[var(--text-secondary)] [@media(max-height:520px)]:text-[8px] [@media(max-height:520px)]:leading-none">
               Belakang (3)
             </span>
             <div className="flex flex-col gap-1.5 lg:gap-2 [@media(max-height:520px)]:gap-1">
@@ -1415,7 +1422,9 @@ export default function PersonaBattle({
           </div>
 
           <div className="flex flex-col items-center gap-1 [@media(max-height:520px)]:gap-0.5">
-            <span className="text-[9.5px] font-bold text-[#0184FF]">Depan (2)</span>
+            <span className="text-[9.5px] font-bold text-[#0184FF] [@media(max-height:520px)]:text-[8px] [@media(max-height:520px)]:leading-none">
+              Depan (2)
+            </span>
             <div className="flex flex-col gap-2 lg:gap-3 [@media(max-height:520px)]:gap-1.5">
               {playerFrontIndices.map((slotIdx) =>
                 renderSideUnitCard(battle.playerUnits[slotIdx], 'player', slotIdx)
@@ -1443,7 +1452,9 @@ export default function PersonaBattle({
         {/* SISI KANAN (TIM MUSUH: 2 DEPAN + 3 BELAKANG) */}
         <section className="flex items-center gap-2.5 sm:gap-4 lg:gap-6 [@media(max-height:520px)]:gap-1.5">
           <div className="flex flex-col items-center gap-1 [@media(max-height:520px)]:gap-0.5">
-            <span className="text-[9.5px] font-bold text-[#C76D6D]">Depan (2)</span>
+            <span className="text-[9.5px] font-bold text-[#C76D6D] [@media(max-height:520px)]:text-[8px] [@media(max-height:520px)]:leading-none">
+              Depan (2)
+            </span>
             <div className="flex flex-col gap-2 lg:gap-3 [@media(max-height:520px)]:gap-1.5">
               {enemyFrontIndices.map((slotIdx) =>
                 renderSideUnitCard(battle.enemyUnits[slotIdx], 'enemy', slotIdx)
@@ -1452,7 +1463,7 @@ export default function PersonaBattle({
           </div>
 
           <div className="flex flex-col items-center gap-1 [@media(max-height:520px)]:gap-0.5">
-            <span className="text-[9.5px] font-semibold text-[var(--text-secondary)]">
+            <span className="text-[9.5px] font-semibold text-[var(--text-secondary)] [@media(max-height:520px)]:text-[8px] [@media(max-height:520px)]:leading-none">
               Belakang (3)
             </span>
             <div className="flex flex-col gap-1.5 lg:gap-2 [@media(max-height:520px)]:gap-1">
@@ -1501,10 +1512,10 @@ export default function PersonaBattle({
       {/* ================================================================
           3. BAR BAWAH RAMPING + MINI ACTION FEED + KOTAK TIMBUL "DECK" TERPUSAT
          ================================================================ */}
-      <footer className="relative z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-5 lg:h-14 [@media(max-height:520px)]:h-11 [@media(max-height:520px)]:px-2">
+      <footer className="relative z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-5 lg:h-14 [@media(max-height:520px)]:h-10 [@media(max-height:520px)]:px-2">
         {/* Mini Action Feed 1 Baris (Disembunyikan saat fase Setup agar tidak duplikat dengan kartu Setup di tengah arena) */}
         {!isSetup && (
-          <div className="pointer-events-none absolute bottom-[106px] left-1/2 z-30 flex w-[90%] max-w-[620px] -translate-x-1/2 justify-center sm:bottom-[120px] lg:bottom-[175px]">
+          <div className="pointer-events-none absolute bottom-[106px] left-1/2 z-30 flex w-[90%] max-w-[620px] -translate-x-1/2 justify-center sm:bottom-[120px] lg:bottom-[175px] [@media(max-height:520px)]:bottom-[94px]">
             <div className="truncate rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-3 py-1 text-[10px] font-medium text-[var(--text-primary)] backdrop-blur-sm [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-0.5 [@media(max-height:520px)]:text-[9.5px]">
               {actionFeed}
             </div>
@@ -1513,7 +1524,7 @@ export default function PersonaBattle({
 
         {/* Konfirmasi Kartu Instant Mengambang */}
         {instantReadyToConfirm && selectedCard && (
-          <div className="pointer-events-auto absolute bottom-[136px] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 shadow-lg sm:bottom-[150px] lg:bottom-[206px]">
+          <div className="pointer-events-auto absolute bottom-[136px] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 shadow-lg sm:bottom-[150px] lg:bottom-[206px] [@media(max-height:520px)]:bottom-[122px]">
             <span className="text-[11px] font-semibold">
               {activeActor?.name.split(' ')[0]} · Aktifkan <strong>{selectedCard.name}</strong>?
             </span>
@@ -1554,7 +1565,7 @@ export default function PersonaBattle({
         </div>
 
         {/* Tengah: KOTAK TIMBUL "DECK" TERKUNCI TEPAT DI TENGAH BAWAH */}
-        <div className="absolute bottom-0 left-1/2 z-20 flex h-[96px] w-[60%] min-w-[270px] max-w-[430px] -translate-x-1/2 flex-col items-center justify-center rounded-t-[4px] border border-b-0 border-[#5B8FB9]/55 bg-[var(--bg-surface)] px-1.5 pb-1 pt-2 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] sm:h-[110px] sm:w-[54%] sm:max-w-[520px] sm:px-2.5 lg:h-[165px] lg:w-[540px] lg:max-w-[620px] lg:px-4 lg:pb-2 lg:pt-3">
+        <div className="absolute bottom-0 left-1/2 z-20 flex h-[96px] w-[60%] min-w-[270px] max-w-[430px] -translate-x-1/2 flex-col items-center justify-center rounded-t-[4px] border border-b-0 border-[#5B8FB9]/55 bg-[var(--bg-surface)] px-1.5 pb-1 pt-2 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] sm:h-[110px] sm:w-[54%] sm:max-w-[520px] sm:px-2.5 lg:h-[165px] lg:w-[540px] lg:max-w-[620px] lg:px-4 lg:pb-2 lg:pt-3 [@media(max-height:520px)]:h-[88px] [@media(max-height:520px)]:w-[385px] [@media(max-height:520px)]:min-w-0 [@media(max-height:520px)]:max-w-[400px]">
           {/* Tab Label DECK */}
           <div className="absolute -top-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-[2px] border border-[#5B8FB9]/50 bg-[var(--bg-elevated)] px-2.5 py-0 shadow-sm lg:-top-3 lg:px-3 lg:py-0.5">
             <span className="font-display text-[9.5px] font-bold tracking-widest text-[var(--text-primary)] lg:text-[10px]">
@@ -1569,7 +1580,7 @@ export default function PersonaBattle({
               {(activeActor ? buildCharacterDeckCards(activeActor, false) : []).map((card) => (
                 <div
                   key={`setup-preview-${card.kind}`}
-                  className="flex h-[76px] flex-1 min-w-0 max-w-[118px] flex-col justify-between overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1 opacity-90 sm:h-[88px] sm:p-1.5 lg:h-[132px] lg:p-2"
+                  className="flex h-[76px] flex-1 min-w-0 max-w-[118px] flex-col justify-between overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1 opacity-90 sm:h-[88px] sm:p-1.5 lg:h-[132px] lg:p-2 [@media(max-height:520px)]:h-[70px] [@media(max-height:520px)]:p-1"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="rounded-[2px] bg-[#0184FF] px-1 py-0 text-[8.5px] font-bold tabular-nums text-white lg:text-[9px]">
@@ -1617,7 +1628,7 @@ export default function PersonaBattle({
                     style={{
                       transform: isSelected ? 'translate3d(0, -8px, 0) scale(1.04)' : 'none',
                     }}
-                    className={`relative flex h-[78px] flex-1 min-w-0 max-w-[126px] flex-col justify-between overflow-hidden rounded-[2px] border p-1 text-left transition-all duration-150 sm:h-[90px] sm:p-1.5 lg:h-[140px] lg:p-2 ${
+                    className={`relative flex h-[78px] flex-1 min-w-0 max-w-[126px] flex-col justify-between overflow-hidden rounded-[2px] border p-1 text-left transition-all duration-150 sm:h-[90px] sm:p-1.5 lg:h-[140px] lg:p-2 [@media(max-height:520px)]:h-[70px] [@media(max-height:520px)]:p-1 ${
                       card.kind === 'ULTIMATE' && card.ready
                         ? 'border-[#C8A97E] bg-[#C8A97E]/15'
                         : card.kind === 'SWAP'
