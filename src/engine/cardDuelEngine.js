@@ -172,6 +172,7 @@ export function createDuelState(
     aiDifficulty,
     phase: 'PLAYER_ACTION', // PLAYER_ACTION | AI_ACTION | CLASH | FINISHED
     winner: null,
+    aiTurnTargetCounts: {},
     deck,
     discardPile,
     player: {
@@ -230,12 +231,75 @@ function cloneSide(sideState) {
 function cloneState(state) {
   return {
     ...state,
+    aiTurnTargetCounts: { ...(state.aiTurnTargetCounts || {}) },
     deck: [...state.deck],
     discardPile: [...state.discardPile],
     player: cloneSide(state.player),
     ai: cloneSide(state.ai),
     logs: [...state.logs],
   };
+}
+
+/**
+ * Pemilihan target AI berbasis Taunt + Weighted Random Aggro + Anti-Focus-Fire (maks 2 hit di R1-R3).
+ * Slot depan (0 & 1) mendapat bobot 35% per slot; slot belakang (2 & 3) mendapat bobot 15% per slot.
+ * Mulai Round 4+, target sekarat (HP < 30%) mendapat sedikit peningkatan prioritas aggro.
+ */
+function pickAiTargetWithAggro(
+  candidates,
+  state,
+  { preferShield = false, preferBuffed = false, ignoreCap = false } = {}
+) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return null;
+  const turn = state?.turn || 1;
+  const counts = state?.aiTurnTargetCounts || {};
+
+  // Anti-burst / anti-focus fire di R1..R3: maks 2x target ke unit yang sama jika rekan lain masih tersedia
+  const underCap =
+    !ignoreCap && turn <= 3
+      ? candidates.filter((u) => (counts[u.uid] || 0) < 2)
+      : candidates;
+  const pool = underCap.length > 0 ? underCap : candidates;
+
+  // 1. Wajib menyerang target berstatus Taunt jika ada
+  const tauntTarget = pool.find((u) => hasDebuff(u, 'taunt_beacon'));
+  if (tauntTarget) return tauntTarget;
+
+  // Jika R1-R3 ada taunt tapi sudah kena 2x, cek apakah memang tidak ada opsi lain
+  if (turn <= 3) {
+    const anyTaunt = candidates.find((u) => hasDebuff(u, 'taunt_beacon'));
+    if (anyTaunt && underCap.length === 0) return anyTaunt;
+  }
+
+  // 2. Weighted Random Aggro: Slot depan (0,1) = 35, Slot belakang (2,3) = 15
+  const weighted = pool.map((unit) => {
+    let w = (unit.slot ?? 0) <= 1 ? 35 : 15;
+    if (turn >= 4 && unit.hp / unit.maxHp < 0.3) {
+      w *= 1.45;
+    }
+    if (preferShield && unit.shield > 0) {
+      w *= 1.65;
+    }
+    if (preferBuffed && (unit.buffs?.length > 0 || unit.shield > 0)) {
+      w *= 1.4;
+    }
+    return { unit, weight: Math.max(1, w) };
+  });
+
+  const totalWeight = weighted.reduce((sum, item) => sum + item.weight, 0);
+  let roll = Math.random() * totalWeight;
+  for (const item of weighted) {
+    roll -= item.weight;
+    if (roll <= 0) return item.unit;
+  }
+  return weighted[weighted.length - 1].unit;
+}
+
+function recordAiTargetHit(state, targetUnit) {
+  if (!state || state.mode === 'pvp' || !targetUnit || targetUnit.side !== 'player') return;
+  if (!state.aiTurnTargetCounts) state.aiTurnTargetCounts = {};
+  state.aiTurnTargetCounts[targetUnit.uid] =
+    (state.aiTurnTargetCounts[targetUnit.uid] || 0) + 1;
 }
 
 export function getOpponentSide(side) {
@@ -878,10 +942,18 @@ function triggerSukunaChaosPassive(state, events) {
   const allUnits = [...state.player.units, ...state.ai.units];
   for (const sukuna of allUnits) {
     if (!sukuna.alive || sukuna.id !== 'sukuna') continue;
-    const oppAlive = getAliveUnits(state[getOpponentSide(sukuna.side)]);
+    const oppAlive = getAliveUnits(state[getOpponentSide(sukuna.side)]).filter(
+      (u) => !hasDebuff(u, 'terminalia')
+    );
     if (oppAlive.length === 0) continue;
 
-    const victim = oppAlive[Math.floor(Math.random() * oppAlive.length)];
+    const isSoloAi = state.mode !== 'pvp' && sukuna.side === 'ai';
+    const victim = isSoloAi
+      ? pickAiTargetWithAggro(oppAlive, state)
+      : oppAlive[Math.floor(Math.random() * oppAlive.length)];
+    if (!victim) continue;
+    if (isSoloAi) recordAiTargetHit(state, victim);
+
     const slashDmg = Math.round(getEffectiveAtk(sukuna) * 0.85);
     const res = applyDamage(state, victim, slashDmg, {
       attackerUnit: sukuna,
@@ -1096,10 +1168,18 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
     }
     const target =
       requested ||
-      getAliveUnits(oppState).find((u) => !hasDebuff(u, 'terminalia')) ||
+      (next.mode !== 'pvp' && side === 'ai'
+        ? pickAiTargetWithAggro(
+            getAliveUnits(oppState).filter((u) => !hasDebuff(u, 'terminalia')),
+            next
+          )
+        : getAliveUnits(oppState).find((u) => !hasDebuff(u, 'terminalia'))) ||
       null;
     if (!target) {
       return { ok: false, error: 'Tidak ada target lawan valid.', state };
+    }
+    if (next.mode !== 'pvp' && side === 'ai') {
+      recordAiTargetHit(next, target);
     }
 
     switch (card.effectKey) {
@@ -1338,10 +1418,19 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
         }
         const target =
           requested ||
-          getAliveUnits(oppState).find((u) => !hasDebuff(u, 'terminalia')) ||
+          (next.mode !== 'pvp' && side === 'ai'
+            ? pickAiTargetWithAggro(
+                getAliveUnits(oppState).filter((u) => !hasDebuff(u, 'terminalia')),
+                next,
+                { preferShield: true }
+              )
+            : getAliveUnits(oppState).find((u) => !hasDebuff(u, 'terminalia'))) ||
           null;
         if (!target) {
           return { ok: false, error: 'Tidak ada target lawan valid.', state };
+        }
+        if (next.mode !== 'pvp' && side === 'ai') {
+          recordAiTargetHit(next, target);
         }
 
         let shieldStripped = 0;
@@ -1758,8 +1847,12 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       // Riku Mugen: Eclipse Verdict
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
-        [...aliveEnemies].sort((a, b) => b.hp - a.hp)[0];
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next)
+          : [...aliveEnemies].sort((a, b) => b.hp - a.hp)[0]);
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         const dmg = Math.round(atk * 2.35);
         applyDamage(next, target, dmg, {
           attackerUnit: caster,
@@ -1813,6 +1906,7 @@ export function activateUltimate(state, casterUid, targetUid = null) {
         picked.push(rest.shift());
       }
       picked.forEach((enemy) => {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, enemy);
         applyDamage(next, enemy, Math.round(atk * 0.65), {
           attackerUnit: caster,
           isSingleTarget: false,
@@ -1880,8 +1974,12 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       // Kaito: Crimson Horizon
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
-        [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next)
+          : [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]);
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         let dmg = atk * 2.6;
         if (target.hp / target.maxHp < 0.5) {
           dmg *= 1.35;
@@ -1914,6 +2012,7 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       }
       const dmg = Math.round(atk * 1.55);
       picked.forEach((enemy) => {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, enemy);
         applyDamage(next, enemy, dmg, {
           attackerUnit: caster,
           isSingleTarget: false,
@@ -1970,8 +2069,12 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       // Gojo Satoru: Hollow Purple (abaikan 100% DEF & Shield + buang 1 kartu lawan)
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
-        [...aliveEnemies].sort((a, b) => b.hp - a.hp)[0];
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next)
+          : [...aliveEnemies].sort((a, b) => b.hp - a.hp)[0]);
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         const dmg = Math.round(atk * 2.4);
         applyDamage(next, target, dmg, {
           attackerUnit: caster,
@@ -2038,14 +2141,18 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       // 2) Serang target sebesar 180% ATK efektif
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
-        [...aliveEnemies].sort(
-          (a, b) =>
-            b.shield - a.shield ||
-            b.buffs.length + b.debuffs.length - (a.buffs.length + a.debuffs.length) ||
-            b.hp - a.hp
-        )[0];
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next, { preferShield: true })
+          : [...aliveEnemies].sort(
+              (a, b) =>
+                b.shield - a.shield ||
+                b.buffs.length + b.debuffs.length - (a.buffs.length + a.debuffs.length) ||
+                b.hp - a.hp
+            )[0]);
 
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         const hadStatus = target.buffs.length > 0 || target.debuffs.length > 0;
         target.buffs = [];
         target.debuffs = [];
@@ -2136,12 +2243,16 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       // Kurumi Tokisaki: Zaphkiel: Twelfth Bullet (Yud Bet)
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
-        [...aliveEnemies].sort(
-          (a, b) => b.ultimateGauge - a.ultimateGauge || a.hp - b.hp
-        )[0];
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next)
+          : [...aliveEnemies].sort(
+              (a, b) => b.ultimateGauge - a.ultimateGauge || a.hp - b.hp
+            )[0]);
 
       let stolenGauge = 0;
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         stolenGauge = Math.min(target.ultimateGauge, 25);
         if (stolenGauge > 0) {
           target.ultimateGauge = Math.max(0, target.ultimateGauge - stolenGauge);
@@ -2211,9 +2322,14 @@ export function activateUltimate(state, casterUid, targetUid = null) {
     }
 
     case 'metatron_artelif': {
-      // Origami Tobiichi: Metatron: Artelif (laser ke HP terendah + 350 Shield tim + +SPD tim 2 ronde)
-      const target = [...aliveEnemies].sort((a, b) => a.hp - b.hp)[0];
+      // Origami Tobiichi: Metatron: Artelif (laser + 350 Shield tim + +SPD tim 2 ronde)
+      const target =
+        next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next)
+          : [...aliveEnemies].sort((a, b) => a.hp - b.hp)[0];
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         const dmg = Math.round(atk * 1.95);
         applyDamage(next, target, dmg, {
           attackerUnit: caster,
@@ -2268,7 +2384,9 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       // Tohka Yatogami: Halvanhelev: Last Sword (hancurkan seluruh Shield musuh -> Burst ke target utama + 40% splash ke sebelahnya)
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
-        [...aliveEnemies].sort((a, b) => b.shield - a.shield || b.hp - a.hp)[0];
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next, { preferShield: true })
+          : [...aliveEnemies].sort((a, b) => b.shield - a.shield || b.hp - a.hp)[0]);
 
       // 1. Hancurkan seluruh Shield musuh terlebih dahulu
       aliveEnemies.forEach((enemy) => {
@@ -2284,6 +2402,8 @@ export function activateUltimate(state, casterUid, targetUid = null) {
 
       // 2. Burst Damage masif ke target utama + 40% percikan ke musuh di sebelahnya
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         const burstDmg = Math.round(atk * 2.45);
         const splashDmg = Math.round(burstDmg * 0.4);
         const adjacentEnemies = getAliveUnits(oppState).filter(
@@ -2328,6 +2448,7 @@ export function activateUltimate(state, casterUid, targetUid = null) {
         )[0];
 
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
         const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         const termDebuff = {
           id: `deb-${uidSuffix()}`,
@@ -2437,9 +2558,13 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       // Ryan: Cataclysmic Cleave (185% ATK tembus 50% Shield target utama + 85% ATK splash ke sebelahnya)
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
-        [...aliveEnemies].sort((a, b) => b.shield - a.shield || b.hp - a.hp)[0];
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next, { preferShield: true })
+          : [...aliveEnemies].sort((a, b) => b.shield - a.shield || b.hp - a.hp)[0]);
 
       if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const existingIdx = target.debuffs.findIndex((d) => d.key === 'terminalia');
         const mainMult = target.shield > 0 || target.maxHp > caster.maxHp ? 1.25 : 1;
         const mainDmg = Math.round(atk * 1.85 * mainMult);
         const adjacentEnemies = getAliveUnits(oppState).filter(
@@ -2501,18 +2626,54 @@ export function activateUltimate(state, casterUid, targetUid = null) {
 }
 
 /**
- * Susun urutan serangan Clash berdasarkan Speed tertinggi ke terendah.
+ * Susun urutan serangan Clash secara konsisten: SPD efektif tertinggi ke terendah,
+ * jika seri dahulukan kubu Pemain/Host lalu urutan slot (Slot 1 -> 4).
  */
-export function buildClashQueue(state) {
+export function getClashOrderPreview(state) {
+  if (!state?.player?.units || !state?.ai?.units) return [];
   const allAlive = [...getAliveUnits(state.player), ...getAliveUnits(state.ai)];
   return allAlive
     .sort((a, b) => {
       const spdA = getEffectiveSpeed(a);
       const spdB = getEffectiveSpeed(b);
       if (spdB !== spdA) return spdB - spdA;
-      return a.side === 'player' ? -1 : 1;
+      if (a.side !== b.side) return a.side === 'player' ? -1 : 1;
+      return (a.slot ?? 0) - (b.slot ?? 0);
     })
-    .map((u) => u.uid);
+    .map((u, idx) => ({
+      order: idx + 1,
+      uid: u.uid,
+      name: u.name,
+      side: u.side,
+      slot: u.slot ?? 0,
+      speed: getEffectiveSpeed(u),
+    }));
+}
+
+export function buildClashQueue(state) {
+  return getClashOrderPreview(state).map((entry) => entry.uid);
+}
+
+/**
+ * Catat ringkasan urutan serangan Clash (berdasarkan SPD & slot) ke Battle Log.
+ */
+export function appendClashOrderLog(state) {
+  const orderList = getClashOrderPreview(state);
+  if (orderList.length === 0) return state;
+  const next = cloneState(state);
+  const summary = orderList
+    .map(
+      (u) =>
+        `${u.order}. ${u.name.split(' ')[0]} (SPD ${u.speed})`
+    )
+    .join(' → ');
+  next.logs = appendLog(
+    next.logs,
+    next.turn,
+    `Urutan Clash R${next.turn}: ${summary}`,
+    'system'
+  );
+  return next;
 }
 
 /**
@@ -2565,11 +2726,19 @@ export function resolveSingleClashActor(state, actorUid) {
     );
     if (aliveEnemies.length === 0 || !actor.alive) break;
 
-    // Cek Taunt Beacon terlebih dahulu
-    const tauntTarget = aliveEnemies.find((e) => hasDebuff(e, 'taunt_beacon'));
-    const target =
-      tauntTarget ||
-      [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    const isSoloAi = next.mode !== 'pvp' && actor.side === 'ai';
+    let target = null;
+    if (isSoloAi) {
+      target = pickAiTargetWithAggro(aliveEnemies, next);
+      if (target) recordAiTargetHit(next, target);
+    } else {
+      // Player / PvP: Cek Taunt Beacon terlebih dahulu, lalu terendah HP%
+      const tauntTarget = aliveEnemies.find((e) => hasDebuff(e, 'taunt_beacon'));
+      target =
+        tauntTarget ||
+        [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    }
+    if (!target) break;
 
     let rawDmg = Math.round(getEffectiveAtk(actor) * reducedBindMult);
     if (actor.id === 'kaito' && target.hp / target.maxHp < 0.5) {
@@ -2747,6 +2916,7 @@ export function resolveEndTurnPhase(state) {
   // Masuk ke ronde berikutnya
   next.turn += 1;
   next.phase = 'PLAYER_ACTION';
+  next.aiTurnTargetCounts = {};
   if (next.mode === 'pvp') {
     next.pvpTurnSide = 'player';
     next.activeTurn = 'HOST';
@@ -2891,43 +3061,18 @@ export function planAiAction(state) {
             ? targetablePlayers
             : playerUnits
           : targetablePlayers;
-      const sorted =
-        readyUlt.ultimate.effectKey === 'terminalia'
-          ? [...ultPool].sort(
-              (a, b) =>
-                b.ultimateGauge - a.ultimateGauge ||
-                getEffectiveAtk(b) - getEffectiveAtk(a)
-            )
-          : readyUlt.ultimate.effectKey === 'sword_of_extermination'
-            ? [...ultPool].sort(
-                (a, b) =>
-                  b.shield - a.shield ||
-                  b.buffs.length + b.debuffs.length - (a.buffs.length + a.debuffs.length) ||
-                  b.hp - a.hp
-              )
-            : readyUlt.ultimate.effectKey === 'zaphkiel_yud_bet'
-              ? [...ultPool].sort(
-                  (a, b) => b.ultimateGauge - a.ultimateGauge || a.hp - b.hp
-                )
-              : readyUlt.ultimate.effectKey === 'halvanhelev_last_sword' ||
-                  readyUlt.ultimate.effectKey === 'cataclysmic_cleave'
-                ? [...ultPool].sort((a, b) => {
-                    const aAdj = ultPool.filter(
-                      (u) => u.uid !== a.uid && Math.abs(u.slot - a.slot) === 1
-                    ).length;
-                    const bAdj = ultPool.filter(
-                      (u) => u.uid !== b.uid && Math.abs(u.slot - b.slot) === 1
-                    ).length;
-                    if (bAdj !== aAdj) return bAdj - aAdj;
-                    return b.shield - a.shield || a.hp - b.hp;
-                  })
-                : [...ultPool].sort((a, b) => a.hp - b.hp);
-      targetUid = sorted[0]?.uid ?? null;
+      const picked =
+        readyUlt.ultimate.effectKey === 'sword_of_extermination' ||
+        readyUlt.ultimate.effectKey === 'halvanhelev_last_sword' ||
+        readyUlt.ultimate.effectKey === 'cataclysmic_cleave'
+          ? pickAiTargetWithAggro(ultPool, state, { preferShield: true })
+          : pickAiTargetWithAggro(ultPool, state);
+      targetUid = picked?.uid ?? null;
     } else if (readyUlt.ultimate.targetType === 'two_enemies') {
-      const sorted = [...targetablePlayers].sort(
-        (a, b) => getEffectiveAtk(b) - getEffectiveAtk(a)
-      );
-      targetUid = sorted[0]?.uid ?? null;
+      const picked = pickAiTargetWithAggro(targetablePlayers, state, {
+        preferBuffed: true,
+      });
+      targetUid = picked?.uid ?? null;
     }
     if (
       (readyUlt.ultimate.targetType !== 'single_enemy' &&
@@ -2964,15 +3109,9 @@ export function planAiAction(state) {
     .filter((u) => u.ultimateGauge < 100)
     .sort((a, b) => b.ultimateGauge - a.ultimateGauge)[0];
 
-  const highestPlayerThreat = [...targetablePlayers].sort(
-    (a, b) => getEffectiveAtk(b) - getEffectiveAtk(a)
-  )[0];
   const highestHpPctPlayer = [...targetablePlayers].sort(
     (a, b) => b.hp / b.maxHp - a.hp / a.maxHp
   )[0];
-  const buffedPlayer = targetablePlayers.find(
-    (u) => u.buffs.length > 0 || u.shield > 0 || u.ultimateGauge >= 60
-  );
 
   // Evaluasi skor taktis untuk tiap kartu
   let bestAction = null;
@@ -3013,26 +3152,34 @@ export function planAiAction(state) {
     } else if (card.category === 'DEBUFF') {
       if (targetablePlayers.length === 0) continue;
       if (card.effectKey === 'strip_buffs_shield_ult_30') {
-        if (!buffedPlayer) {
-          score = 22;
-          targets = { targetUid: highestPlayerThreat.uid };
-        } else {
-          score = 84;
-          targets = { targetUid: buffedPlayer.uid };
-        }
+        const picked = pickAiTargetWithAggro(targetablePlayers, state, {
+          preferBuffed: true,
+        });
+        if (!picked) continue;
+        const hasBuffOrShield =
+          picked.buffs.length > 0 || picked.shield > 0 || picked.ultimateGauge >= 60;
+        score = hasBuffOrShield ? 84 : 26;
+        targets = { targetUid: picked.uid };
       } else if (card.effectKey === 'skip_clash_attack') {
+        const picked = pickAiTargetWithAggro(targetablePlayers, state);
+        if (!picked) continue;
         score = 80;
-        targets = { targetUid: highestPlayerThreat.uid };
+        targets = { targetUid: picked.uid };
       } else if (card.effectKey === 'vulnerable_plus_40') {
+        const picked = pickAiTargetWithAggro(targetablePlayers, state);
+        if (!picked) continue;
         score = 68;
-        targets = { targetUid: highestHpPctPlayer.uid };
+        targets = { targetUid: picked.uid };
       } else if (card.effectKey === 'force_ally_focus_target') {
-        const fragilePlayer = [...targetablePlayers].sort((a, b) => a.hp - b.hp)[0];
+        const picked = pickAiTargetWithAggro(targetablePlayers, state);
+        if (!picked) continue;
         score = 66;
-        targets = { targetUid: fragilePlayer.uid };
+        targets = { targetUid: picked.uid };
       } else {
+        const picked = pickAiTargetWithAggro(targetablePlayers, state);
+        if (!picked) continue;
         score = 62;
-        targets = { targetUid: highestPlayerThreat.uid };
+        targets = { targetUid: picked.uid };
       }
     } else if (card.category === 'EFFECT') {
       if (card.effectKey === 'astral_overclock') {
@@ -3052,13 +3199,9 @@ export function planAiAction(state) {
         score = hasDebuffed ? 86 : avgHpPct < 0.72 ? 78 : 62;
       } else if (card.effectKey === 'sunder_protocol') {
         if (targetablePlayers.length === 0) continue;
-        const bestTarget = [...targetablePlayers].sort((a, b) => {
-          const aScore =
-            a.shield * 0.65 + (a.hp <= 340 ? 480 : 0) + getEffectiveAtk(a) * 1.1;
-          const bScore =
-            b.shield * 0.65 + (b.hp <= 340 ? 480 : 0) + getEffectiveAtk(b) * 1.1;
-          return bScore - aScore;
-        })[0];
+        const bestTarget = pickAiTargetWithAggro(targetablePlayers, state, {
+          preferShield: true,
+        });
         if (!bestTarget) continue;
         targets = { targetUid: bestTarget.uid };
         score =
@@ -3225,7 +3368,7 @@ export function passPvpTurnToGuest(state) {
  * Pre-komputasi seluruh langkah fase Clash + End-Turn untuk disinkronkan di PvP.
  */
 export function buildFullClashResolution(state) {
-  let working = cloneState(state);
+  let working = appendClashOrderLog(cloneState(state));
   working.phase = 'CLASH';
   const queue = buildClashQueue(working);
   const steps = [];

@@ -52,9 +52,11 @@ import {
   playUltimate,
 } from '../utils/soundFx.js';
 import {
+  appendClashOrderLog,
   buildClashQueue,
   createDuelState,
   executeHostAuthoritativeAction,
+  getClashOrderPreview,
   getEffectiveApCost,
   getEffectiveAtk,
   getEffectiveSpeed,
@@ -988,14 +990,20 @@ export default function DuelTable({
       setIsPlayingSequence(true);
       let stepPrev = prevState;
 
-      for (const step of animation.clashSteps || []) {
+      const totalSteps = (animation.clashSteps || []).length;
+      for (let stepIdx = 0; stepIdx < totalSteps; stepIdx += 1) {
+        const step = animation.clashSteps[stepIdx];
         if (runTokenRef.current !== token) return;
         if (!step.skipped) {
           playHit();
           setLungingUid(step.actorUid);
-          setClashLabel(`${step.actorName} (SPD ${step.actorSpeed}) menyerang!`);
+          setClashLabel(
+            `[${stepIdx + 1}/${totalSteps}] ${step.actorName} (SPD ${step.actorSpeed}) menyerang!`
+          );
         } else {
-          setClashLabel(`${step.actorName} terhenti oleh segel!`);
+          setClashLabel(
+            `[${stepIdx + 1}/${totalSteps}] ${step.actorName} terhenti oleh segel!`
+          );
         }
 
         const stepState = {
@@ -1696,11 +1704,12 @@ export default function DuelTable({
     }
 
     // 2. Fase Clash (berdasarkan Speed tertinggi ke terendah)
-    working = { ...working, phase: 'CLASH' };
+    working = appendClashOrderLog({ ...working, phase: 'CLASH' });
     setGameState(working);
     const queue = buildClashQueue(working);
 
-    for (const actorUid of queue) {
+    for (let qIdx = 0; qIdx < queue.length; qIdx += 1) {
+      const actorUid = queue[qIdx];
       if (runTokenRef.current !== token) return;
       if (working.phase === 'FINISHED') break;
 
@@ -1714,10 +1723,12 @@ export default function DuelTable({
       if (!clashRes.skipped) {
         playHit();
         setLungingUid(actorUid);
-        setClashLabel(`${actorBefore.name} (SPD ${getEffectiveSpeed(actorBefore)}) menyerang!`);
+        setClashLabel(
+          `[${qIdx + 1}/${queue.length}] ${actorBefore.name} (SPD ${getEffectiveSpeed(actorBefore)}) menyerang!`
+        );
       } else {
         setClashLabel(
-          `${actorBefore.name} terhenti oleh ${hasDebuff(actorBefore, 'terminalia') ? 'Terminalia' : 'segel'}!`
+          `[${qIdx + 1}/${queue.length}] ${actorBefore.name} terhenti oleh ${hasDebuff(actorBefore, 'terminalia') ? 'Terminalia' : 'segel'}!`
         );
       }
 
@@ -1803,6 +1814,7 @@ export default function DuelTable({
   const playerEl = ELEMENTS[leadPlayerUnit?.element] || ELEMENTS.LIGHT;
   const enemyEl = ELEMENTS[leadEnemyUnit?.element] || ELEMENTS.DARK;
   const activeStageShowcase = aiShowcase || playedCardShowcase;
+  const clashOrderPreview = getClashOrderPreview(gameState);
 
   return (
     <div
@@ -2418,7 +2430,53 @@ export default function DuelTable({
           )}
 
           {/* Center Table Play Zone */}
-          <div className="order-3 flex min-h-[108px] flex-1 flex-col justify-between gap-2 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-2 sm:p-2.5 lg:order-none lg:p-3">
+          <div className="order-3 flex min-h-[108px] flex-1 flex-col justify-between gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-2 sm:p-2.5 lg:order-none lg:p-3">
+            {clashOrderPreview.length > 0 && gameState.phase !== 'FINISHED' && (
+              <div
+                aria-label="Clash Turn Order"
+                className="flex items-center gap-1.5 overflow-x-auto rounded-[2px] border border-white/[0.06] bg-[#121316] px-2 py-1 text-[9.5px] tabular-nums lg:text-[10.5px]"
+              >
+                <span className="shrink-0 font-semibold text-[#C8A97E]">
+                  SPD Order:
+                </span>
+                <div className="flex min-w-0 items-center gap-1">
+                  {clashOrderPreview.slice(0, 5).map((entry, idx) => {
+                    const isAlly = entry.side === mySide;
+                    const isActingNow = lungingUid === entry.uid;
+                    return (
+                      <span
+                        key={entry.uid}
+                        title={`#${entry.order} ${entry.name} (SPD ${entry.speed})`}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-medium ${
+                          isActingNow
+                            ? 'border-[#C8A97E] bg-[#C8A97E]/20 text-[#ECEEF2]'
+                            : idx === 0
+                              ? isAlly
+                                ? 'border-[#5B8FB9]/60 bg-[#5B8FB9]/15 text-[#ECEEF2]'
+                                : 'border-[#C76D6D]/60 bg-[#C76D6D]/15 text-[#ECEEF2]'
+                              : isAlly
+                                ? 'border-[#5B8FB9]/25 bg-[#1A1C21] text-[#9499A6]'
+                                : 'border-[#C76D6D]/25 bg-[#1A1C21] text-[#9499A6]'
+                        }`}
+                      >
+                        <span className={idx === 0 ? 'font-bold text-[#C8A97E]' : ''}>
+                          #{entry.order}
+                        </span>
+                        <span className="max-w-[54px] truncate sm:max-w-[74px]">
+                          {entry.name.split(' ')[0]}
+                        </span>
+                        <span className="opacity-75">{entry.speed}</span>
+                      </span>
+                    );
+                  })}
+                  {clashOrderPreview.length > 5 && (
+                    <span className="shrink-0 text-[#9499A6]">
+                      +{clashOrderPreview.length - 5}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
             <div
               ref={tableDropZoneRef}
               onClick={handleClickChaosZone}
