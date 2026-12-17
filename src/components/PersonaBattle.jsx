@@ -983,6 +983,8 @@ export default function PersonaBattle({
           ? '-translate-y-1.5 z-20'
           : '';
 
+    const isBackline = slotIdx >= 2;
+
     return (
       <button
         key={unit.uid}
@@ -992,7 +994,11 @@ export default function PersonaBattle({
           if (isPlayer) handlePlayerUnitClick(unit);
           else handleEnemyClick(unit);
         }}
-        className={`relative flex w-24 aspect-[3/4] flex-col justify-between overflow-visible rounded-[2px] border p-1 text-left transition-all duration-150 sm:w-28 md:w-32 lg:w-36 lg:p-1.5 xl:w-40 [@media(max-height:800px)]:aspect-auto [@media(max-height:800px)]:h-[124px] [@media(max-height:660px)]:h-[96px] [@media(max-height:520px)]:h-[64px] [@media(max-height:520px)]:w-[74px] [@media(max-height:520px)]:p-0.5 ${lungeClass} ${
+        className={`relative flex w-24 aspect-[3/4] flex-col justify-between overflow-visible rounded-[2px] border p-1 text-left transition-all duration-150 sm:w-28 md:w-32 lg:w-36 lg:p-1.5 xl:w-40 [@media(max-height:800px)]:aspect-auto [@media(max-height:800px)]:h-[118px] [@media(max-height:660px)]:h-[86px] ${
+          isBackline
+            ? '[@media(max-height:520px)]:h-[56px] [@media(max-height:520px)]:w-[66px] [@media(max-height:520px)]:p-0.5'
+            : '[@media(max-height:520px)]:h-[68px] [@media(max-height:520px)]:w-[74px] [@media(max-height:520px)]:p-0.5'
+        } ${lungeClass} ${
           isHit ? 'animate-unit-hit' : ''
         } ${
           !unit.alive
@@ -1475,17 +1481,19 @@ export default function PersonaBattle({
       {/* ================================================================
           3. BAR BAWAH RAMPING + MINI ACTION FEED + KOTAK TIMBUL "DECK" TERPUSAT
          ================================================================ */}
-      <footer className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-5 [@media(max-height:520px)]:h-12 [@media(max-height:520px)]:px-2">
-        {/* Mini Action Feed 1 Baris (Mengambang tepat di atas kotak DECK terpusat) */}
-        <div className="pointer-events-none absolute bottom-[124px] left-1/2 z-30 flex w-[90%] max-w-[620px] -translate-x-1/2 justify-center lg:bottom-[180px] [@media(max-height:520px)]:bottom-[110px]">
-          <div className="truncate rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-3 py-1 text-[10.5px] font-medium text-[var(--text-primary)] backdrop-blur-sm [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-0.5 [@media(max-height:520px)]:text-[9.5px]">
-            {actionFeed}
+      <footer className="relative z-20 flex h-12 shrink-0 items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-5 lg:h-14 [@media(max-height:520px)]:h-11 [@media(max-height:520px)]:px-2">
+        {/* Mini Action Feed 1 Baris (Disembunyikan saat fase Setup agar tidak duplikat dengan kartu Setup di tengah arena) */}
+        {!isSetup && (
+          <div className="pointer-events-none absolute bottom-[106px] left-1/2 z-30 flex w-[90%] max-w-[620px] -translate-x-1/2 justify-center sm:bottom-[120px] lg:bottom-[175px]">
+            <div className="truncate rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-3 py-1 text-[10px] font-medium text-[var(--text-primary)] backdrop-blur-sm [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-0.5 [@media(max-height:520px)]:text-[9.5px]">
+              {actionFeed}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Konfirmasi Kartu Instant Mengambang */}
         {instantReadyToConfirm && selectedCard && (
-          <div className="pointer-events-auto absolute bottom-[156px] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 shadow-lg lg:bottom-[212px] [@media(max-height:520px)]:bottom-[138px]">
+          <div className="pointer-events-auto absolute bottom-[136px] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 shadow-lg sm:bottom-[150px] lg:bottom-[206px]">
             <span className="text-[11px] font-semibold">
               {activeActor?.name.split(' ')[0]} · Aktifkan <strong>{selectedCard.name}</strong>?
             </span>
@@ -1525,11 +1533,11 @@ export default function PersonaBattle({
           </span>
         </div>
 
-        {/* Tengah: KOTAK TIMBUL BESAR "DECK" TERKUNCI TEPAT DI TENGAH BAWAH */}
-        <div className="absolute bottom-0 left-1/2 z-20 flex h-[116px] w-[62%] min-w-[272px] max-w-[430px] -translate-x-1/2 flex-col items-center justify-center rounded-t-[4px] border border-b-0 border-[#5B8FB9]/55 bg-[var(--bg-surface)] px-2 pb-1.5 pt-2.5 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] sm:w-[54%] sm:max-w-[520px] lg:h-[170px] lg:w-[540px] lg:max-w-[620px] lg:px-4 lg:pb-2 lg:pt-3 [@media(max-height:520px)]:h-[104px] [@media(max-height:520px)]:w-[56%] [@media(max-height:520px)]:max-w-[420px] [@media(max-height:520px)]:px-2 [@media(max-height:520px)]:py-1.5">
+        {/* Tengah: KOTAK TIMBUL "DECK" TERKUNCI TEPAT DI TENGAH BAWAH */}
+        <div className="absolute bottom-0 left-1/2 z-20 flex h-[96px] w-[60%] min-w-[270px] max-w-[430px] -translate-x-1/2 flex-col items-center justify-center rounded-t-[4px] border border-b-0 border-[#5B8FB9]/55 bg-[var(--bg-surface)] px-1.5 pb-1 pt-2 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] sm:h-[110px] sm:w-[54%] sm:max-w-[520px] sm:px-2.5 lg:h-[165px] lg:w-[540px] lg:max-w-[620px] lg:px-4 lg:pb-2 lg:pt-3">
           {/* Tab Label DECK */}
-          <div className="absolute -top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-[2px] border border-[#5B8FB9]/50 bg-[var(--bg-elevated)] px-3 py-0.5 shadow-sm">
-            <span className="font-display text-[10px] font-bold tracking-widest text-[var(--text-primary)]">
+          <div className="absolute -top-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-[2px] border border-[#5B8FB9]/50 bg-[var(--bg-elevated)] px-2.5 py-0 shadow-sm lg:-top-3 lg:px-3 lg:py-0.5">
+            <span className="font-display text-[9.5px] font-bold tracking-widest text-[var(--text-primary)] lg:text-[10px]">
               {activeActor && !isSetup
                 ? `DECK · ${activeActor.name.split(' ')[0].toUpperCase()}`
                 : 'DECK'}
@@ -1537,37 +1545,37 @@ export default function PersonaBattle({
           </div>
 
           {isSetup ? (
-            <div className="flex w-full items-center justify-center gap-2 overflow-visible px-1">
+            <div className="flex w-full items-center justify-center gap-1.5 overflow-visible px-0.5 sm:gap-2">
               {(activeActor ? buildCharacterDeckCards(activeActor, false) : []).map((card) => (
                 <div
                   key={`setup-preview-${card.kind}`}
-                  className="flex h-[84px] flex-1 min-w-0 max-w-[116px] flex-col justify-between rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1.5 opacity-90 lg:h-[136px] lg:p-2 [@media(max-height:520px)]:h-[78px] [@media(max-height:520px)]:p-1"
+                  className="flex h-[76px] flex-1 min-w-0 max-w-[118px] flex-col justify-between overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1 opacity-90 sm:h-[88px] sm:p-1.5 lg:h-[132px] lg:p-2"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="rounded-[2px] bg-[#0184FF] px-1 py-0 text-[9px] font-bold tabular-nums text-white">
+                    <span className="rounded-[2px] bg-[#0184FF] px-1 py-0 text-[8.5px] font-bold tabular-nums text-white lg:text-[9px]">
                       {card.cost} AE
                     </span>
-                    <span className="truncate text-[7.5px] font-bold tracking-wider text-[var(--text-secondary)]">
+                    <span className="truncate text-[7px] font-bold tracking-wider text-[var(--text-secondary)]">
                       {card.kind}
                     </span>
                   </div>
-                  <p className="truncate font-display text-[10px] font-bold leading-tight text-[var(--text-primary)] lg:text-[11.5px]">
+                  <p className="truncate font-display text-[9.5px] font-bold leading-tight text-[var(--text-primary)] lg:text-[11.5px]">
                     {card.name}
                   </p>
-                  <p className="line-clamp-2 text-[8px] leading-tight text-[var(--text-secondary)] lg:text-[9.5px]">
+                  <p className="line-clamp-2 text-[7.5px] leading-[1.15] text-[var(--text-secondary)] sm:text-[8px] lg:line-clamp-3 lg:text-[9.5px]">
                     {card.shortEffect}
                   </p>
                 </div>
               ))}
             </div>
           ) : !activeActor ? (
-            <div className="flex items-center justify-center text-center text-[11.5px] font-semibold text-[var(--text-secondary)]">
+            <div className="flex items-center justify-center text-center text-[11px] font-semibold text-[var(--text-secondary)]">
               {isPvp && !isPlayerTurn
                 ? `Giliran ${opponentName} sedang berjalan...`
                 : 'Semua unit tim telah selesai beraksi — Giliran Musuh!'}
             </div>
           ) : (
-            <div className="flex w-full items-end justify-center gap-1.5 overflow-visible px-1 sm:gap-2">
+            <div className="flex w-full items-end justify-center gap-1.5 overflow-visible px-0.5 sm:gap-2">
               {actorDeck.map((card) => {
                 const meta = getCardVisualMeta(card, activeActor);
                 const IconComp = meta.icon;
@@ -1587,9 +1595,9 @@ export default function PersonaBattle({
                     }}
                     onClick={() => handleCardClick(card)}
                     style={{
-                      transform: isSelected ? 'translate3d(0, -10px, 0) scale(1.04)' : 'none',
+                      transform: isSelected ? 'translate3d(0, -8px, 0) scale(1.04)' : 'none',
                     }}
-                    className={`relative flex h-[92px] flex-1 min-w-0 max-w-[124px] flex-col justify-between rounded-[2px] border p-1.5 text-left transition-all duration-150 lg:h-[144px] lg:p-2.5 [@media(max-height:520px)]:h-[84px] [@media(max-height:520px)]:p-1 ${
+                    className={`relative flex h-[78px] flex-1 min-w-0 max-w-[126px] flex-col justify-between overflow-hidden rounded-[2px] border p-1 text-left transition-all duration-150 sm:h-[90px] sm:p-1.5 lg:h-[140px] lg:p-2 ${
                       card.kind === 'ULTIMATE' && card.ready
                         ? 'border-[#C8A97E] bg-[#C8A97E]/15'
                         : card.kind === 'SWAP'
@@ -1605,7 +1613,7 @@ export default function PersonaBattle({
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span
-                        className={`inline-flex h-4 shrink-0 items-center justify-center rounded-[2px] px-1 text-[8.5px] font-bold tabular-nums lg:text-[10px] ${
+                        className={`inline-flex h-3.5 shrink-0 items-center justify-center rounded-[2px] px-1 text-[8px] font-bold tabular-nums lg:h-4 lg:text-[9.5px] ${
                           card.kind === 'BASIC'
                             ? 'bg-[#6BA384] text-[#111317]'
                             : card.kind === 'SWAP'
@@ -1618,7 +1626,7 @@ export default function PersonaBattle({
                         {card.kind === 'BASIC' ? '+1 AE' : `${card.cost} AE`}
                       </span>
                       <span
-                        className={`truncate rounded-[2px] border px-1 py-0 text-[7px] font-bold leading-tight ${meta.badgeBg}`}
+                        className={`truncate rounded-[2px] border px-1 py-0 text-[6.5px] font-bold leading-tight lg:text-[7.5px] ${meta.badgeBg}`}
                       >
                         {meta.tagText}
                       </span>
@@ -1626,16 +1634,16 @@ export default function PersonaBattle({
 
                     <div className="flex items-center gap-1">
                       <IconComp
-                        className={`h-3 w-3 shrink-0 lg:h-3.5 lg:w-3.5 ${
+                        className={`h-2.5 w-2.5 shrink-0 lg:h-3.5 lg:w-3.5 ${
                           card.kind === 'ULTIMATE' ? 'text-[#C8A97E]' : 'text-[var(--text-primary)]'
                         }`}
                       />
-                      <span className="truncate font-display text-[10px] font-bold leading-tight text-[var(--text-primary)] lg:text-[12px] [@media(max-height:520px)]:text-[9.5px]">
+                      <span className="truncate font-display text-[9.5px] font-bold leading-tight text-[var(--text-primary)] sm:text-[10px] lg:text-[12px]">
                         {card.name}
                       </span>
                     </div>
 
-                    <p className="line-clamp-2 text-[8px] font-medium leading-tight text-[var(--text-secondary)] lg:line-clamp-3 lg:text-[10px] [@media(max-height:520px)]:text-[7.5px]">
+                    <p className="line-clamp-2 text-[7.5px] font-medium leading-[1.15] text-[var(--text-secondary)] sm:text-[8px] lg:line-clamp-3 lg:text-[10px]">
                       {card.shortEffect}
                     </p>
 

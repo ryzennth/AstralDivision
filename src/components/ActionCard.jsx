@@ -105,7 +105,7 @@ export function FannedCardBody({
       {/* Top Row: Category + AP Cost */}
       <div className="relative z-10 flex items-center justify-between gap-0.5">
         <span
-          className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 text-[7px] font-semibold uppercase tracking-wider sm:text-[8.5px] ${cat.badgeClass}`}
+          className={`inline-flex min-w-0 max-w-[62%] items-center gap-0.5 rounded-[2px] border px-1 py-0 text-[6.5px] font-semibold uppercase tracking-wider sm:text-[8px] ${cat.badgeClass}`}
         >
           {isEffect ? (
             <GeometricAstralEffectGlyph effectKey={card.effectKey} className="h-2.5 w-2.5 shrink-0" />
@@ -117,7 +117,7 @@ export function FannedCardBody({
           </span>
         </span>
         <span
-          className={`inline-flex shrink-0 items-center gap-0.5 rounded-[2px] px-1 py-0 text-[9px] font-bold tabular-nums sm:px-1.5 sm:text-[10.5px] ${
+          className={`inline-flex shrink-0 items-center gap-0.5 rounded-[2px] px-1 py-0 text-[8.5px] font-bold tabular-nums sm:px-1.5 sm:text-[10px] ${
             isDiscounted
               ? 'border border-[#6BA384]/50 bg-[#6BA384]/15 text-[#6BA384]'
               : canAfford
@@ -132,8 +132,8 @@ export function FannedCardBody({
 
       {/* Title */}
       <h4
-        className={`relative z-10 mt-0.5 font-display text-[10px] font-bold leading-tight sm:text-[11.5px] lg:text-[12px] ${
-          isPreview ? '' : 'line-clamp-2'
+        className={`relative z-10 mt-0.5 font-display text-[9.5px] font-bold leading-tight sm:text-[11px] lg:text-[12px] ${
+          isPreview ? '' : 'line-clamp-1'
         } ${isChaos ? 'text-[#C8A97E]' : isEffect ? 'text-[#DCE9F7]' : 'text-[#ECEEF2]'}`}
       >
         {card.name}
@@ -141,15 +141,15 @@ export function FannedCardBody({
 
       {/* Description */}
       <p
-        className={`relative z-10 text-[8.5px] leading-tight text-[#9499A6] sm:text-[9.5px] sm:leading-snug lg:text-[10px] ${
-          isPreview ? 'line-clamp-none' : 'line-clamp-3'
+        className={`relative z-10 overflow-hidden text-[8px] leading-[1.18] text-[#9499A6] sm:text-[9px] lg:text-[10px] ${
+          isPreview ? 'line-clamp-none' : 'line-clamp-2'
         }`}
       >
         {getCardDescription(card, infoMode)}
       </p>
 
       {/* Footer Target Scope */}
-      <div className="relative z-10 flex items-center justify-between border-t border-white/[0.08] pt-0.5 text-[7px] font-medium tracking-wide text-[#9499A6] sm:text-[8.5px]">
+      <div className="relative z-10 hidden items-center justify-between border-t border-white/[0.08] pt-0.5 text-[7.5px] font-medium tracking-wide text-[#9499A6] sm:flex lg:text-[8.5px]">
         <span className="truncate">
           {card.category === 'BUFF'
             ? 'Ally'
@@ -205,7 +205,7 @@ export default function ActionCard({
         zIndex: isPreview ? 50 : 10 + index,
         transformOrigin: 'bottom center',
       }}
-      className={`relative h-[112px] min-w-0 flex-1 max-w-[122px] select-none transition-all duration-150 ease-out lg:h-[138px] [@media(max-height:500px)]:h-[94px] ${
+      className={`relative h-[106px] min-w-0 flex-1 max-w-[122px] select-none transition-all duration-150 ease-out sm:h-[118px] lg:h-[138px] [@media(max-height:500px)]:h-[96px] ${
         isInteractive
           ? 'touch-none cursor-grab active:cursor-grabbing'
           : 'touch-manipulation cursor-not-allowed opacity-45 grayscale-[40%]'
