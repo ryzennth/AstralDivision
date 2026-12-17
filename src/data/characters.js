@@ -740,8 +740,8 @@ export const CHARACTERS = [
     obtainMethod: 'limited_banner',
     isAvailable: true,
     attackType: 'melee',
-    portrait: '/assets/saitama.webp',
-    ultimateArt: '/assets/saitama_ulti.webp',
+    portrait: '/portraits/saitama.webp',
+    ultimateArt: '/ultimates/saitama_ult.webp',
     element: 'PUR',
     ambientColor: {
       name: 'Crimson Cape',
@@ -775,8 +775,8 @@ export const CHARACTERS = [
     obtainMethod: 'limited_banner',
     isAvailable: true,
     attackType: 'ranged',
-    portrait: '/assets/cosmic_garou.webp',
-    ultimateArt: '/assets/cosmic_garou_ulti.webp',
+    portrait: '/portraits/cosmic_garou.webp',
+    ultimateArt: '/ultimates/cosmic_garou_ult.webp',
     element: 'ABY',
     ambientColor: {
       name: 'Cosmic Void',
