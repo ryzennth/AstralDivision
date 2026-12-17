@@ -231,8 +231,9 @@ export default function PersonaBattle({
       opponentName: isPvp ? opponentName : `Rush Break (${battle.aiDifficulty})`,
       rounds: battle.round,
       playerTeamIds: battle.playerUnits.map((u) => u.id),
-    }).then((updated) => {
-      if (updated) onMatchRecorded?.(updated);
+    }).then((result) => {
+      const updatedPlayer = result?.player || (result?.id && result?.username ? result : null);
+      if (updatedPlayer) onMatchRecorded?.(updatedPlayer);
     });
   }, [
     battle.phase,

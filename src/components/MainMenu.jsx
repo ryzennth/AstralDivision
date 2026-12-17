@@ -641,15 +641,6 @@ export default function MainMenu({
                   onSelectSkin={onSelectSkin}
                   onSavePreset={onSavePreset}
                   onGoToShop={() => setActiveView('shop')}
-                  headerActions={
-                    <button
-                      type="button"
-                      onClick={handleOpenPlayDuel}
-                      className="cursor-pointer rounded-[2px] bg-[var(--cta-bg)] px-3.5 py-1.5 font-display text-[13px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
-                    >
-                      Start Duel →
-                    </button>
-                  }
                 />
               </div>
             )}

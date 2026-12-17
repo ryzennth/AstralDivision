@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   History,
+  Info,
   Loader2,
   ShieldCheck,
   Sparkles,
@@ -18,7 +20,6 @@ import {
   BANNER_DURATION_BADGE,
   BANNERS,
   DUPLICATE_S_SHARD_BONUS,
-  EVENT_TITLE,
   F2P_S_RATE,
   HARD_PITY,
   PAID_S_RATE,
@@ -51,11 +52,13 @@ export default function SummonScreen({
   const [ticketType, setTicketType] = useState('f2p');
   const [pullResults, setPullResults] = useState(null);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [showRateModal, setShowRateModal] = useState(false);
+  const [showExchangeModal, setShowExchangeModal] = useState(false);
   const [historyRows, setHistoryRows] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [errorBanner, setErrorBanner] = useState('');
   const [infoBanner, setInfoBanner] = useState('');
-  useBodyScrollLock(showHistoryModal);
+  useBodyScrollLock(showHistoryModal || showRateModal || showExchangeModal);
 
   useEffect(() => {
     if (!showHistoryModal || !player?.username) return;
@@ -122,11 +125,11 @@ export default function SummonScreen({
   };
 
   const content = (
-    <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden pb-1">
-      {/* 1. Header Standalone */}
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      {/* 1. Top Bar (Mode Standalone) */}
       {!embedded && (
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[4px] bg-[var(--bg-surface)] p-4">
-          <div className="flex items-center gap-3">
+        <header className="mb-2 flex h-12 shrink-0 items-center justify-between gap-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onMouseEnter={playMenuHover}
@@ -134,24 +137,20 @@ export default function SummonScreen({
                 playCardSelect();
                 onBackToMenu?.();
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-2 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-[0.97]"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-[0.97]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Menu
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Kembali</span>
             </button>
-            <div>
-              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                Event · {EVENT_TITLE}
-              </p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-[20px] font-bold text-[var(--text-primary)] sm:text-[24px]">
-                  Astral Resonance Summon
-                </h1>
-                <span className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--accent-gold)]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[var(--accent-gold)]">
-                  <Sparkles className="h-3 w-3" />
-                  {BANNER_DURATION_BADGE}
-                </span>
-              </div>
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-[15px] font-bold text-[var(--text-primary)] sm:text-[18px]">
+                Astral Resonance Gacha
+              </h1>
             </div>
+            <span className="hidden items-center gap-1 rounded-[2px] bg-[var(--accent-gold)]/12 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-gold)] md:inline-flex">
+              <Sparkles className="h-3 w-3" />
+              {BANNER_DURATION_BADGE}
+            </span>
           </div>
 
           <ResourceBar
@@ -165,12 +164,12 @@ export default function SummonScreen({
         </header>
       )}
 
-      {/* Split Layout: Vertical Banner Rail on Left (md+) / Compact Strip on Mobile + Banner & Summon Controls on Right */}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden md:flex-row">
-        {/* Left Vertical Banner Selector */}
+      {/* 2. Split Utama: Panel Kiri (List Banner) + Area Showcase Kanan (Artwork Full + Tombol Summon Pojok Kanan Bawah) */}
+      <div className="flex min-h-0 flex-1 flex-row gap-2.5 overflow-hidden sm:gap-3">
+        {/* Panel Kiri — Daftar Banner Vertikal Kompak */}
         <aside
           aria-label="Daftar Banner Gacha"
-          className="flex shrink-0 gap-2 overflow-x-auto pb-1 md:w-[216px] md:flex-col md:overflow-y-auto md:overflow-x-hidden md:pb-0 md:pr-1"
+          className="flex w-[132px] shrink-0 flex-col gap-1.5 overflow-y-auto pr-0.5 sm:w-[174px] md:w-[215px]"
         >
           {BANNERS.map((b) => {
             const selected = b.id === activeBannerId;
@@ -190,16 +189,14 @@ export default function SummonScreen({
                   setErrorBanner('');
                   setInfoBanner('');
                 }}
-                className={`flex min-w-[144px] shrink-0 cursor-pointer items-center gap-2.5 rounded-[2px] px-3 py-2 text-left transition active:scale-[0.97] md:min-w-0 md:w-full ${
+                className={`flex w-full shrink-0 cursor-pointer items-center gap-2 rounded-[2px] border px-2 py-2 text-left transition active:scale-[0.98] sm:px-2.5 ${
                   selected
-                    ? isLim
-                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-gold)]'
-                      : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-astral)]'
-                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                    ? 'border-2 border-[#0184FF] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {bChar && (
-                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-[2px] bg-[#111317]">
+                  <div className="h-8 w-8 shrink-0 overflow-hidden rounded-[2px] bg-[#111317] sm:h-9 sm:w-9">
                     <CharacterArt
                       src={bChar.portrait}
                       alt={bChar.name}
@@ -209,16 +206,14 @@ export default function SummonScreen({
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={`text-[10.5px] font-semibold ${
-                        isLim ? 'text-[var(--accent-gold)]' : 'text-[var(--accent-astral)]'
-                      }`}
-                    >
-                      {isLim ? 'Limited' : 'Standard'}
-                    </span>
-                  </div>
-                  <span className="mt-0.5 block truncate font-display text-[13.5px] font-bold">
+                  <span
+                    className={`block text-[9.5px] font-semibold leading-none sm:text-[10px] ${
+                      isLim ? 'text-[var(--accent-gold)]' : 'text-[var(--accent-astral)]'
+                    }`}
+                  >
+                    {isLim ? 'Limited' : 'Standard'}
+                  </span>
+                  <span className="mt-1 block truncate font-display text-[11.5px] font-bold leading-tight sm:text-[13px]">
                     {b.shortTitle}
                   </span>
                 </div>
@@ -227,345 +222,215 @@ export default function SummonScreen({
           })}
         </aside>
 
-        {/* Main Banner & Summon Panel (Fits viewport cleanly, scrolls internally on short screens) */}
-        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-          <div className="grid min-h-full gap-3 pb-2 md:grid-cols-[1.25fr_1fr] xl:grid-cols-[1.4fr_1fr]">
-          {/* Left: Clean Banner Visual & Rate-Up Focus (no character stats/passive/ult clutter) */}
-          <div className="flex flex-col justify-between gap-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4">
-            {featuredChar ? (
-              <>
-                <div className="relative aspect-video max-h-[34dvh] w-full overflow-hidden rounded-[2px] bg-[#121316] md:max-h-[44dvh]">
-                  <CharacterArt
-                    src={featuredChar.ultimateArt}
-                    alt={featuredChar.name}
-                    name={featuredChar.name}
-                    ambientColor={featuredChar.ambientColor}
-                    className="h-full w-full object-cover object-center"
-                  />
-                  <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
-                    <span className="rounded-[2px] bg-[#C8A97E] px-2 py-0.5 text-[11px] font-bold text-[#121316]">
-                      S-Limited Rate Up
-                    </span>
-                    <span className="rounded-[2px] bg-black/75 px-2 py-0.5 text-[11px] font-medium text-[#C8A97E]">
-                      {banner.durationBadge || BANNER_DURATION_BADGE}
-                    </span>
-                    {(player.ownedCharacters || []).includes(featuredChar.id) && (
-                      <span className="rounded-[2px] bg-black/75 px-2 py-0.5 text-[11px] font-bold text-[#6BA384]">
-                        Dimiliki
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    className="absolute inset-x-0 bottom-0 px-4 py-3"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, transparent 0%, rgba(12,14,18,0.88) 100%)',
-                    }}
-                  >
-                    <p className="text-[12px] font-medium text-[#C8A97E]">
-                      {banner.name}
-                    </p>
-                    <h2 className="font-display text-[22px] font-bold text-white sm:text-[26px]">
-                      {featuredChar.name}
-                    </h2>
-                  </div>
-                </div>
+        {/* Showcase Utama — Full Artwork + Tombol Summon di Pojok Kanan Bawah */}
+        <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[#111317]">
+          {featuredChar ? (
+            <>
+              <CharacterArt
+                src={featuredChar.ultimateArt}
+                alt={featuredChar.name}
+                name={featuredChar.name}
+                ambientColor={featuredChar.ambientColor}
+                className="h-full w-full object-cover object-center"
+              />
 
-                {multiFeaturedChars.length > 1 && (
-                  <div className="grid grid-cols-4 gap-2">
-                    {multiFeaturedChars.map((spirit) => {
-                      const activeSpirit = spirit.id === featuredChar.id;
-                      const spiritOwned = (player.ownedCharacters || []).includes(spirit.id);
-                      return (
-                        <button
-                          key={spirit.id}
-                          type="button"
-                          onClick={() => {
-                            playCardSelect();
-                            setPreviewCharId(spirit.id);
-                          }}
-                          className={`cursor-pointer overflow-hidden rounded-[2px] p-1 text-left transition ${
-                            activeSpirit
-                              ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-gold)]'
-                              : 'bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)]'
-                          }`}
-                        >
-                          <div className="relative aspect-[5/4] overflow-hidden rounded-[2px]">
-                            <CharacterArt
-                              src={spirit.portrait}
-                              alt={spirit.name}
-                              name={spirit.name}
-                              ambientColor={spirit.ambientColor}
-                            />
-                            {spiritOwned && (
-                              <span className="absolute bottom-1 left-1 rounded-[2px] bg-[#6BA384] px-1 text-[8.5px] font-bold text-[#121316]">
-                                Dimiliki
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1 truncate text-center font-display text-[11.5px] font-bold text-[var(--text-primary)]">
-                            {spirit.name.split(' ')[0]}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+              {/* Overlay Gradien Tipis untuk Keterbacaan Teks */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(11,13,18,0.88) 0%, rgba(11,13,18,0.38) 48%, rgba(11,13,18,0.12) 100%), linear-gradient(180deg, rgba(11,13,18,0.25) 0%, transparent 40%, rgba(11,13,18,0.92) 100%)',
+                }}
+              />
 
-                <p className="rounded-[2px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)] sm:text-[13px]">
-                  {banner.desc}
-                </p>
-              </>
-            ) : (
-              <>
-                <div>
-                  <span className="rounded-[2px] bg-[var(--accent-astral)]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[var(--accent-astral)]">
-                    {banner.durationBadge || 'Permanent Standard Pool'}
+              {/* Top-Left Info Karakter & Banner */}
+              <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-[68%] space-y-1.5 sm:left-5 sm:top-4">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-[2px] bg-[#C8A97E] px-2 py-0.5 text-[10px] font-bold text-[#111317] sm:text-[11px]">
+                    S-Limited Rate Up
                   </span>
-                  <h2 className="mt-1.5 font-display text-[20px] font-bold text-[var(--text-primary)] sm:text-[24px]">
-                    {banner.name}
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                    {banner.desc}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {STANDARD_S_POOL.map((char, idx) => {
-                    const owned = (player.ownedCharacters || []).includes(char.id);
-                    const el = ELEMENTS[char.element];
-                    return (
-                      <div
-                        key={char.id}
-                        style={{ '--stagger-i': idx }}
-                        className="animate-stagger-item overflow-hidden rounded-[2px] bg-[var(--bg-canvas)] p-1.5"
-                      >
-                        <div className="relative aspect-[5/4] overflow-hidden rounded-[2px]">
-                          <CharacterArt
-                            src={char.portrait}
-                            alt={char.name}
-                            name={char.name}
-                            ambientColor={char.ambientColor}
-                          />
-                          <span
-                            className={`absolute right-1 top-1 rounded-[2px] px-1 text-[9px] font-bold ${el.badgeClass}`}
-                          >
-                            {char.element}
-                          </span>
-                          {owned && (
-                            <span className="absolute bottom-1 left-1 rounded-[2px] bg-[#6BA384] px-1 text-[9px] font-bold text-[#111317]">
-                              Dimiliki
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 truncate text-center font-display text-[11.5px] font-bold text-[var(--text-primary)]">
-                          {char.name}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Right: Pity, Ticket Exchange & Pull Controls */}
-          <div className="flex flex-col justify-between gap-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4">
-            <div className="space-y-3.5">
-              {/* Pity & Rate-On Box */}
-              <div className="rounded-[4px] bg-[var(--bg-canvas)] p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-medium text-[var(--text-secondary)]">
-                    {isLimited ? 'Shared Limited Pity' : 'Standard Pity'}
+                  <span className="hidden rounded-[2px] bg-black/70 px-2 py-0.5 text-[10px] font-medium text-[#C8A97E] sm:inline-block">
+                    {banner.durationBadge || BANNER_DURATION_BADGE}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playCardSelect();
-                        setShowHistoryModal(true);
-                      }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] active:scale-[0.97]"
-                    >
-                      <History className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
-                      History
-                    </button>
-                    <span className="font-display text-[16px] font-bold tabular-nums text-[var(--accent-gold)]">
-                      {currentPity} / {HARD_PITY}
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-[2px] bg-[var(--bg-elevated)]">
-                  <div
-                    className="h-full bg-[var(--accent-gold)] transition-all duration-300"
-                    style={{ width: `${Math.min(100, (currentPity / HARD_PITY) * 100)}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[12px] tabular-nums">
-                  <span className="text-[var(--text-secondary)]">
-                    Jaminan S-Rank dalam <strong className="text-[var(--text-primary)]">{remainingToPity}</strong> pull
-                  </span>
-                  {isLimited && (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-[4px] px-2 py-0.5 font-semibold ${
-                        player.isGuaranteed
-                          ? 'bg-[var(--accent-sage)]/15 text-[var(--accent-sage)]'
-                          : 'bg-[var(--accent-gold)]/12 text-[var(--accent-gold)]'
-                      }`}
-                    >
-                      <ShieldCheck className="h-3 w-3" />
-                      {player.isGuaranteed ? 'Rate On (100%)' : '50/50 Rate Off'}
+                  {(player.ownedCharacters || []).includes(featuredChar.id) && (
+                    <span className="rounded-[2px] bg-[#6BA384] px-2 py-0.5 text-[10px] font-bold text-[#111317] sm:text-[11px]">
+                      Dimiliki
                     </span>
                   )}
                 </div>
-              </div>
 
-              {/* Ticket Selector */}
-              <div className="space-y-2">
-                <label className="block text-[13px] font-medium text-[var(--text-secondary)]">
-                  Pilih Tiket Summon
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onMouseEnter={playMenuHover}
-                    onClick={() => {
-                      playCardSelect();
-                      setTicketType('f2p');
-                    }}
-                    className={`cursor-pointer rounded-[2px] p-2.5 text-left transition active:scale-[0.97] ${
-                      ticketType === 'f2p'
-                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-astral)]'
-                        : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1 font-display text-[13px] font-bold">
-                        <Ticket className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
-                        Free Ticket
-                      </span>
-                      <span className="text-[13px] font-bold tabular-nums text-[var(--accent-astral)]">
-                        {player.f2pTickets || 0}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[12px] tabular-nums text-[var(--text-secondary)]">
-                      S-Rate: 1.6%
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onMouseEnter={playMenuHover}
-                    onClick={() => {
-                      playCardSelect();
-                      setTicketType('paid');
-                    }}
-                    className={`cursor-pointer rounded-[2px] p-2.5 text-left transition active:scale-[0.97] ${
-                      ticketType === 'paid'
-                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-gold)]'
-                        : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1 font-display text-[13px] font-bold">
-                        <Sparkles className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
-                        Paid Ticket
-                      </span>
-                      <span className="text-[13px] font-bold tabular-nums text-[var(--accent-gold)]">
-                        {player.paidTickets || 0}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[12px] tabular-nums text-[var(--accent-gold)]">
-                      S-Rate: 6.6% (+5%)
-                    </p>
-                  </button>
-                </div>
-                <p className="text-[12px] tabular-nums text-[var(--text-secondary)]">
-                  Rate aktif: <span className="font-medium text-[var(--text-primary)]">{activeRateLabel}</span> · Duplikat = +{DUPLICATE_S_SHARD_BONUS} Shard
+                <p className="text-[11.5px] font-semibold text-[#C8A97E] sm:text-[13px]">
+                  {banner.name}
+                </p>
+                <h2 className="font-display text-[22px] font-bold leading-tight text-white sm:text-[30px] lg:text-[34px]">
+                  {featuredChar.name}
+                </h2>
+                <p className="hidden max-w-md text-[12.5px] leading-relaxed text-white/80 md:block">
+                  {banner.desc}
                 </p>
               </div>
 
-              {/* Ticket Exchange */}
-              <div className="space-y-2 rounded-[4px] bg-[var(--bg-canvas)] p-3">
-                <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                  Tukar Tiket (160 / Tiket)
+              {/* Multi-Featured Spirit Switcher (Pojok Kanan Atas jika Banner Multi-Rate-Up) */}
+              {multiFeaturedChars.length > 1 && (
+                <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-black/65 p-1 backdrop-blur-xs sm:right-4 sm:top-4">
+                  {multiFeaturedChars.map((spirit) => {
+                    const activeSpirit = spirit.id === featuredChar.id;
+                    const spiritOwned = (player.ownedCharacters || []).includes(spirit.id);
+                    return (
+                      <button
+                        key={spirit.id}
+                        type="button"
+                        onClick={() => {
+                          playCardSelect();
+                          setPreviewCharId(spirit.id);
+                        }}
+                        title={spirit.name}
+                        className={`relative h-9 w-9 cursor-pointer overflow-hidden rounded-[2px] transition sm:h-11 sm:w-11 ${
+                          activeSpirit
+                            ? 'ring-2 ring-[#0184FF] opacity-100'
+                            : 'opacity-65 hover:opacity-100'
+                        }`}
+                      >
+                        <CharacterArt
+                          src={spirit.portrait}
+                          alt={spirit.name}
+                          name={spirit.name}
+                          ambientColor={spirit.ambientColor}
+                        />
+                        {spiritOwned && (
+                          <span className="absolute bottom-0 right-0 h-2 w-2 bg-[#6BA384]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            /* Showcase Standard Pool (Saat tab Standard Banner aktif) */
+            <div className="flex min-h-0 flex-1 flex-col justify-between bg-[var(--bg-surface)] p-3 pb-24 sm:p-5 sm:pb-24">
+              <div className="shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-[2px] bg-[var(--accent-astral)]/15 px-2 py-0.5 text-[11px] font-bold text-[var(--accent-astral)]">
+                    {banner.durationBadge || 'Permanent Standard Pool'}
+                  </span>
+                </div>
+                <h2 className="mt-1 font-display text-[18px] font-bold text-[var(--text-primary)] sm:text-[24px]">
+                  {banner.name}
+                </h2>
+                <p className="mt-0.5 hidden text-[12.5px] text-[var(--text-secondary)] sm:block">
+                  {banner.desc}
                 </p>
-                <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums">
-                  <span className="text-[var(--text-primary)]">
-                    {TICKET_COST_SHARDS} Shard → 1 Free Ticket
-                  </span>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      disabled={isProcessingTopUp}
-                      onClick={() => handleExchange('f2p', 1)}
-                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97]"
-                    >
-                      +1
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isProcessingTopUp}
-                      onClick={() => handleExchange('f2p', 10)}
-                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97]"
-                    >
-                      +10
-                    </button>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums">
-                  <span className="text-[var(--accent-gold)]">
-                    {TICKET_COST_PRISMS} Prism → 1 Paid Ticket
-                  </span>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      disabled={isProcessingTopUp}
-                      onClick={() => handleExchange('paid', 1)}
-                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97]"
-                    >
-                      +1
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isProcessingTopUp}
-                      onClick={() => handleExchange('paid', 10)}
-                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97]"
-                    >
-                      +10
-                    </button>
-                  </div>
-                </div>
               </div>
 
-              {errorBanner && (
-                <div className="rounded-[4px] bg-[var(--accent-coral)]/12 px-3 py-2 text-[13px] text-[var(--accent-coral)]">
-                  {errorBanner}
-                </div>
-              )}
-              {infoBanner && (
-                <div className="rounded-[4px] bg-[var(--accent-sage)]/12 px-3 py-2 text-[13px] text-[var(--accent-sage)]">
-                  {infoBanner}
-                </div>
-              )}
+              <div className="mt-2 grid min-h-0 flex-1 grid-cols-4 gap-2 overflow-y-auto pr-0.5">
+                {STANDARD_S_POOL.map((char, idx) => {
+                  const owned = (player.ownedCharacters || []).includes(char.id);
+                  const el = ELEMENTS[char.element];
+                  return (
+                    <div
+                      key={char.id}
+                      style={{ '--stagger-i': idx }}
+                      className="animate-stagger-item flex flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1.5"
+                    >
+                      <div className="relative min-h-0 flex-1 overflow-hidden rounded-[2px]">
+                        <CharacterArt
+                          src={char.portrait}
+                          alt={char.name}
+                          name={char.name}
+                          ambientColor={char.ambientColor}
+                        />
+                        <span
+                          className={`absolute right-1 top-1 rounded-[2px] px-1 text-[8.5px] font-bold ${el.badgeClass}`}
+                        >
+                          {char.element}
+                        </span>
+                        {owned && (
+                          <span className="absolute bottom-1 left-1 rounded-[2px] bg-[#6BA384] px-1 text-[8.5px] font-bold text-[#111317]">
+                            Dimiliki
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 shrink-0 truncate text-center font-display text-[10.5px] font-bold text-[var(--text-primary)] sm:text-[11.5px]">
+                        {char.name.split(' ')[0]}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Pojok Kiri Bawah Showcase — Info Ringkas Rate Aktif */}
+          <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[44%] flex-col gap-1 sm:flex">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-[2px] bg-black/70 px-2.5 py-1 text-[11px] font-medium tabular-nums text-white/85 backdrop-blur-xs">
+              Rate Aktif: <strong className="text-[#C8A97E]">{activeRateLabel}</strong>
+            </span>
+          </div>
+
+          {/* Pojok Kanan Bawah Showcase — Pemilih Tiket + Tombol Summon 1x & Summon 10x */}
+          <div className="absolute bottom-2.5 right-2.5 z-20 flex flex-col items-end gap-1.5 sm:bottom-4 sm:right-4">
+            {(errorBanner || infoBanner) && (
+              <div
+                className={`rounded-[2px] px-2.5 py-1 text-[11.5px] font-semibold shadow-md ${
+                  errorBanner
+                    ? 'bg-[#991B1B] text-white'
+                    : 'bg-[#6BA384] text-[#111317]'
+                }`}
+              >
+                {errorBanner || infoBanner}
+              </div>
+            )}
+
+            {/* Toggle Jenis Tiket (F2P / Paid) */}
+            <div className="flex items-center gap-1 rounded-[2px] border border-white/15 bg-black/75 p-1 backdrop-blur-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  playCardSelect();
+                  setTicketType('f2p');
+                }}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[2px] px-2 py-1 text-[11px] font-bold tabular-nums transition ${
+                  ticketType === 'f2p'
+                    ? 'bg-[#0184FF] text-white'
+                    : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <Ticket className="h-3 w-3" />
+                Free: {player.f2pTickets || 0}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playCardSelect();
+                  setTicketType('paid');
+                }}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[2px] px-2 py-1 text-[11px] font-bold tabular-nums transition ${
+                  ticketType === 'paid'
+                    ? 'bg-[#C8A97E] text-[#111317]'
+                    : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <Sparkles className="h-3 w-3" />
+                Paid: {player.paidTickets || 0}
+              </button>
             </div>
 
-            {/* 1x and 10x Summon Buttons */}
-            <div className="grid grid-cols-2 gap-2.5 pt-2">
+            {/* Tombol Summon 1x & 10x */}
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onMouseEnter={playMenuHover}
                 onClick={() => handleSummonClick(1)}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-[4px] py-3 font-display transition active:scale-[0.97] ${
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-[2px] border px-3.5 py-2 font-display shadow-lg transition active:scale-[0.97] sm:min-w-[122px] sm:px-4 sm:py-2.5 ${
                   activeTicketCount >= 1
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:opacity-85'
-                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-60'
+                    ? 'border-white/25 bg-[#1E232D]/95 text-white hover:border-[#0184FF]'
+                    : 'border-white/10 bg-[#14171D]/85 text-white/55'
                 }`}
               >
-                <span className="text-[14px] font-bold">
-                  Summon 1x
-                </span>
-                <span className="mt-0.5 text-[12px] tabular-nums opacity-80">
+                <span className="text-[12.5px] font-bold sm:text-[14px]">Summon 1x</span>
+                <span className="text-[10.5px] font-medium tabular-nums opacity-85 sm:text-[11px]">
                   1 {ticketType === 'paid' ? 'Paid Ticket' : 'Free Ticket'}
                 </span>
               </button>
@@ -574,22 +439,86 @@ export default function SummonScreen({
                 type="button"
                 onMouseEnter={playMenuHover}
                 onClick={() => handleSummonClick(10)}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-[4px] py-3 font-display transition active:scale-[0.97] ${
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-[2px] border px-4 py-2 font-display shadow-lg transition active:scale-[0.97] sm:min-w-[138px] sm:px-5 sm:py-2.5 ${
                   activeTicketCount >= 10
-                    ? 'bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
-                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-60'
+                    ? 'border-[#C8A97E] bg-[#ECEEF2] text-[#111317] hover:brightness-95'
+                    : 'border-white/10 bg-[#14171D]/85 text-white/55'
                 }`}
               >
-                <span className="text-[14px] font-bold">
-                  Summon 10x
-                </span>
-                <span className="mt-0.5 text-[12px] font-semibold tabular-nums opacity-85">
+                <span className="text-[12.5px] font-bold sm:text-[14px]">Summon 10x</span>
+                <span className="text-[10.5px] font-semibold tabular-nums opacity-85 sm:text-[11px]">
                   10 {ticketType === 'paid' ? 'Paid Ticket' : 'Free Ticket'}
                 </span>
               </button>
             </div>
           </div>
-        </div>
+        </section>
+      </div>
+
+      {/* 3. Panel Bawah Tengah (Trapesium / Dock Gelap): Info Pity & Akses Detail Rate / History / Exchange */}
+      <div className="flex shrink-0 justify-center pt-1.5 sm:pt-2">
+        <div
+          style={{
+            clipPath: 'polygon(14px 0, calc(100% - 14px) 0, 100% 100%, 0 100%)',
+          }}
+          className="flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-2 shadow-[0_-6px_24px_rgba(0,0,0,0.28)] sm:px-8"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="truncate font-display text-[12px] font-bold text-[var(--text-primary)] sm:text-[13px]">
+              {banner.shortTitle}
+            </span>
+            <span className="rounded-[2px] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[var(--accent-gold)]">
+              Pity {currentPity} / {HARD_PITY}
+            </span>
+            {isLimited && (
+              <span
+                className={`hidden items-center gap-1 rounded-[2px] px-2 py-0.5 text-[10.5px] font-semibold sm:inline-flex ${
+                  player.isGuaranteed
+                    ? 'bg-[#6BA384]/15 text-[#6BA384]'
+                    : 'bg-[#C8A97E]/12 text-[#C8A97E]'
+                }`}
+              >
+                <ShieldCheck className="h-3 w-3" />
+                {player.isGuaranteed ? 'Rate On' : '50/50'}
+              </span>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                playCardSelect();
+                setShowRateModal(true);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+            >
+              <Info className="h-3 w-3 text-[#0184FF]" />
+              Detail Rate
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playCardSelect();
+                setShowHistoryModal(true);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+            >
+              <History className="h-3 w-3 text-[#C8A97E]" />
+              History
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playCardSelect();
+                setShowExchangeModal(true);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[#0184FF]/15 px-2.5 py-1 text-[11.5px] font-semibold text-[#0184FF] transition hover:bg-[#0184FF]/25"
+            >
+              <ArrowLeftRight className="h-3 w-3" />
+              Exchange
+            </button>
+          </div>
         </div>
       </div>
 
@@ -599,6 +528,169 @@ export default function SummonScreen({
         equippedSkins={player?.equippedSkins || {}}
         onClose={() => setPullResults(null)}
       />
+
+      {/* Modal Detail Rate & Pity */}
+      {showRateModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
+            onClick={() => setShowRateModal(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="animate-modal-enter flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+            >
+              <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
+                <div>
+                  <p className="text-[12px] font-medium text-[var(--accent-astral)]">
+                    {banner.name}
+                  </p>
+                  <h2 className="font-display text-[17px] font-bold">Detail Rate &amp; Pity</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRateModal(false)}
+                  className="cursor-pointer rounded-[2px] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </header>
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--bg-canvas)] p-5 text-[13px]">
+                <div className="rounded-[2px] bg-[var(--bg-surface)] p-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--text-secondary)]">Pity Saat Ini</span>
+                    <strong className="tabular-nums text-[var(--accent-gold)]">
+                      {currentPity} / {HARD_PITY}
+                    </strong>
+                  </div>
+                  <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+                    Jaminan S-Rank maksimal dalam <strong className="text-[var(--text-primary)]">{remainingToPity}</strong> pull lagi.
+                  </p>
+                  {isLimited && (
+                    <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+                      Status jaminan Limited: <strong className="text-[#6BA384]">{player.isGuaranteed ? 'Rate On (100% Featured)' : '50/50 Rate Off'}</strong>
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1.5 rounded-[2px] bg-[var(--bg-surface)] p-3.5 tabular-nums">
+                  <p className="font-display text-[14px] font-bold">Perbandingan Tiket</p>
+                  <p className="text-[var(--text-secondary)]">
+                    • Free Ticket: Base S-Rank Rate <strong className="text-[var(--text-primary)]">1.6%</strong>
+                  </p>
+                  <p className="text-[var(--text-secondary)]">
+                    • Paid Ticket: Base S-Rank Rate <strong className="text-[var(--accent-gold)]">6.6% (+5% Bonus)</strong>
+                  </p>
+                  <p className="text-[var(--text-secondary)]">
+                    • Duplikat karakter S-Rank otomatis dikonversi menjadi <strong className="text-[var(--accent-gold)]">+{DUPLICATE_S_SHARD_BONUS} Astral Shard</strong>.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Modal Tukar Tiket (Exchange) */}
+      {showExchangeModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
+            onClick={() => setShowExchangeModal(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="animate-modal-enter flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+            >
+              <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
+                <div>
+                  <p className="text-[12px] font-medium text-[var(--accent-astral)]">
+                    160 Resource = 1 Tiket
+                  </p>
+                  <h2 className="font-display text-[17px] font-bold">Exchange Tiket Summon</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowExchangeModal(false)}
+                  className="cursor-pointer rounded-[2px] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </header>
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--bg-canvas)] p-5 text-[13px] tabular-nums">
+                <div className="rounded-[2px] bg-[var(--bg-surface)] p-3.5">
+                  <div className="flex items-center justify-between">
+                    <span>{TICKET_COST_SHARDS} Astral Shard → 1 Free Ticket</span>
+                    <span className="text-[12px] text-[var(--text-secondary)]">
+                      Saldo: {Number(player.astralShards || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={isProcessingTopUp}
+                      onClick={() => handleExchange('f2p', 1)}
+                      className="flex-1 cursor-pointer rounded-[2px] bg-[#0184FF]/15 py-2 font-bold text-[#0184FF] hover:bg-[#0184FF] hover:text-white disabled:opacity-45"
+                    >
+                      Tukar +1
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isProcessingTopUp}
+                      onClick={() => handleExchange('f2p', 10)}
+                      className="flex-1 cursor-pointer rounded-[2px] bg-[#0184FF] py-2 font-bold text-white hover:opacity-90 disabled:opacity-45"
+                    >
+                      Tukar +10
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-[2px] bg-[var(--bg-surface)] p-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[var(--accent-gold)]">
+                      {TICKET_COST_PRISMS} Astral Prism → 1 Paid Ticket
+                    </span>
+                    <span className="text-[12px] text-[var(--text-secondary)]">
+                      Saldo: {Number(player.astralPrisms || 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={isProcessingTopUp}
+                      onClick={() => handleExchange('paid', 1)}
+                      className="flex-1 cursor-pointer rounded-[2px] bg-[#C8A97E]/15 py-2 font-bold text-[#C8A97E] hover:bg-[#C8A97E] hover:text-[#111317] disabled:opacity-45"
+                    >
+                      Tukar +1
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isProcessingTopUp}
+                      onClick={() => handleExchange('paid', 10)}
+                      className="flex-1 cursor-pointer rounded-[2px] bg-[#C8A97E] py-2 font-bold text-[#111317] hover:opacity-90 disabled:opacity-45"
+                    >
+                      Tukar +10
+                    </button>
+                  </div>
+                </div>
+
+                {(errorBanner || infoBanner) && (
+                  <p
+                    className={`rounded-[2px] px-3 py-2 text-[12.5px] font-semibold ${
+                      errorBanner
+                        ? 'bg-[#C76D6D]/15 text-[#C76D6D]'
+                        : 'bg-[#6BA384]/15 text-[#6BA384]'
+                    }`}
+                  >
+                    {errorBanner || infoBanner}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Summon History Modal */}
       {showHistoryModal &&
@@ -716,7 +808,7 @@ export default function SummonScreen({
   if (embedded) return content;
 
   return (
-    <div className="cyber-duel-bg relative flex h-[100dvh] flex-col overflow-hidden px-3 py-4 sm:px-6 sm:py-6">
+    <div className="safe-area-shell cyber-duel-bg relative flex h-[100dvh] w-screen flex-col overflow-hidden p-2.5 sm:p-4">
       <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col overflow-hidden">{content}</div>
     </div>
   );

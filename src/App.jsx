@@ -1111,6 +1111,19 @@ function App() {
     });
   };
 
+  const handleMatchRecorded = useCallback((updatedOrResult) => {
+    const resolved = updatedOrResult?.player || updatedOrResult;
+    if (!resolved || !resolved.id || !resolved.username) {
+      console.warn('[App] handleMatchRecorded diabaikan: payload profil tidak lengkap.', updatedOrResult);
+      return;
+    }
+    setPlayer((prev) => {
+      const merged = prev ? { ...prev, ...resolved } : resolved;
+      playerRef.current = merged;
+      return merged;
+    });
+  }, []);
+
   const handleClaimMahoraga = () => {
     const res = claimMahoragaReward(player);
     if (!res.ok) {
@@ -1381,7 +1394,7 @@ function App() {
           playerCharIds={soloDraftedIds}
           playerProfile={player}
           onOpenGuide={() => setShowGuideModal(true)}
-          onMatchRecorded={(updated) => setPlayer(updated)}
+          onMatchRecorded={handleMatchRecorded}
           onBackToDraft={() => setScreen('SOLO_DRAFT')}
           onBackToMenu={() => {
             setSoloDraftedIds(null);
@@ -1407,7 +1420,7 @@ function App() {
           aiDifficulty={rushBreakConfig.difficulty}
           playerProfile={player}
           onOpenGuide={() => setShowGuideModal(true)}
-          onMatchRecorded={(updated) => setPlayer(updated)}
+          onMatchRecorded={handleMatchRecorded}
           onBackToMenu={() => {
             setRushBreakConfig(null);
             setScreen('MENU');
@@ -1441,7 +1454,7 @@ function App() {
           onSendPvpEvent={(type, payload) => pvpSessionRef.current?.send(type, payload)}
           onRegisterPvpHandler={registerDuelHandler}
           onOpenGuide={() => setShowGuideModal(true)}
-          onMatchRecorded={(updated) => setPlayer(updated)}
+          onMatchRecorded={handleMatchRecorded}
           onBackToMenu={async () => {
             await cleanupPvpSession();
             setScreen('MENU');
@@ -1521,7 +1534,7 @@ function App() {
           opponentName={pvpRoom.opponentName}
           onOpenGuide={() => setShowGuideModal(true)}
           onRegisterPvpHandler={registerDuelHandler}
-          onMatchRecorded={(updated) => setPlayer(updated)}
+          onMatchRecorded={handleMatchRecorded}
           onBackToMenu={async () => {
             await cleanupPvpSession();
             setScreen('MENU');
