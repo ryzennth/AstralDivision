@@ -25,7 +25,7 @@ import {
   playCardSelect,
   playMenuHover,
 } from '../utils/soundFx.js';
-import RosterBuilder from './RosterBuilder.jsx';
+import LineupBuilder from './LineupBuilder.jsx';
 
 export default function SquadDraft({
   mode = 'solo',
@@ -118,7 +118,7 @@ export default function SquadDraft({
                 </button>
               )}
               <span className="text-[13px] text-[var(--text-secondary)]">
-                {isPvp ? `PvP Room · ${roomCode}` : 'Squad Draft · 4v4'}
+                {isPvp ? `PvP Room · ${roomCode}` : 'Lineup Draft · 4v4'}
               </span>
               {isPvp && (
                 <span className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--bg-canvas)] px-2 py-0.5 text-[12px] tabular-nums text-[var(--text-secondary)]">
@@ -134,7 +134,7 @@ export default function SquadDraft({
               )}
             </div>
             <h1 className="mt-1.5 truncate font-display text-[22px] font-bold text-[var(--text-primary)] sm:text-[26px]">
-              {isPvp ? `PvP Draft · ${playerName}` : 'Persiapan Tim Duel'}
+              {isPvp ? `PvP Lineup · ${playerName}` : 'Persiapan Lineup Duel'}
             </h1>
           </div>
 
@@ -253,7 +253,7 @@ export default function SquadDraft({
           </div>
         </header>
 
-        <RosterBuilder
+        <LineupBuilder
           selectedIds={selectedIds}
           ownedCharacters={ownedCharacters}
           equippedSkins={equippedSkins}

@@ -34,6 +34,50 @@ export const ELEMENTS = {
 
 export const STARTER_CHARACTER_IDS = ['riku-mugen', 'hannah', 'rihan', 'arthur'];
 
+export const CHARACTER_CLASSES = [
+  { id: 'all', label: 'All' },
+  { id: 'vanguard', label: 'Vanguard' },
+  { id: 'striker', label: 'Striker' },
+  { id: 'support', label: 'Support' },
+  { id: 'tactician', label: 'Tactician' },
+];
+
+export const CLASS_META = {
+  vanguard: {
+    id: 'vanguard',
+    label: 'Vanguard',
+    roleLabel: 'Tank / Guardian',
+    color: '#5B8FB9',
+    badgeClass: 'text-[#5B8FB9] border-[#5B8FB9]/45 bg-[#5B8FB9]/12',
+  },
+  striker: {
+    id: 'striker',
+    label: 'Striker',
+    roleLabel: 'Burst / DPS',
+    color: '#C76D6D',
+    badgeClass: 'text-[#C76D6D] border-[#C76D6D]/45 bg-[#C76D6D]/12',
+  },
+  support: {
+    id: 'support',
+    label: 'Support',
+    roleLabel: 'Heal / Sustain',
+    color: '#6BA384',
+    badgeClass: 'text-[#6BA384] border-[#6BA384]/45 bg-[#6BA384]/12',
+  },
+  tactician: {
+    id: 'tactician',
+    label: 'Tactician',
+    roleLabel: 'Control / Debuff',
+    color: '#C8A97E',
+    badgeClass: 'text-[#C8A97E] border-[#C8A97E]/45 bg-[#C8A97E]/12',
+  },
+};
+
+export function getCharacterClass(char) {
+  const key = char?.roleClass;
+  return CLASS_META[key] || CLASS_META.striker;
+}
+
 /**
  * Database 19 Karakter Utama (12 Astral Division + 3 Outer Rift + 4 Another Dimension).
  * Pemain & Enemy masing-masing membawa 4 unit ke arena.
@@ -43,6 +87,7 @@ export const CHARACTERS = [
     id: 'riku-mugen',
     name: 'Riku Mugen',
     title: 'Ouroboros Sovereign',
+    roleClass: 'striker',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'starter',
@@ -72,6 +117,7 @@ export const CHARACTERS = [
     id: 'hannah',
     name: 'Hannah',
     title: 'Astral Architect',
+    roleClass: 'tactician',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'starter',
@@ -101,6 +147,7 @@ export const CHARACTERS = [
     id: 'rihan',
     name: 'Rihan',
     title: 'Keeper of Seals',
+    roleClass: 'tactician',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'starter',
@@ -130,6 +177,7 @@ export const CHARACTERS = [
     id: 'arthur',
     name: 'Arthur',
     title: 'Valkyrie Bastion',
+    roleClass: 'vanguard',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'starter',
@@ -160,6 +208,7 @@ export const CHARACTERS = [
     id: 'laura',
     name: 'Laura',
     title: 'Banner of Sanctuary',
+    roleClass: 'support',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'standard_banner',
@@ -189,6 +238,7 @@ export const CHARACTERS = [
     id: 'kaito',
     name: 'Kaito',
     title: 'First-Gen Exorcist',
+    roleClass: 'striker',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'standard_banner',
@@ -218,6 +268,7 @@ export const CHARACTERS = [
     id: 'reina',
     name: 'Reina',
     title: 'SHOE Squad Commander',
+    roleClass: 'tactician',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'standard_banner',
@@ -247,6 +298,7 @@ export const CHARACTERS = [
     id: 'damian',
     name: 'Damian',
     title: 'Ex-Opposition Elder',
+    roleClass: 'vanguard',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'standard_banner',
@@ -280,6 +332,7 @@ export const CHARACTERS = [
     id: 'han',
     name: 'Han',
     title: 'Eternal Guardian',
+    roleClass: 'vanguard',
     rarity: 'S',
     pool: 'limited',
     origin: 'Astral Division',
@@ -311,6 +364,7 @@ export const CHARACTERS = [
     id: 'aileen',
     name: 'Aileen',
     title: 'Astral Sanctuary',
+    roleClass: 'support',
     rarity: 'S',
     pool: 'standard',
     origin: 'Astral Division',
@@ -342,6 +396,7 @@ export const CHARACTERS = [
     id: 'karin',
     name: 'Karin',
     title: 'Chrono Weaver',
+    roleClass: 'support',
     rarity: 'S',
     pool: 'standard',
     origin: 'Astral Division',
@@ -373,6 +428,7 @@ export const CHARACTERS = [
     id: 'ryan',
     name: 'Ryan',
     title: 'Rift Breaker',
+    roleClass: 'striker',
     rarity: 'S',
     pool: 'standard',
     origin: 'Astral Division',
@@ -407,6 +463,7 @@ export const CHARACTERS = [
     id: 'gojo',
     name: 'Gojo Satoru',
     title: 'The Honored Anomaly',
+    roleClass: 'striker',
     rarity: 'S',
     pool: 'limited',
     origin: 'Outer Rift',
@@ -438,6 +495,7 @@ export const CHARACTERS = [
     id: 'sukuna',
     name: 'Ryomen Sukuna',
     title: 'King of Curses',
+    roleClass: 'striker',
     rarity: 'S',
     pool: 'limited',
     origin: 'Outer Rift',
@@ -469,6 +527,7 @@ export const CHARACTERS = [
     id: 'mahoraga',
     name: 'Mahoraga',
     title: 'The Adaptive Calamity',
+    roleClass: 'vanguard',
     rarity: 'S',
     pool: 'limited',
     origin: 'Outer Rift',
@@ -500,6 +559,7 @@ export const CHARACTERS = [
     id: 'kurumi',
     name: 'Kurumi Tokisaki',
     title: 'Time Nightmare',
+    roleClass: 'tactician',
     rarity: 'S',
     pool: 'limited',
     origin: 'Another Dimension',
@@ -531,6 +591,7 @@ export const CHARACTERS = [
     id: 'mio',
     name: 'Mio Takamiya',
     title: 'Origin Spirit',
+    roleClass: 'striker',
     rarity: 'S',
     pool: 'limited',
     origin: 'Another Dimension',
@@ -562,6 +623,7 @@ export const CHARACTERS = [
     id: 'origami',
     name: 'Origami Tobiichi',
     title: 'Angel Metatron',
+    roleClass: 'support',
     rarity: 'S',
     pool: 'limited',
     origin: 'Another Dimension',
@@ -593,6 +655,7 @@ export const CHARACTERS = [
     id: 'tohka',
     name: 'Tohka Yatogami',
     title: 'Sandalphon Sovereign',
+    roleClass: 'striker',
     rarity: 'S',
     pool: 'limited',
     origin: 'Another Dimension',

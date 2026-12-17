@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Coins,
-  Gem,
   History,
   Loader2,
-  Plus,
   ShieldCheck,
   Sparkles,
   Ticket,
@@ -36,6 +33,7 @@ import {
 import { fetchSummonHistory } from '../lib/supabase.js';
 import CharacterArt from './CharacterArt.jsx';
 import SummonSequenceOverlay from './SummonSequenceOverlay.jsx';
+import ResourceBar from './shared/ResourceBar.jsx';
 
 export default function SummonScreen({
   player,
@@ -105,7 +103,7 @@ export default function SummonScreen({
     }
     playSfx('purchase');
     setInfoBanner(
-      `Berhasil menukar ${qty} ${type === 'paid' ? 'Paid Ticket' : 'F2P Ticket'}!`
+      `Berhasil menukar ${qty} ${type === 'paid' ? 'Paid Ticket' : 'Free Ticket'}!`
     );
   };
 
@@ -153,30 +151,14 @@ export default function SummonScreen({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 tabular-nums">
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
-              <Coins className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
-              {(player.astralShards || 0).toLocaleString()} Shard
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-1.5 text-[13px] font-semibold text-[var(--accent-gold)]">
-              <Gem className="h-3.5 w-3.5" />
-              {(player.astralPrisms || 0).toLocaleString()} Prism
-              <button
-                type="button"
-                onClick={() => {
-                  playCardSelect();
-                  onOpenTopUp?.();
-                }}
-                className="ml-1 inline-flex cursor-pointer items-center gap-0.5 rounded-[3px] bg-[var(--cta-bg)] px-2 py-0.5 text-[11px] text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
-              >
-                <Plus className="h-2.5 w-2.5" /> Top-Up
-              </button>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--bg-canvas)] px-3 py-1.5 text-[13px] font-semibold text-[var(--text-primary)]">
-              <Ticket className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
-              {player.f2pTickets || 0} F2P · {player.paidTickets || 0} Paid
-            </span>
-          </div>
+          <ResourceBar
+            compact
+            astralShards={player.astralShards}
+            astralPrisms={player.astralPrisms}
+            f2pTickets={player.f2pTickets}
+            paidTickets={player.paidTickets}
+            onOpenTopUp={(tab) => onOpenTopUp?.(tab)}
+          />
         </header>
       )}
 
@@ -482,14 +464,17 @@ export default function SummonScreen({
                       playCardSelect();
                       setTicketType('f2p');
                     }}
-                    className={`cursor-pointer rounded-[4px] p-2.5 text-left transition active:scale-[0.97] ${
+                    className={`cursor-pointer rounded-[2px] p-2.5 text-left transition active:scale-[0.97] ${
                       ticketType === 'f2p'
                         ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-astral)]'
                         : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-display text-[13px] font-bold">F2P Ticket</span>
+                      <span className="inline-flex items-center gap-1 font-display text-[13px] font-bold">
+                        <Ticket className="h-3.5 w-3.5 text-[var(--accent-astral)]" />
+                        Free Ticket
+                      </span>
                       <span className="text-[13px] font-bold tabular-nums text-[var(--accent-astral)]">
                         {player.f2pTickets || 0}
                       </span>
@@ -506,14 +491,17 @@ export default function SummonScreen({
                       playCardSelect();
                       setTicketType('paid');
                     }}
-                    className={`cursor-pointer rounded-[4px] p-2.5 text-left transition active:scale-[0.97] ${
+                    className={`cursor-pointer rounded-[2px] p-2.5 text-left transition active:scale-[0.97] ${
                       ticketType === 'paid'
                         ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-gold)]'
                         : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-display text-[13px] font-bold">Paid Ticket</span>
+                      <span className="inline-flex items-center gap-1 font-display text-[13px] font-bold">
+                        <Sparkles className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
+                        Paid Ticket
+                      </span>
                       <span className="text-[13px] font-bold tabular-nums text-[var(--accent-gold)]">
                         {player.paidTickets || 0}
                       </span>
@@ -535,7 +523,7 @@ export default function SummonScreen({
                 </p>
                 <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums">
                   <span className="text-[var(--text-primary)]">
-                    {TICKET_COST_SHARDS} Shard → 1 F2P
+                    {TICKET_COST_SHARDS} Shard → 1 Free Ticket
                   </span>
                   <div className="flex gap-1.5">
                     <button
@@ -558,7 +546,7 @@ export default function SummonScreen({
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums">
                   <span className="text-[var(--accent-gold)]">
-                    {TICKET_COST_PRISMS} Prism → 1 Paid
+                    {TICKET_COST_PRISMS} Prism → 1 Paid Ticket
                   </span>
                   <div className="flex gap-1.5">
                     <button
@@ -609,7 +597,7 @@ export default function SummonScreen({
                   Summon 1x
                 </span>
                 <span className="mt-0.5 text-[12px] tabular-nums opacity-80">
-                  1 {ticketType === 'paid' ? 'Paid Ticket' : 'F2P Ticket'}
+                  1 {ticketType === 'paid' ? 'Paid Ticket' : 'Free Ticket'}
                 </span>
               </button>
 
@@ -627,7 +615,7 @@ export default function SummonScreen({
                   Summon 10x
                 </span>
                 <span className="mt-0.5 text-[12px] font-semibold tabular-nums opacity-85">
-                  10 {ticketType === 'paid' ? 'Paid Ticket' : 'F2P Ticket'}
+                  10 {ticketType === 'paid' ? 'Paid Ticket' : 'Free Ticket'}
                 </span>
               </button>
             </div>

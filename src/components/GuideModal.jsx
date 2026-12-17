@@ -23,6 +23,7 @@ import { resolveCharacterVisuals } from '../data/skins.js';
 import { playSfx } from '../lib/sfx.js';
 import { playCardSelect, playMenuHover } from '../utils/soundFx.js';
 import CharacterArt from './CharacterArt.jsx';
+import ClassBadge from './shared/ClassBadge.jsx';
 
 const GUIDE_TABS = [
   { id: 'basics', label: 'Dasar & Istilah', icon: BookOpen },
@@ -323,9 +324,12 @@ export default function GuideModal({
                               )}
                             </span>
                           </div>
-                          <p className="mt-1.5 truncate font-display text-[13px] font-bold text-[var(--text-primary)]">
-                            {char.name}
-                          </p>
+                          <div className="mt-1.5 flex items-center justify-between gap-1">
+                            <p className="truncate font-display text-[13px] font-bold text-[var(--text-primary)]">
+                              {char.name}
+                            </p>
+                            <ClassBadge character={char} size="xs" />
+                          </div>
                           <p className="truncate text-[11px] text-[var(--text-secondary)]">
                             {getCharacterObtainLabel(char)}
                           </p>
@@ -355,6 +359,7 @@ export default function GuideModal({
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
+                            <ClassBadge character={activeDetailChar} showRoleSubtitle />
                             <span
                               className={`rounded-[3px] px-2 py-0.5 text-[11px] font-semibold ${
                                 activeDetailChar.pool === 'limited'
