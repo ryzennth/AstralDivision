@@ -133,17 +133,19 @@ export function createDuelState(
   playerEquippedSkins = {}
 ) {
   const validPlayerIds =
-    playerCharIds && playerCharIds.length === 4
-      ? playerCharIds
+    Array.isArray(playerCharIds) && playerCharIds.length >= 1
+      ? playerCharIds.filter((id) => Boolean(getCharacterById(id))).slice(0, 4)
       : pickRandomDraftIds().playerIds;
+  const resolvedPlayerIds =
+    validPlayerIds.length >= 1 ? validPlayerIds : pickRandomDraftIds().playerIds;
 
   const aiCharIds = shuffleArray(
-    AVAILABLE_CHARACTERS.filter((c) => !validPlayerIds.includes(c.id))
+    AVAILABLE_CHARACTERS.filter((c) => !resolvedPlayerIds.includes(c.id))
   )
     .slice(0, 4)
     .map((c) => c.id);
 
-  const playerUnits = validPlayerIds.map((id, idx) =>
+  const playerUnits = resolvedPlayerIds.map((id, idx) =>
     createUnitState(getCharacterById(id), 'player', idx, playerEquippedSkins)
   );
   const aiUnits = aiCharIds.map((id, idx) => {
@@ -3375,12 +3377,12 @@ export function createPvpDuelState(
   guestEquippedSkins = {}
 ) {
   const validHostIds =
-    hostCharIds && hostCharIds.length === 4
-      ? hostCharIds
+    Array.isArray(hostCharIds) && hostCharIds.length >= 1
+      ? hostCharIds.filter((id) => Boolean(getCharacterById(id))).slice(0, 4)
       : pickRandomDraftIds().playerIds;
   const validGuestIds =
-    guestCharIds && guestCharIds.length === 4
-      ? guestCharIds
+    Array.isArray(guestCharIds) && guestCharIds.length >= 1
+      ? guestCharIds.filter((id) => Boolean(getCharacterById(id))).slice(0, 4)
       : pickRandomDraftIds().aiIds;
 
   const hostUnits = validHostIds.map((id, idx) =>

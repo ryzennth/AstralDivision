@@ -9,6 +9,7 @@ import {
   Save,
   Shirt,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -49,6 +50,7 @@ export default function RosterBuilder({
   onSelectSkin,
   onSavePreset,
   onGoToShop,
+  validationWarning = '',
   headerActions = null,
 }) {
   const [slots, setSlots] = useState(() => buildFixedSlots(selectedIds));
@@ -327,6 +329,14 @@ export default function RosterBuilder({
     commitSlots(next);
   };
 
+  const handleClearAllSlots = () => {
+    if (selectionLocked) return;
+    if (slots.filter(Boolean).length === 0) return;
+    playCardSelect();
+    commitSlots([null, null, null, null]);
+    setPresetFeedback('Seluruh slot tim dikosongkan.');
+  };
+
   const handleSelectPreset = (idx) => {
     if (selectionLocked) return;
     playCardSelect();
@@ -477,12 +487,31 @@ export default function RosterBuilder({
           </p>
         )}
 
+        {validationWarning && (
+          <div className="rounded-[2px] bg-[var(--accent-coral)]/12 px-3 py-2 text-[12.5px] font-medium text-[var(--accent-coral)]">
+            {validationWarning}
+          </div>
+        )}
+
         {/* 4 Formation Slots */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[12px] font-medium text-[var(--text-secondary)]">
-            <span className="tabular-nums">
-              Formasi Aktif · {slots.filter(Boolean).length}/4
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium text-[var(--text-secondary)]">
+            <div className="flex items-center gap-2.5">
+              <span className="tabular-nums">
+                Formasi Aktif · {slots.filter(Boolean).length}/4
+              </span>
+              {!selectionLocked && (
+                <button
+                  type="button"
+                  disabled={slots.filter(Boolean).length === 0}
+                  onClick={handleClearAllSlots}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--accent-coral)] transition hover:bg-[var(--accent-coral)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.97]"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>Kosongkan Tim</span>
+                </button>
+              )}
+            </div>
             {pointerDrag?.isDragging &&
             pointerDrag.source === 'slot' &&
             hoveredSlotIdx === null ? (

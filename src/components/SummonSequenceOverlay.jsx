@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FastForward, Sparkles, X } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { ELEMENTS } from '../data/characters.js';
 import { resolveCharacterVisuals } from '../data/skins.js';
 import { triggerHeavyHaptic } from '../utils/haptics.js';
@@ -169,15 +169,25 @@ export default function SummonSequenceOverlay({
   const allCardsRevealed =
     results.length > 0 && flippedIndices.size >= results.length && !activeSpotlight && spotlightQueue.length === 0;
 
+  const handleBackdropInteraction = () => {
+    if (stage === 'summary') {
+      playCardSelect();
+      onClose?.();
+      return;
+    }
+    handleSkipToSummary();
+  };
+
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0E1015]/95 text-[#ECEEF2] select-none"
+      onClick={handleBackdropInteraction}
+      className="animate-backdrop-enter fixed inset-0 z-50 flex cursor-pointer flex-col overflow-hidden bg-[#0E1015]/95 text-[#ECEEF2] select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Summon Sequence"
     >
-      {/* Top Telemetry Bar + Always-Visible Skip */}
-      <div className="relative z-40 flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#14171D]/90 px-4 py-3 sm:px-6">
+      {/* Top Telemetry Bar */}
+      <div className="pointer-events-none relative z-40 flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#14171D]/90 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
           <AstralEmblem className="h-5 w-5 text-[#ECEEF2]" />
           <div>
@@ -190,45 +200,29 @@ export default function SummonSequenceOverlay({
           </div>
         </div>
 
-        {stage !== 'summary' ? (
-          <button
-            type="button"
-            onClick={handleSkipToSummary}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#1C2029] px-3.5 py-1.5 text-[13px] font-semibold text-[#ECEEF2] transition hover:bg-[#0184FF] hover:text-white active:scale-[0.97]"
-          >
-            <span>Skip</span>
-            <FastForward className="h-3.5 w-3.5" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              playCardSelect();
-              onClose?.();
-            }}
-            className="cursor-pointer rounded-[4px] bg-[#1C2029] p-1.5 text-[#8E96A4] transition hover:text-[#ECEEF2] active:scale-[0.97]"
-            aria-label="Tutup Hasil Summon"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
+        <span className="text-[12.5px] font-medium text-[#8E96A4]">
+          {stage !== 'summary' ? 'Ketuk area luar untuk Skip' : 'Ketuk luar panel untuk tutup'}
+        </span>
       </div>
 
       {/* STAGE 1: ASTRAL SEAL CALIBRATION */}
       {stage === 'calibrate' && (
-        <div
-          onClick={() => setStage('rift')}
-          className="relative flex flex-1 cursor-pointer flex-col items-center justify-center overflow-hidden px-4"
-        >
+        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4">
           <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-white/[0.08]" />
           <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-white/[0.08]" />
           <div className="pointer-events-none absolute h-64 w-64 rounded-full border border-dashed border-white/[0.12] sm:h-80 sm:w-80" />
 
-          <div className="animate-summon-calibrate relative flex h-40 w-40 items-center justify-center sm:h-52 sm:w-52">
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              setStage('rift');
+            }}
+            className="animate-summon-calibrate relative flex h-40 w-40 items-center justify-center sm:h-52 sm:w-52"
+          >
             <AstralEmblem className="h-full w-full text-[#ECEEF2]" />
           </div>
 
-          <div className="mt-8 space-y-1 text-center">
+          <div className="pointer-events-none mt-8 space-y-1 text-center">
             <p className="text-[13px] font-medium text-[#0184FF]">
               Stage 1 · Kalibrasi Segel
             </p>
@@ -241,10 +235,7 @@ export default function SummonSequenceOverlay({
 
       {/* STAGE 2: RARITY RIFT REVEAL */}
       {stage === 'rift' && (
-        <div
-          onClick={() => setStage('cards')}
-          className="relative flex flex-1 cursor-pointer flex-col items-center justify-center overflow-hidden px-4"
-        >
+        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4">
           <div className="animate-shard-top pointer-events-none flex h-24 w-48 items-end justify-center overflow-hidden sm:h-28 sm:w-56">
             <AstralEmblem className="h-48 w-48 shrink-0 translate-y-1/2 text-[#ECEEF2]/80 sm:h-56 sm:w-56" />
           </div>
@@ -270,7 +261,7 @@ export default function SummonSequenceOverlay({
             />
           )}
 
-          <div className="relative z-20 mt-10 text-center">
+          <div className="pointer-events-none relative z-20 mt-10 text-center">
             <span
               className="inline-block rounded-[4px] px-3.5 py-1 font-display text-[14px] font-bold"
               style={{
@@ -295,12 +286,12 @@ export default function SummonSequenceOverlay({
       {stage === 'cards' && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6">
           <div className="mx-auto flex w-full max-w-4xl shrink-0 items-center justify-between gap-2 pb-3">
-            <p className="text-[13px] font-medium tabular-nums text-[#8E96A4]">
+            <p className="pointer-events-none text-[13px] font-medium tabular-nums text-[#8E96A4]">
               {allCardsRevealed
                 ? 'Seluruh Resonansi Terbuka'
-                : `Membuka Kartu (${flippedIndices.size}/${results.length}) · Ketuk kartu tertutup`}
+                : `Membuka Kartu (${flippedIndices.size}/${results.length}) · Ketuk area luar untuk Skip`}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
               {!allCardsRevealed && (
                 <button
                   type="button"
@@ -348,7 +339,8 @@ export default function SummonSequenceOverlay({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       if (!isFlipped) {
                         revealCardAtIndex(idx);
                       } else if (isS && char) {
@@ -495,7 +487,10 @@ export default function SummonSequenceOverlay({
               </span>
             </div>
 
-            <div className="relative z-10 mt-auto bg-[#0E1015]/90 px-5 py-5 backdrop-blur-xs sm:px-10 sm:py-7">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 mt-auto cursor-default bg-[#0E1015]/90 px-5 py-5 backdrop-blur-xs sm:px-10 sm:py-7"
+            >
               <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex items-end gap-4">
                   <div className="h-20 w-20 shrink-0 overflow-hidden rounded-[4px] bg-[#181B21] ring-1 ring-[#C8A97E] sm:h-28 sm:w-28">
@@ -548,9 +543,16 @@ export default function SummonSequenceOverlay({
                       {char.ultimate?.name}
                     </span>
                   </div>
-                  <span className="rounded-[4px] bg-[#ECEEF2] px-4 py-2.5 font-display text-[14px] font-bold text-[#111317]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playCardSelect();
+                      setActiveSpotlight(null);
+                    }}
+                    className="cursor-pointer rounded-[4px] bg-[#ECEEF2] px-4 py-2.5 font-display text-[14px] font-bold text-[#111317] transition hover:opacity-90 active:scale-[0.97]"
+                  >
                     Lanjut →
-                  </span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -558,15 +560,18 @@ export default function SummonSequenceOverlay({
         );
       })()}
 
-      {/* FINAL SUMMARY SCREEN */}
+      {/* FINAL SUMMARY SCREEN (click outside panel closes) */}
       {stage === 'summary' && (
         <div
-          onClick={() => onClose?.()}
+          onClick={() => {
+            playCardSelect();
+            onClose?.();
+          }}
           className="animate-modal-enter flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl rounded-[4px] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] shadow-2xl sm:p-6"
+            className="w-full max-w-4xl cursor-default rounded-[4px] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] shadow-2xl sm:p-6"
           >
             <div className="flex items-center justify-between pb-3">
               <div>
@@ -577,16 +582,9 @@ export default function SummonSequenceOverlay({
                   {results.length}x Resonance Pull Selesai
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playCardSelect();
-                  onClose?.();
-                }}
-                className="cursor-pointer rounded-[4px] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-[0.97]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <span className="text-[12px] text-[var(--text-secondary)]">
+                Ketuk luar panel untuk menutup
+              </span>
             </div>
 
             {pullResults.totalDuplicateShards > 0 && (
@@ -688,7 +686,10 @@ export default function SummonSequenceOverlay({
               })}
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex items-center justify-between gap-3">
+              <span className="text-[12px] text-[var(--text-secondary)]">
+                Klik di luar panel untuk kembali ke Banner Summon
+              </span>
               <button
                 type="button"
                 onClick={() => {

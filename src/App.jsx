@@ -34,12 +34,14 @@ import {
   claimMahoragaReward,
   exchangeTickets,
   grantDummyTopUp,
+  grantShardTopUp,
   performBannerSummon,
   saveTeamPresetSlot,
   selectCharacterSkin,
   toggleEquipSkin,
   updatePlayerProfileCustomization,
 } from './engine/gachaEngine.js';
+import { STARTER_CHARACTER_IDS } from './data/characters.js';
 import { createPvpDuelState } from './engine/cardDuelEngine.js';
 import { createPvpRoomSession, generateRoomCode } from './engine/pvpSync.js';
 import {
@@ -67,6 +69,8 @@ function App() {
   // Event / Summon / TopUp / Guide / Friends / Patch Notes modals + active squad
   const [showQuestModal, setShowQuestModal] = useState(false);
   const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [topUpInitialTab, setTopUpInitialTab] = useState('prism');
+  const [isProcessingTopUp, setIsProcessingTopUp] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showPatchNotesModal, setShowPatchNotesModal] = useState(false);
@@ -101,22 +105,30 @@ function App() {
   const [questFeedback, setQuestFeedback] = useState('');
   const [activeSquadIds, setActiveSquadIds] = useState(() => {
     try {
-      const pid = getStoredPlayerSession()?.id;
+      const session = getStoredPlayerSession();
+      const pid = session?.id;
       if (!pid) return [];
       const raw = window.localStorage.getItem(`astral_division_active_squad_${pid}`);
-      return raw ? JSON.parse(raw) : [];
+      if (raw === null) {
+        const owned = session.ownedCharacters || STARTER_CHARACTER_IDS;
+        return owned.slice(0, 4);
+      }
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
   });
 
   const handleUpdateActiveSquad = (nextIds) => {
-    setActiveSquadIds(nextIds);
-    if (player?.id) {
+    const clean = Array.isArray(nextIds) ? nextIds.filter(Boolean).slice(0, 4) : [];
+    setActiveSquadIds(clean);
+    const pid = playerRef.current?.id || player?.id;
+    if (pid) {
       try {
         window.localStorage.setItem(
-          `astral_division_active_squad_${player.id}`,
-          JSON.stringify(nextIds)
+          `astral_division_active_squad_${pid}`,
+          JSON.stringify(clean)
         );
       } catch {
         // ignore storage errors
@@ -131,7 +143,17 @@ function App() {
     }
     try {
       const raw = window.localStorage.getItem(`astral_division_active_squad_${player.id}`);
-      setActiveSquadIds(raw ? JSON.parse(raw) : []);
+      if (raw === null) {
+        const seeded = (player.ownedCharacters || STARTER_CHARACTER_IDS).slice(0, 4);
+        window.localStorage.setItem(
+          `astral_division_active_squad_${player.id}`,
+          JSON.stringify(seeded)
+        );
+        setActiveSquadIds(seeded);
+      } else {
+        const parsed = JSON.parse(raw);
+        setActiveSquadIds(Array.isArray(parsed) ? parsed : []);
+      }
     } catch {
       setActiveSquadIds([]);
     }
@@ -166,6 +188,9 @@ function App() {
   pvpRoomRef.current = pvpRoom;
   const playerRef = useRef(player);
   playerRef.current = player;
+  const txSeqRef = useRef(0);
+  const supabaseSaveChainRef = useRef(Promise.resolve());
+  const topUpLockRef = useRef(false);
   const screenRef = useRef(screen);
   screenRef.current = screen;
   const pvpHandlersRef = useRef({
@@ -250,8 +275,8 @@ function App() {
       pvpRoom.role === 'host' &&
       pvpDraft.localReady &&
       pvpDraft.opponentReady &&
-      pvpDraft.localIds.length === 4 &&
-      pvpDraft.opponentIds.length === 4 &&
+      pvpDraft.localIds.length >= 1 &&
+      pvpDraft.opponentIds.length >= 1 &&
       pvpSessionRef.current
     ) {
       const initialState = createPvpDuelState(
@@ -515,34 +540,193 @@ function App() {
   };
 
   const persistProgression = (nextProg) => {
-    if (!player) return;
-    const optimistic = { ...player, ...nextProg };
-    setPlayer(optimistic);
-    savePlayerProgression(optimistic, nextProg).then((synced) => {
-      if (synced) setPlayer(synced);
+    if (!playerRef.current) return null;
+    const txSeq = ++txSeqRef.current;
+    let optimisticSnapshot = null;
+    setPlayer((prev) => {
+      if (!prev) return prev;
+      const merged = {
+        ...prev,
+        ...nextProg,
+        astralShards: Math.max(0, Number(nextProg.astralShards ?? prev.astralShards ?? 0)),
+        astralPrisms: Math.max(0, Number(nextProg.astralPrisms ?? prev.astralPrisms ?? 0)),
+        f2pTickets: Math.max(0, Number(nextProg.f2pTickets ?? prev.f2pTickets ?? 0)),
+        paidTickets: Math.max(0, Number(nextProg.paidTickets ?? prev.paidTickets ?? 0)),
+      };
+      optimisticSnapshot = merged;
+      playerRef.current = merged;
+      return merged;
+    });
+
+    const targetSnapshot = optimisticSnapshot || { ...playerRef.current, ...nextProg };
+    const queuedSave = supabaseSaveChainRef.current
+      .catch(() => {})
+      .then(() => savePlayerProgression(targetSnapshot, nextProg))
+      .then((synced) => {
+        if (synced && txSeqRef.current === txSeq) {
+          playerRef.current = synced;
+          setPlayer(synced);
+        }
+        return synced;
+      });
+    supabaseSaveChainRef.current = queuedSave;
+    return queuedSave;
+  };
+
+  const withTopUpLock = async (fn) => {
+    if (topUpLockRef.current) {
+      return { ok: false, error: 'Transaksi sedang diproses...' };
+    }
+    topUpLockRef.current = true;
+    setIsProcessingTopUp(true);
+    const minCooldown = new Promise((resolve) => setTimeout(resolve, 480));
+    try {
+      const result = await fn();
+      await Promise.all([supabaseSaveChainRef.current.catch(() => {}), minCooldown]);
+      return result;
+    } finally {
+      topUpLockRef.current = false;
+      setIsProcessingTopUp(false);
+    }
+  };
+
+  const handleDummyTopUp = async (packageId) => {
+    return withTopUpLock(async () => {
+      let txRes = null;
+      let txSeq = 0;
+      let snapshot = null;
+
+      setPlayer((prev) => {
+        if (!prev) return prev;
+        txRes = grantDummyTopUp(prev, packageId);
+        if (!txRes.ok) return prev;
+        txSeq = ++txSeqRef.current;
+        snapshot = { ...prev, ...txRes.nextProgression };
+        playerRef.current = snapshot;
+        return snapshot;
+      });
+
+      if (!txRes?.ok || !snapshot) return txRes;
+
+      const savePromise = supabaseSaveChainRef.current
+        .catch(() => {})
+        .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
+        .then((synced) => {
+          if (synced && txSeqRef.current === txSeq) {
+            playerRef.current = synced;
+            setPlayer(synced);
+          }
+          return synced;
+        });
+      supabaseSaveChainRef.current = savePromise;
+      await savePromise;
+
+      setTopUpFeedback(
+        `Berhasil menambah +${txRes.package.prisms.toLocaleString()} Astral Prism (${txRes.package.name})!`
+      );
+      return txRes;
     });
   };
 
-  const handleDummyTopUp = (packageId) => {
-    const res = grantDummyTopUp(player, packageId);
-    if (!res.ok) return;
-    persistProgression(res.nextProgression);
-    setTopUpFeedback(`Berhasil menambah +${res.package.prisms} Astral Prism (${res.package.name})!`);
+  const handleShardTopUp = async (packageId) => {
+    return withTopUpLock(async () => {
+      let txRes = null;
+      let txSeq = 0;
+      let snapshot = null;
+
+      setPlayer((prev) => {
+        if (!prev) return prev;
+        txRes = grantShardTopUp(prev, packageId);
+        if (!txRes.ok) return prev;
+        txSeq = ++txSeqRef.current;
+        snapshot = { ...prev, ...txRes.nextProgression };
+        playerRef.current = snapshot;
+        return snapshot;
+      });
+
+      if (!txRes?.ok || !snapshot) return txRes;
+
+      const savePromise = supabaseSaveChainRef.current
+        .catch(() => {})
+        .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
+        .then((synced) => {
+          if (synced && txSeqRef.current === txSeq) {
+            playerRef.current = synced;
+            setPlayer(synced);
+          }
+          return synced;
+        });
+      supabaseSaveChainRef.current = savePromise;
+      await savePromise;
+
+      setTopUpFeedback(
+        `Berhasil menambah +${txRes.package.shards.toLocaleString()} Astral Shard (${txRes.package.name})!`
+      );
+      return txRes;
+    });
   };
 
-  const handleExchangeTicket = (ticketType, qty) => {
-    const res = exchangeTickets(player, ticketType, qty);
-    if (!res.ok) return res;
-    persistProgression(res.nextProgression);
-    return res;
+  const handleExchangeTicket = async (ticketType, qty) => {
+    return withTopUpLock(async () => {
+      let txRes = null;
+      let txSeq = 0;
+      let snapshot = null;
+
+      setPlayer((prev) => {
+        if (!prev) return prev;
+        txRes = exchangeTickets(prev, ticketType, qty);
+        if (!txRes.ok) return prev;
+        const nextProg = txRes.nextProgression;
+        if (
+          nextProg.astralShards < 0 ||
+          nextProg.astralPrisms < 0 ||
+          nextProg.f2pTickets < 0 ||
+          nextProg.paidTickets < 0
+        ) {
+          txRes = { ok: false, error: 'Saldo tidak mencukupi.' };
+          return prev;
+        }
+        txSeq = ++txSeqRef.current;
+        snapshot = { ...prev, ...nextProg };
+        playerRef.current = snapshot;
+        return snapshot;
+      });
+
+      if (!txRes?.ok || !snapshot) return txRes || { ok: false, error: 'Penukaran gagal.' };
+
+      const savePromise = supabaseSaveChainRef.current
+        .catch(() => {})
+        .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
+        .then((synced) => {
+          if (synced && txSeqRef.current === txSeq) {
+            playerRef.current = synced;
+            setPlayer(synced);
+          }
+          return synced;
+        });
+      supabaseSaveChainRef.current = savePromise;
+      await savePromise;
+
+      setTopUpFeedback(
+        `Berhasil membeli +${qty} ${ticketType === 'paid' ? 'Paid Ticket' : 'F2P Ticket'}!`
+      );
+      return txRes;
+    });
   };
 
   const handleBannerSummon = (bannerId, ticketType, count) => {
-    const res = performBannerSummon(player, bannerId, ticketType, count, player?.username);
+    const res = performBannerSummon(
+      playerRef.current || player,
+      bannerId,
+      ticketType,
+      count,
+      playerRef.current?.username || player?.username
+    );
     if (!res.ok) return res;
     persistProgression(res.nextProgression);
-    if (player?.username && Array.isArray(res.summonEntries) && res.summonEntries.length > 0) {
-      insertSummonHistoryRecords(player.username, res.summonEntries);
+    const uname = playerRef.current?.username || player?.username;
+    if (uname && Array.isArray(res.summonEntries) && res.summonEntries.length > 0) {
+      insertSummonHistoryRecords(uname, res.summonEntries);
     }
     return res;
   };
@@ -711,10 +895,12 @@ function App() {
           onToggleEquipSkin={handleToggleEquipSkin}
           onSelectSkin={handleSelectCharacterSkin}
           onSavePreset={handleSaveTeamPreset}
-          onOpenTopUp={() => {
+          onOpenTopUp={(tab = 'prism') => {
             setTopUpFeedback('');
+            setTopUpInitialTab(typeof tab === 'string' ? tab : 'prism');
             setShowTopUpModal(true);
           }}
+          isProcessingTopUp={isProcessingTopUp}
           onExchangeTicket={handleExchangeTicket}
           onSummon={handleBannerSummon}
           onClaimMahoraga={handleClaimMahoraga}
@@ -774,9 +960,16 @@ function App() {
         />
         <TopUpModal
           isOpen={showTopUpModal}
+          initialTab={topUpInitialTab}
           astralPrisms={player.astralPrisms}
+          astralShards={player.astralShards}
+          f2pTickets={player.f2pTickets}
+          paidTickets={player.paidTickets}
+          isProcessing={isProcessingTopUp}
           feedbackMessage={topUpFeedback}
           onPurchasePackage={handleDummyTopUp}
+          onPurchaseShardPackage={handleShardTopUp}
+          onExchangeTicket={handleExchangeTicket}
           onClose={() => setShowTopUpModal(false)}
         />
         <GuideModal
@@ -794,19 +987,28 @@ function App() {
       <>
         <SummonScreen
           player={player}
+          isProcessingTopUp={isProcessingTopUp}
           onExchangeTicket={handleExchangeTicket}
           onSummon={handleBannerSummon}
-          onOpenTopUp={() => {
+          onOpenTopUp={(tab = 'prism') => {
             setTopUpFeedback('');
+            setTopUpInitialTab(typeof tab === 'string' ? tab : 'prism');
             setShowTopUpModal(true);
           }}
           onBackToMenu={() => setScreen('MENU')}
         />
         <TopUpModal
           isOpen={showTopUpModal}
+          initialTab={topUpInitialTab}
           astralPrisms={player.astralPrisms}
+          astralShards={player.astralShards}
+          f2pTickets={player.f2pTickets}
+          paidTickets={player.paidTickets}
+          isProcessing={isProcessingTopUp}
           feedbackMessage={topUpFeedback}
           onPurchasePackage={handleDummyTopUp}
+          onPurchaseShardPackage={handleShardTopUp}
+          onExchangeTicket={handleExchangeTicket}
           onClose={() => setShowTopUpModal(false)}
         />
       </>

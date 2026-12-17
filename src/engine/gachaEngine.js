@@ -23,42 +23,89 @@ export const PAID_S_RATE = 0.066; // 6.6% (1.6% + 5%)
 export const HARD_PITY = 90;
 export const DUPLICATE_S_SHARD_BONUS = 320;
 
-export const TOPUP_PACKAGES = [
+export const PRISM_TOPUP_PACKAGES = [
   {
-    id: 'pack_160',
-    name: 'Exorcist Starter Pouch',
-    prisms: 160,
+    id: 'prism_60',
+    name: 'Astral Spark Pouch',
+    prisms: 60,
     priceLabel: 'Rp 15.000',
-    tag: '1 Paid Pull',
+    tag: 'Starter Pack',
   },
   {
-    id: 'pack_800',
+    id: 'prism_300',
     name: 'Outer Rift Supply',
-    prisms: 800,
+    prisms: 300,
     priceLabel: 'Rp 75.000',
-    tag: '5 Paid Pulls',
+    tag: '2 Paid Pulls',
   },
   {
-    id: 'pack_1600',
+    id: 'prism_980',
     name: 'Sorcerer Resonance Box',
-    prisms: 1600,
+    prisms: 980,
     priceLabel: 'Rp 149.000',
-    tag: '10 Paid Pulls • Popular',
+    tag: 'Popular · 6+ Paid Pulls',
   },
   {
-    id: 'pack_3200',
+    id: 'prism_1980',
     name: 'Domain Expansion Vault',
-    prisms: 3200,
+    prisms: 1980,
     priceLabel: 'Rp 289.000',
-    tag: '20 Paid Pulls',
+    tag: '12+ Paid Pulls',
   },
   {
-    id: 'pack_8000',
+    id: 'prism_6480',
     name: 'Sovereign Treasury',
-    prisms: 8000,
-    priceLabel: 'Rp 699.000',
-    tag: '50 Paid Pulls • Best Value',
+    prisms: 6480,
+    priceLabel: 'Rp 899.000',
+    tag: 'Best Value · 40+ Paid Pulls',
   },
+];
+
+export const TOPUP_PACKAGES = PRISM_TOPUP_PACKAGES;
+
+export const SHARD_TOPUP_PACKAGES = [
+  {
+    id: 'shard_500',
+    name: 'Fragment Cache',
+    shards: 500,
+    priceLabel: 'Gratis (Dummy)',
+    tag: '3+ F2P Pulls',
+  },
+  {
+    id: 'shard_1200',
+    name: 'Division Supply',
+    shards: 1200,
+    priceLabel: 'Gratis (Dummy)',
+    tag: '7+ F2P Pulls',
+  },
+  {
+    id: 'shard_3000',
+    name: 'Tactical Reserve',
+    shards: 3000,
+    priceLabel: 'Gratis (Dummy)',
+    tag: 'Popular · 18+ F2P Pulls',
+  },
+  {
+    id: 'shard_6500',
+    name: 'Astral Conduit Crate',
+    shards: 6500,
+    priceLabel: 'Gratis (Dummy)',
+    tag: '40+ F2P Pulls',
+  },
+  {
+    id: 'shard_15000',
+    name: 'Eclipsed Vault',
+    shards: 15000,
+    priceLabel: 'Gratis (Dummy)',
+    tag: 'Best Value · 93+ F2P Pulls',
+  },
+];
+
+export const TICKET_TOPUP_BUNDLES = [
+  { qty: 1, label: '+1 Ticket' },
+  { qty: 5, label: '+5 Tickets' },
+  { qty: 10, label: '+10 Tickets' },
+  { qty: 25, label: '+25 Tickets' },
 ];
 
 export const BANNERS = [
@@ -466,12 +513,25 @@ export function exchangeTickets(progression, ticketType, quantity = 1) {
  * Dummy Top-Up instan untuk Astral Prism.
  */
 export function grantDummyTopUp(progression, packageId) {
-  const pkg = TOPUP_PACKAGES.find((p) => p.id === packageId);
+  const pkg = PRISM_TOPUP_PACKAGES.find((p) => p.id === packageId);
   if (!pkg) {
     return { ok: false, error: 'Paket Top-Up tidak ditemukan.' };
   }
   const next = normalizeProgression(progression);
-  next.astralPrisms += pkg.prisms;
+  next.astralPrisms = Math.max(0, next.astralPrisms + pkg.prisms);
+  return { ok: true, nextProgression: next, package: pkg };
+}
+
+/**
+ * Dummy Top-Up instan untuk Astral Shard.
+ */
+export function grantShardTopUp(progression, packageId) {
+  const pkg = SHARD_TOPUP_PACKAGES.find((p) => p.id === packageId);
+  if (!pkg) {
+    return { ok: false, error: 'Paket Astral Shard tidak ditemukan.' };
+  }
+  const next = normalizeProgression(progression);
+  next.astralShards = Math.max(0, next.astralShards + pkg.shards);
   return { ok: true, nextProgression: next, package: pkg };
 }
 

@@ -52,6 +52,7 @@ export default function SquadDraft({
     (initialSelectedIds || []).filter((id) => ownedCharacters.includes(id)).slice(0, 4)
   );
   const [aiDifficulty, setAiDifficulty] = useState('normal');
+  const [draftWarning, setDraftWarning] = useState('');
   const [muted, setMuted] = useState(() => isSoundMuted());
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export default function SquadDraft({
 
   const updateSelection = (nextIds) => {
     setSelectedIds(nextIds);
+    if (nextIds.length > 0) setDraftWarning('');
     if (isPvp) {
       onPvpDraftChange?.(nextIds);
     }
@@ -81,7 +83,7 @@ export default function SquadDraft({
     updateSelection(playerIds);
   };
 
-  const isReady = selectedIds.length === 4;
+  const isReady = selectedIds.length >= 1;
 
   return (
     <div className="cyber-duel-bg roster-no-select select-none flex h-[100dvh] flex-col overflow-hidden px-3 py-2.5 text-[var(--text-primary)] sm:px-5 sm:py-4">
@@ -200,19 +202,21 @@ export default function SquadDraft({
             {isPvp ? (
               <button
                 type="button"
-                disabled={!isReady}
                 onClick={() => {
-                  if (isReady) {
-                    playCardDrop();
-                    onPvpReadyToggle?.(selectedIds, !pvpLocalReady);
+                  if (!isReady) {
+                    setDraftWarning('Pilih minimal 1 karakter sebelum bertarung');
+                    return;
                   }
+                  setDraftWarning('');
+                  playCardDrop();
+                  onPvpReadyToggle?.(selectedIds, !pvpLocalReady);
                 }}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-[14px] font-bold tabular-nums transition active:scale-[0.97] sm:flex-none ${
+                className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-[14px] font-bold tabular-nums transition active:scale-[0.97] sm:flex-none ${
                   !isReady
-                    ? 'cursor-not-allowed bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-55'
+                    ? 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-75'
                     : pvpLocalReady
-                      ? 'cursor-pointer bg-[var(--accent-sage)] text-[#111317] hover:opacity-90'
-                      : 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
+                      ? 'bg-[var(--accent-sage)] text-[#111317] hover:opacity-90'
+                      : 'bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
                 }`}
               >
                 {pvpLocalReady ? (
@@ -228,17 +232,19 @@ export default function SquadDraft({
             ) : (
               <button
                 type="button"
-                disabled={!isReady}
                 onClick={() => {
-                  if (isReady) {
-                    playCardDrop();
-                    onStartDuel(selectedIds, aiDifficulty);
+                  if (!isReady) {
+                    setDraftWarning('Pilih minimal 1 karakter sebelum bertarung');
+                    return;
                   }
+                  setDraftWarning('');
+                  playCardDrop();
+                  onStartDuel(selectedIds, aiDifficulty);
                 }}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-[14px] font-bold tabular-nums transition active:scale-[0.97] sm:flex-none ${
+                className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-[14px] font-bold tabular-nums transition active:scale-[0.97] sm:flex-none ${
                   isReady
-                    ? 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
-                    : 'cursor-not-allowed bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-55'
+                    ? 'bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
+                    : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] opacity-75'
                 }`}
               >
                 <Swords className="h-4 w-4" /> Mulai Duel ({selectedIds.length}/4)
@@ -254,6 +260,7 @@ export default function SquadDraft({
           ownedSkins={ownedSkins}
           teamPresets={teamPresets}
           selectionLocked={selectionLocked}
+          validationWarning={draftWarning}
           onChangeSelectedIds={updateSelection}
           onSelectSkin={onSelectSkin}
           onSavePreset={onSavePreset}

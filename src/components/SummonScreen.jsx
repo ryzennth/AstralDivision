@@ -40,6 +40,7 @@ import SummonSequenceOverlay from './SummonSequenceOverlay.jsx';
 export default function SummonScreen({
   player,
   embedded = false,
+  isProcessingTopUp = false,
   onExchangeTicket,
   onSummon,
   onOpenTopUp,
@@ -93,10 +94,11 @@ export default function SummonScreen({
       ? `${(PAID_S_RATE * 100).toFixed(1)}% (+5% Paid)`
       : `${(F2P_S_RATE * 100).toFixed(1)}% (Base F2P)`;
 
-  const handleExchange = (type, qty) => {
+  const handleExchange = async (type, qty) => {
+    if (isProcessingTopUp) return;
     setErrorBanner('');
     setInfoBanner('');
-    const res = onExchangeTicket?.(type, qty);
+    const res = await onExchangeTicket?.(type, qty);
     if (!res?.ok) {
       setErrorBanner(res?.error || 'Penukaran tiket gagal.');
       return;
@@ -178,54 +180,71 @@ export default function SummonScreen({
         </header>
       )}
 
-      {/* 5 Banner Selector Tabs */}
-      <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2 lg:grid-cols-5">
-        {BANNERS.map((b) => {
-          const selected = b.id === activeBannerId;
-          const isLim = b.type === 'limited';
-          return (
-            <button
-              key={b.id}
-              type="button"
-              onMouseEnter={playMenuHover}
-              onClick={() => {
-                playCardSelect();
-                setActiveBannerId(b.id);
-                setPreviewCharId(b.featuredIds?.[0] || b.featuredId || null);
-                setErrorBanner('');
-                setInfoBanner('');
-              }}
-              className={`cursor-pointer rounded-[4px] px-3 py-2.5 text-left transition active:scale-[0.97] ${
-                selected
-                  ? isLim
-                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-gold)]'
-                    : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-astral)]'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span
-                  className={`text-[11px] font-semibold ${
-                    isLim ? 'text-[var(--accent-gold)]' : 'text-[var(--accent-astral)]'
-                  }`}
-                >
-                  {isLim ? 'Limited' : 'Standard'}
-                </span>
-                <span className="hidden truncate text-[11px] opacity-65 sm:inline">
-                  {isLim ? 'Permanent' : 'OG Pool'}
-                </span>
-              </div>
-              <span className="mt-0.5 block truncate font-display text-[14px] font-bold">
-                {b.shortTitle}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Split Layout: Vertical Banner Rail on Left (lg+) / Compact Scroll Strip on Mobile + Banner Stage on Right */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:flex-row">
+        {/* Left Vertical Banner Selector */}
+        <aside
+          aria-label="Daftar Banner Gacha"
+          className="flex shrink-0 gap-2 overflow-x-auto pb-1 lg:w-[232px] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pb-0 lg:pr-1"
+        >
+          {BANNERS.map((b) => {
+            const selected = b.id === activeBannerId;
+            const isLim = b.type === 'limited';
+            const bChar =
+              getCharacterById(b.featuredId) ||
+              (b.featuredIds?.length ? getCharacterById(b.featuredIds[0]) : null);
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onMouseEnter={playMenuHover}
+                onClick={() => {
+                  playSfx('tab_switch');
+                  setActiveBannerId(b.id);
+                  setPreviewCharId(b.featuredIds?.[0] || b.featuredId || null);
+                  setErrorBanner('');
+                  setInfoBanner('');
+                }}
+                className={`flex min-w-[148px] shrink-0 cursor-pointer items-center gap-2.5 rounded-[2px] px-3 py-2.5 text-left transition active:scale-[0.97] lg:min-w-0 lg:w-full ${
+                  selected
+                    ? isLim
+                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-gold)]'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-astral)]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {bChar && (
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-[2px] bg-[#111317]">
+                    <CharacterArt
+                      src={bChar.portrait}
+                      alt={bChar.name}
+                      name={bChar.name}
+                      ambientColor={bChar.ambientColor}
+                    />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`text-[10.5px] font-semibold ${
+                        isLim ? 'text-[var(--accent-gold)]' : 'text-[var(--accent-astral)]'
+                      }`}
+                    >
+                      {isLim ? 'Limited' : 'Standard'}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 block truncate font-display text-[13.5px] font-bold">
+                    {b.shortTitle}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </aside>
 
-      {/* Main Banner Stage (Scrollable internally) */}
-      <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-        <div className="grid gap-3.5 pb-2 lg:grid-cols-[1.45fr_1fr]">
+        {/* Main Banner Stage (Right Area, Scrollable internally) */}
+        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+          <div className="grid gap-3.5 pb-2 xl:grid-cols-[1.45fr_1fr]">
           {/* Left: Featured Banner Visual */}
           <div className="flex flex-col justify-between rounded-[4px] bg-[var(--bg-surface)] p-4 sm:p-5">
             {featuredChar ? (
@@ -521,15 +540,17 @@ export default function SummonScreen({
                   <div className="flex gap-1.5">
                     <button
                       type="button"
+                      disabled={isProcessingTopUp}
                       onClick={() => handleExchange('f2p', 1)}
-                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white active:scale-[0.97]"
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97]"
                     >
                       +1
                     </button>
                     <button
                       type="button"
+                      disabled={isProcessingTopUp}
                       onClick={() => handleExchange('f2p', 10)}
-                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white active:scale-[0.97]"
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97]"
                     >
                       +10
                     </button>
@@ -542,15 +563,17 @@ export default function SummonScreen({
                   <div className="flex gap-1.5">
                     <button
                       type="button"
+                      disabled={isProcessingTopUp}
                       onClick={() => handleExchange('paid', 1)}
-                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] active:scale-[0.97]"
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97]"
                     >
                       +1
                     </button>
                     <button
                       type="button"
+                      disabled={isProcessingTopUp}
                       onClick={() => handleExchange('paid', 10)}
-                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] active:scale-[0.97]"
+                      className="cursor-pointer rounded-[4px] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97]"
                     >
                       +10
                     </button>
@@ -609,6 +632,7 @@ export default function SummonScreen({
               </button>
             </div>
           </div>
+        </div>
         </div>
       </div>
 
