@@ -362,22 +362,36 @@ function chargeTeamUltimates(units, amount, specificUid = null) {
 }
 
 /**
- * Buat state awal mode Rush Break (mulai di fase 'SETUP' formasi Depan/Belakang)
+ * Buat state awal mode Rush Break 5v5 (2 Depan, 3 Belakang; mulai di fase 'SETUP')
  */
 export function createRushBreakState(
   playerCharIds,
   aiDifficulty = 'normal',
-  equippedSkins = {}
+  equippedSkins = {},
+  ownedCharacterIds = []
 ) {
   const validIds = Array.isArray(playerCharIds)
-    ? playerCharIds.filter((id) => Boolean(getCharacterById(id))).slice(0, 4)
+    ? Array.from(
+        new Set(playerCharIds.filter((id) => Boolean(getCharacterById(id))))
+      ).slice(0, 5)
     : [];
-  const finalPlayerIds =
-    validIds.length >= 1
-      ? validIds
-      : AVAILABLE_CHARACTERS.slice(0, 4).map((c) => c.id);
 
-  // Urutan default cerdas saat setup: Vanguard/Striker melee di Baris Depan (0,1), Support/Ranged di Belakang (2,3)
+  // Fallback otomatis ke slot ke-5 dari unit dimiliki atau daftar karakter tersedia
+  const ownedFallbackPool = Array.isArray(ownedCharacterIds)
+    ? ownedCharacterIds.filter((id) => Boolean(getCharacterById(id)) && !validIds.includes(id))
+    : [];
+  for (const extraId of ownedFallbackPool) {
+    if (validIds.length >= 5) break;
+    validIds.push(extraId);
+  }
+  for (const char of AVAILABLE_CHARACTERS) {
+    if (validIds.length >= 5) break;
+    if (!validIds.includes(char.id)) validIds.push(char.id);
+  }
+
+  const finalPlayerIds = validIds.slice(0, 5);
+
+  // Urutan default cerdas saat setup: Vanguard/Melee di Baris Depan (0,1), Ranged/Support di Belakang (2,3,4)
   const orderedPlayerChars = [...finalPlayerIds.map((id) => getCharacterById(id))].sort(
     (a, b) => {
       const rank = (c) =>
@@ -395,8 +409,8 @@ export function createRushBreakState(
   const enemyPool = shuffleArray(
     AVAILABLE_CHARACTERS.filter((c) => !finalPlayerIds.includes(c.id))
   );
-  const enemyIds = (enemyPool.length >= 4 ? enemyPool : AVAILABLE_CHARACTERS)
-    .slice(0, 4)
+  const enemyIds = (enemyPool.length >= 5 ? enemyPool : AVAILABLE_CHARACTERS)
+    .slice(0, 5)
     .map((c) => c.id);
   const orderedEnemyChars = [...enemyIds.map((id) => getCharacterById(id))].sort(
     (a, b) => {
@@ -437,13 +451,35 @@ export function createRushBreakState(
         id: nextUid('log'),
         round: 1,
         tone: 'system',
-        text: 'Fase Setup: atur posisi Baris Depan & Baris Belakang lalu tekan Mulai Duel.',
+        text: 'Fase Setup 5v5: atur formasi 3 Belakang & 2 Depan lalu tekan Mulai Duel.',
       },
     ],
   };
 
   drawCardsIntoHand(state, 4);
   return state;
+}
+
+/**
+ * Ganti unit pada slot tertentu selama fase SETUP (mis. mengganti slot ke-5 dari unit dimiliki).
+ */
+export function replaceRushSlotUnit(state, slotIdx, newCharId, equippedSkins = {}) {
+  if (!state || state.phase !== 'SETUP') return state;
+  const char = getCharacterById(newCharId);
+  if (!char || slotIdx < 0 || slotIdx >= state.playerUnits.length) return state;
+  if (state.playerUnits.some((u, idx) => idx !== slotIdx && u.id === newCharId)) {
+    return state;
+  }
+  const next = cloneState(state);
+  next.playerUnits[slotIdx] = createRushUnit(
+    char,
+    'player',
+    slotIdx,
+    equippedSkins,
+    next.aiDifficulty
+  );
+  next.drawPile = buildShuffledDeck(next.playerUnits);
+  return next;
 }
 
 /**

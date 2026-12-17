@@ -152,13 +152,13 @@ const GLOSSARY_ITEMS = [
       'Free Ticket (1.6%) dan Paid Ticket (6.6%) tercatat terpisah dengan Hard Pity 90 bersama; teks dapat diubah antara Lengkap dan Lite.',
   },
   {
-    title: 'Rush Break (2D Side-View · Card-Driven)',
+    title: 'Rush Break (5v5 Side-View · Card-Driven)',
     tag: 'BREAK & RUSH COMBO',
     tone: 'text-[#C8A97E] border-[#C8A97E]/40 bg-[#C8A97E]/10',
     fullDesc:
-      'Mode 2D Side-View bergantian per tim (3 AP di Ronde 1 hingga 5 AP di Ronde 3+). Sebelum Ronde 1, atur Baris Depan dan Belakang di fase Setup (unit Melee maju memukul, unit Ranged menembak proyektil). Setiap musuh memiliki 3–5 pip Break Meter: saat habis (BREAK!), musuh Stun 1 giliran (+40% Damage) dan RUSH memberi +1 AP serta +1 Kartu. Kartu Ultimate Emas (0 AP) otomatis masuk ke tangan saat gauge 100%.',
+      'Mode 5v5 2D Side-View bergantian per tim (3 AP di Ronde 1 hingga 5 AP di Ronde 3+). Sebelum Ronde 1, atur formasi 3 Belakang & 2 Depan di fase Setup (slot ke-5 otomatis diisi dari unit dimiliki; unit Melee maju memukul, unit Ranged menembak proyektil). Setiap musuh memiliki 3–5 pip Break Meter: saat habis (BREAK!), musuh Stun 1 giliran (+40% Damage) dan RUSH memberi +1 AP serta +1 Kartu. Kartu Ultimate Emas (0 AP) otomatis masuk ke tangan saat gauge 100%.',
     liteDesc:
-      'Arena 2D Side-View: atur Baris Depan/Belakang, mainkan kartu (3–5 AP) untuk menghancurkan Break Pip (+40% DMG, Stun, +1 AP & +1 Kartu), plus Ultimate 0 AP.',
+      'Arena 5v5 (3 Belakang, 2 Depan): atur posisi, mainkan kartu dari kotak DECK untuk memicu BREAK! (Stun, +40% DMG, +1 AP & +1 Kartu), plus Ultimate 0 AP.',
   },
 ];
 

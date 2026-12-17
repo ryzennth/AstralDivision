@@ -790,7 +790,7 @@ export default function MainMenu({
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[#C8A97E] py-3 font-display text-[15px] font-bold text-[#111317] transition hover:opacity-90 active:scale-[0.97]"
             >
               <Zap className="h-4 w-4" />
-              Mulai Rush Break ({resolvedActiveSquad.length} Unit)
+              Mulai Rush Break (5v5)
             </button>
           </div>
         ) : (

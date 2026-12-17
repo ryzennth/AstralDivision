@@ -132,7 +132,7 @@ export function FannedCardBody({
 
       {/* Title */}
       <h4
-        className={`relative z-10 mt-0.5 font-display text-[9.5px] font-bold leading-tight sm:text-[11px] ${
+        className={`relative z-10 mt-0.5 font-display text-[10px] font-bold leading-tight sm:text-[11.5px] lg:text-[12px] ${
           isPreview ? '' : 'line-clamp-2'
         } ${isChaos ? 'text-[#C8A97E]' : isEffect ? 'text-[#DCE9F7]' : 'text-[#ECEEF2]'}`}
       >
@@ -141,8 +141,8 @@ export function FannedCardBody({
 
       {/* Description */}
       <p
-        className={`relative z-10 text-[8px] leading-tight text-[#9499A6] sm:text-[9.5px] sm:leading-snug ${
-          isPreview ? 'line-clamp-none overflow-y-auto' : 'line-clamp-3'
+        className={`relative z-10 text-[8.5px] leading-tight text-[#9499A6] sm:text-[9.5px] sm:leading-snug lg:text-[10px] ${
+          isPreview ? 'line-clamp-none' : 'line-clamp-3'
         }`}
       >
         {getCardDescription(card, infoMode)}
@@ -212,8 +212,8 @@ export default function ActionCard({
         zIndex: isPreview ? 50 : 10 + index,
         transformOrigin: 'bottom center',
       }}
-      className={`relative h-[106px] w-[78px] shrink-0 select-none transition-all duration-200 ease-out sm:h-[126px] sm:w-[92px] lg:h-[156px] lg:w-[118px] [@media(max-height:500px)]:h-[88px] [@media(max-height:500px)]:w-[66px] ${
-        index > 0 ? '-ml-4 sm:-ml-4 lg:-ml-3 [@media(max-height:500px)]:-ml-3' : ''
+      className={`relative h-[116px] w-[88px] shrink-0 select-none transition-all duration-200 ease-out sm:h-[136px] sm:w-[106px] lg:h-[166px] lg:w-[130px] xl:h-[174px] xl:w-[136px] [@media(max-height:500px)]:h-[92px] [@media(max-height:500px)]:w-[76px] ${
+        index > 0 ? '-ml-3.5 sm:-ml-3 lg:-ml-2.5 [@media(max-height:500px)]:-ml-2.5' : ''
       } ${
         isInteractive
           ? 'touch-none cursor-grab active:cursor-grabbing'

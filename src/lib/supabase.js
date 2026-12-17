@@ -545,9 +545,38 @@ export async function savePlayerProgression(playerOrId, nextProgression) {
     }
   }
 
+  if (error && isMissingColumnError(error)) {
+    console.error('[Supabase] Kolom tiket terpisah belum ada di DB (fallback tickets legacy):', error);
+    const v12Payload = progressionToV12Payload(normProg);
+    const { f2p_tickets: _omitF2p, paid_tickets: _omitPaid, ...withoutSplitTickets } = v12Payload;
+    let legacyRes = await supabase
+      .from('players')
+      .update({
+        ...withoutSplitTickets,
+        tickets: normProg.f2pTickets + normProg.paidTickets,
+      })
+      .eq('id', playerId)
+      .select('*')
+      .single();
+
+    if (legacyRes.error && isMissingColumnError(legacyRes.error)) {
+      legacyRes = await supabase
+        .from('players')
+        .update(withoutSplitTickets)
+        .eq('id', playerId)
+        .select('*')
+        .single();
+    }
+    data = legacyRes.data;
+    error = legacyRes.error;
+  }
+
   if (error) {
     console.error('[Supabase] Gagal sync progres:', error);
-    return localUpdated;
+    return {
+      ...localUpdated,
+      _syncError: formatSupabaseError(error),
+    };
   }
 
   if (!data) return localUpdated;

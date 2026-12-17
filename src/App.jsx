@@ -599,127 +599,143 @@ function App() {
     }
   };
 
+  const applyPlayerTransaction = (computeFn, defaultError) => {
+    const base = playerRef.current || player;
+    if (!base) return { ok: false, error: 'Sesi pemain belum siap.' };
+    const txRes = computeFn(base);
+    if (!txRes?.ok || !txRes.nextProgression) {
+      return { ok: false, error: txRes?.error || defaultError };
+    }
+    const nextProg = txRes.nextProgression;
+    if (
+      nextProg.astralShards < 0 ||
+      nextProg.astralPrisms < 0 ||
+      nextProg.f2pTickets < 0 ||
+      nextProg.paidTickets < 0
+    ) {
+      return { ok: false, error: 'Saldo tidak mencukupi.' };
+    }
+    const txSeq = ++txSeqRef.current;
+    const snapshot = { ...base, ...nextProg };
+    playerRef.current = snapshot;
+    setPlayer((prev) => (prev ? { ...prev, ...nextProg } : snapshot));
+    return { ...txRes, txSeq, snapshot };
+  };
+
   const handleDummyTopUp = async (packageId) => {
     return withTopUpLock(async () => {
-      let txRes = null;
-      let txSeq = 0;
-      let snapshot = null;
+      try {
+        const txRes = applyPlayerTransaction(
+          (base) => grantDummyTopUp(base, packageId),
+          'Top-Up gagal.'
+        );
+        if (!txRes.ok) return txRes;
+        const { txSeq, snapshot } = txRes;
 
-      setPlayer((prev) => {
-        if (!prev) return prev;
-        txRes = grantDummyTopUp(prev, packageId);
-        if (!txRes.ok) return prev;
-        txSeq = ++txSeqRef.current;
-        snapshot = { ...prev, ...txRes.nextProgression };
-        playerRef.current = snapshot;
-        return snapshot;
-      });
+        const savePromise = supabaseSaveChainRef.current
+          .catch(() => {})
+          .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
+          .then((synced) => {
+            if (synced) {
+              const { _syncError: _ignored, ...cleanSynced } = synced;
+              if (txSeqRef.current === txSeq) {
+                playerRef.current = cleanSynced;
+                setPlayer(cleanSynced);
+              }
+            }
+            return synced;
+          });
+        supabaseSaveChainRef.current = savePromise;
+        const synced = await savePromise;
+        if (synced?._syncError) {
+          return { ok: false, error: synced._syncError };
+        }
 
-      if (!txRes?.ok || !snapshot) return txRes;
-
-      const savePromise = supabaseSaveChainRef.current
-        .catch(() => {})
-        .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
-        .then((synced) => {
-          if (synced && txSeqRef.current === txSeq) {
-            playerRef.current = synced;
-            setPlayer(synced);
-          }
-          return synced;
-        });
-      supabaseSaveChainRef.current = savePromise;
-      await savePromise;
-
-      setTopUpFeedback(
-        `Berhasil menambah +${txRes.package.prisms.toLocaleString()} Astral Prism (${txRes.package.name})!`
-      );
-      return txRes;
+        setTopUpFeedback(
+          `Berhasil menambah +${txRes.package.prisms.toLocaleString()} Astral Prism (${txRes.package.name})!`
+        );
+        return txRes;
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Top-Up gagal diproses.' };
+      }
     });
   };
 
   const handleShardTopUp = async (packageId) => {
     return withTopUpLock(async () => {
-      let txRes = null;
-      let txSeq = 0;
-      let snapshot = null;
+      try {
+        const txRes = applyPlayerTransaction(
+          (base) => grantShardTopUp(base, packageId),
+          'Top-Up Shard gagal.'
+        );
+        if (!txRes.ok) return txRes;
+        const { txSeq, snapshot } = txRes;
 
-      setPlayer((prev) => {
-        if (!prev) return prev;
-        txRes = grantShardTopUp(prev, packageId);
-        if (!txRes.ok) return prev;
-        txSeq = ++txSeqRef.current;
-        snapshot = { ...prev, ...txRes.nextProgression };
-        playerRef.current = snapshot;
-        return snapshot;
-      });
+        const savePromise = supabaseSaveChainRef.current
+          .catch(() => {})
+          .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
+          .then((synced) => {
+            if (synced) {
+              const { _syncError: _ignored, ...cleanSynced } = synced;
+              if (txSeqRef.current === txSeq) {
+                playerRef.current = cleanSynced;
+                setPlayer(cleanSynced);
+              }
+            }
+            return synced;
+          });
+        supabaseSaveChainRef.current = savePromise;
+        const synced = await savePromise;
+        if (synced?._syncError) {
+          return { ok: false, error: synced._syncError };
+        }
 
-      if (!txRes?.ok || !snapshot) return txRes;
-
-      const savePromise = supabaseSaveChainRef.current
-        .catch(() => {})
-        .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
-        .then((synced) => {
-          if (synced && txSeqRef.current === txSeq) {
-            playerRef.current = synced;
-            setPlayer(synced);
-          }
-          return synced;
-        });
-      supabaseSaveChainRef.current = savePromise;
-      await savePromise;
-
-      setTopUpFeedback(
-        `Berhasil menambah +${txRes.package.shards.toLocaleString()} Astral Shard (${txRes.package.name})!`
-      );
-      return txRes;
+        setTopUpFeedback(
+          `Berhasil menambah +${txRes.package.shards.toLocaleString()} Astral Shard (${txRes.package.name})!`
+        );
+        return txRes;
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Top-Up Shard gagal diproses.' };
+      }
     });
   };
 
   const handleExchangeTicket = async (ticketType, qty) => {
     return withTopUpLock(async () => {
-      let txRes = null;
-      let txSeq = 0;
-      let snapshot = null;
+      try {
+        const txRes = applyPlayerTransaction(
+          (base) => exchangeTickets(base, ticketType, qty),
+          'Penukaran tiket gagal.'
+        );
+        if (!txRes.ok) return txRes;
+        const { txSeq, snapshot } = txRes;
 
-      setPlayer((prev) => {
-        if (!prev) return prev;
-        txRes = exchangeTickets(prev, ticketType, qty);
-        if (!txRes.ok) return prev;
-        const nextProg = txRes.nextProgression;
-        if (
-          nextProg.astralShards < 0 ||
-          nextProg.astralPrisms < 0 ||
-          nextProg.f2pTickets < 0 ||
-          nextProg.paidTickets < 0
-        ) {
-          txRes = { ok: false, error: 'Saldo tidak mencukupi.' };
-          return prev;
+        const savePromise = supabaseSaveChainRef.current
+          .catch(() => {})
+          .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
+          .then((synced) => {
+            if (synced) {
+              const { _syncError: _ignored, ...cleanSynced } = synced;
+              if (txSeqRef.current === txSeq) {
+                playerRef.current = cleanSynced;
+                setPlayer(cleanSynced);
+              }
+            }
+            return synced;
+          });
+        supabaseSaveChainRef.current = savePromise;
+        const synced = await savePromise;
+        if (synced?._syncError) {
+          return { ok: false, error: synced._syncError };
         }
-        txSeq = ++txSeqRef.current;
-        snapshot = { ...prev, ...nextProg };
-        playerRef.current = snapshot;
-        return snapshot;
-      });
 
-      if (!txRes?.ok || !snapshot) return txRes || { ok: false, error: 'Penukaran gagal.' };
-
-      const savePromise = supabaseSaveChainRef.current
-        .catch(() => {})
-        .then(() => savePlayerProgression(snapshot, txRes.nextProgression))
-        .then((synced) => {
-          if (synced && txSeqRef.current === txSeq) {
-            playerRef.current = synced;
-            setPlayer(synced);
-          }
-          return synced;
-        });
-      supabaseSaveChainRef.current = savePromise;
-      await savePromise;
-
-      setTopUpFeedback(
-        `Berhasil membeli +${qty} ${ticketType === 'paid' ? 'Paid Ticket' : 'F2P Ticket'}!`
-      );
-      return txRes;
+        setTopUpFeedback(
+          `Berhasil menukar +${qty} ${ticketType === 'paid' ? 'Paid Ticket' : 'Free Ticket'}!`
+        );
+        return txRes;
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Penukaran tiket gagal diproses.' };
+      }
     });
   };
 
@@ -748,27 +764,12 @@ function App() {
     setIsBuyingSkin(true);
 
     try {
-      let txRes = null;
-      let txSeq = 0;
-      let snapshot = null;
-
-      setPlayer((prev) => {
-        if (!prev) return prev;
-        txRes = buySkinWithPrisms(prev, skinId);
-        if (!txRes.ok) return prev;
-        if (txRes.nextProgression.astralPrisms < 0) {
-          txRes = { ok: false, error: 'Astral Prism tidak mencukupi.' };
-          return prev;
-        }
-        txSeq = ++txSeqRef.current;
-        snapshot = { ...prev, ...txRes.nextProgression };
-        playerRef.current = snapshot;
-        return snapshot;
-      });
-
-      if (!txRes?.ok || !snapshot) {
-        return txRes || { ok: false, error: 'Pembelian skin gagal.' };
-      }
+      const txRes = applyPlayerTransaction(
+        (base) => buySkinWithPrisms(base, skinId),
+        'Pembelian skin gagal.'
+      );
+      if (!txRes.ok) return txRes;
+      const { txSeq, snapshot } = txRes;
 
       const savePromise = supabaseSaveChainRef.current
         .catch(() => {})
@@ -778,17 +779,18 @@ function App() {
             await updatePlayerCosmeticsByUsername(snapshot.username, txRes.nextProgression);
           }
           if (synced && txSeqRef.current === txSeq) {
+            const { _syncError: _ignored, ...cleanSynced } = synced;
             const safeMerged = {
-              ...synced,
+              ...cleanSynced,
               astralPrisms: txRes.nextProgression.astralPrisms,
               ownedSkins: Array.from(
                 new Set([
-                  ...(synced.ownedSkins || []),
+                  ...(cleanSynced.ownedSkins || []),
                   ...(txRes.nextProgression.ownedSkins || []),
                 ])
               ),
               equippedSkins: {
-                ...(synced.equippedSkins || {}),
+                ...(cleanSynced.equippedSkins || {}),
                 ...(txRes.nextProgression.equippedSkins || {}),
               },
             };
@@ -802,6 +804,8 @@ function App() {
       supabaseSaveChainRef.current = savePromise;
       await savePromise;
       return txRes;
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Pembelian skin gagal.' };
     } finally {
       skinTxLockRef.current = false;
       setIsBuyingSkin(false);
@@ -816,23 +820,12 @@ function App() {
     setIsBuyingSkin(true);
 
     try {
-      let txRes = null;
-      let txSeq = 0;
-      let snapshot = null;
-
-      setPlayer((prev) => {
-        if (!prev) return prev;
-        txRes = toggleEquipSkin(prev, skinId);
-        if (!txRes.ok) return prev;
-        txSeq = ++txSeqRef.current;
-        snapshot = { ...prev, ...txRes.nextProgression };
-        playerRef.current = snapshot;
-        return snapshot;
-      });
-
-      if (!txRes?.ok || !snapshot) {
-        return txRes || { ok: false, error: 'Gagal mengganti skin.' };
-      }
+      const txRes = applyPlayerTransaction(
+        (base) => toggleEquipSkin(base, skinId),
+        'Gagal mengganti skin.'
+      );
+      if (!txRes.ok) return txRes;
+      const { txSeq, snapshot } = txRes;
 
       const savePromise = supabaseSaveChainRef.current
         .catch(() => {})
@@ -842,8 +835,9 @@ function App() {
             await updatePlayerCosmeticsByUsername(snapshot.username, txRes.nextProgression);
           }
           if (synced && txSeqRef.current === txSeq) {
+            const { _syncError: _ignored, ...cleanSynced } = synced;
             const safeMerged = {
-              ...synced,
+              ...cleanSynced,
               equippedSkins: txRes.nextProgression.equippedSkins,
             };
             playerRef.current = safeMerged;
@@ -855,6 +849,8 @@ function App() {
       supabaseSaveChainRef.current = savePromise;
       await savePromise;
       return txRes;
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Gagal mengganti skin.' };
     } finally {
       skinTxLockRef.current = false;
       setIsBuyingSkin(false);
@@ -862,21 +858,12 @@ function App() {
   };
 
   const handleSelectCharacterSkin = async (characterId, skinId = null) => {
-    let txRes = null;
-    let txSeq = 0;
-    let snapshot = null;
-
-    setPlayer((prev) => {
-      if (!prev) return prev;
-      txRes = selectCharacterSkin(prev, characterId, skinId);
-      if (!txRes.ok) return prev;
-      txSeq = ++txSeqRef.current;
-      snapshot = { ...prev, ...txRes.nextProgression };
-      playerRef.current = snapshot;
-      return snapshot;
-    });
-
-    if (!txRes?.ok || !snapshot) return txRes;
+    const txRes = applyPlayerTransaction(
+      (base) => selectCharacterSkin(base, characterId, skinId),
+      'Gagal memilih skin.'
+    );
+    if (!txRes.ok) return txRes;
+    const { txSeq, snapshot } = txRes;
 
     const savePromise = supabaseSaveChainRef.current
       .catch(() => {})
@@ -886,8 +873,9 @@ function App() {
           await updatePlayerCosmeticsByUsername(snapshot.username, txRes.nextProgression);
         }
         if (synced && txSeqRef.current === txSeq) {
+          const { _syncError: _ignored, ...cleanSynced } = synced;
           const safeMerged = {
-            ...synced,
+            ...cleanSynced,
             equippedSkins: txRes.nextProgression.equippedSkins,
           };
           playerRef.current = safeMerged;
@@ -1231,6 +1219,7 @@ function App() {
       <>
         <PersonaBattle
           playerCharIds={rushBreakConfig.ids}
+          ownedCharacterIds={player.ownedCharacters}
           aiDifficulty={rushBreakConfig.difficulty}
           playerProfile={player}
           onOpenGuide={() => setShowGuideModal(true)}
