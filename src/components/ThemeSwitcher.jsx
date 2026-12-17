@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { playCardSelect } from '../utils/soundFx.js';
+import { playSfx } from '../lib/sfx.js';
 
 const THEME_OPTIONS = [
   { id: 'light', label: 'Light', icon: Sun },
@@ -20,7 +20,7 @@ export default function ThemeSwitcher({
       <button
         type="button"
         onClick={() => {
-          playCardSelect();
+          playSfx('tab_switch');
           onChangeTheme?.(nextMap[current.id] || 'dark');
         }}
         title={`Tema: ${current.label}`}
@@ -47,7 +47,7 @@ export default function ThemeSwitcher({
             key={opt.id}
             type="button"
             onClick={() => {
-              playCardSelect();
+              playSfx('tab_switch');
               onChangeTheme?.(opt.id);
             }}
             className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[3px] px-2 py-1.5 text-[12.5px] font-medium transition active:scale-[0.97] ${
