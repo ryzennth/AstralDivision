@@ -1,6 +1,7 @@
 import { Shield, Skull, Sparkles, Zap } from 'lucide-react';
-import { CARD_CATEGORIES } from '../data/cards.js';
+import { CARD_CATEGORIES, getCardDescription } from '../data/cards.js';
 import { playSfx } from '../lib/sfx.js';
+import { useInfoMode } from '../utils/infoMode.js';
 
 function GeometricAstralEffectGlyph({ effectKey, className = 'h-3 w-3' }) {
   if (effectKey === 'astral_overclock') {
@@ -47,6 +48,7 @@ export function FannedCardBody({
   isPreview = false,
   isFloatingGhost = false,
 }) {
+  const [infoMode] = useInfoMode();
   const cat = CARD_CATEGORIES[card.category];
   const isChaos = card.category === 'CHAOS';
   const isEffect = card.category === 'EFFECT';
@@ -143,7 +145,7 @@ export function FannedCardBody({
           isPreview ? 'line-clamp-none overflow-y-auto' : 'line-clamp-3'
         }`}
       >
-        {card.desc}
+        {getCardDescription(card, infoMode)}
       </p>
 
       {/* Footer Target Scope */}

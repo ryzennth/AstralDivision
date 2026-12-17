@@ -106,11 +106,13 @@ export const CHARACTERS = [
     speed: 112,
     passiveKey: 'chaos_atk_stack',
     passiveDesc: '+20% ATK tiap kali kartu Chaos dimainkan di arena.',
+    passiveLite: 'ATK naik tiap ada Chaos Card yang dimainkan.',
     ultimate: {
       name: 'Eclipse Verdict',
       effectKey: 'single_nuke_burn_card',
       targetType: 'single_enemy',
       desc: 'Damage besar ke 1 target + membakar 1 kartu di tangan lawan.',
+      liteDesc: 'Serangan tunggal masif sambil membakar 1 kartu lawan.',
     },
   },
   {
@@ -136,11 +138,13 @@ export const CHARACTERS = [
     speed: 120,
     passiveKey: 'first_buff_discount',
     passiveDesc: 'Mengurangi biaya AP kartu Buff pertama tiap giliran sebesar 1.',
+    passiveLite: 'Kartu Buff pertama tiap giliran lebih hemat 1 AP.',
     ultimate: {
       name: 'Orbital SHOE Barrage',
       effectKey: 'aoe_enemy_damage',
       targetType: 'all_enemies',
       desc: 'Damage AoE ke seluruh kartu karakter lawan.',
+      liteDesc: 'Menyerang seluruh musuh sekaligus (AoE).',
     },
   },
   {
@@ -166,11 +170,13 @@ export const CHARACTERS = [
     speed: 124,
     passiveKey: 'debuff_reflect_50',
     passiveDesc: 'Saat terkena Debuff, 50% peluang memantulkannya kembali.',
+    passiveLite: 'Berpeluang memantulkan Debuff kembali ke lawan.',
     ultimate: {
       name: 'Spatial Lockdown',
       effectKey: 'seal_two_enemies',
       targetType: 'two_enemies',
       desc: 'Menyegel 2 kartu karakter lawan selama 1 giliran.',
+      liteDesc: 'Menyegel 2 musuh agar tidak bisa bertindak sejenak.',
     },
   },
   {
@@ -197,11 +203,13 @@ export const CHARACTERS = [
     passiveKey: 'redirect_adjacent_30',
     passiveDesc:
       'Mengalihkan 30% damage yang diterima rekan sebelahnya ke dirinya sendiri.',
+    passiveLite: 'Menyerap sebagian damage yang mengarah ke rekan sebelahnya.',
     ultimate: {
       name: 'Unbreakable Rampart',
       effectKey: 'team_heavy_shield',
       targetType: 'all_allies',
       desc: 'Memberi Shield tebal ke seluruh tim.',
+      liteDesc: 'Memberikan Shield tebal ke seluruh rekan tim.',
     },
   },
   {
@@ -227,11 +235,13 @@ export const CHARACTERS = [
     speed: 116,
     passiveKey: 'heal_lowest_on_buff',
     passiveDesc: 'Memulihkan HP rekan terendah tiap kali kartu Buff digunakan.',
+    passiveLite: 'Memulihkan rekan sekarat tiap kartu Buff dipakai.',
     ultimate: {
       name: 'Sacred Standard',
       effectKey: 'team_heal_cleanse',
       targetType: 'all_allies',
       desc: 'Heal besar seluruh tim + hapus semua Debuff.',
+      liteDesc: 'Pulihkan HP seluruh tim dan hapus semua Debuff.',
     },
   },
   {
@@ -257,11 +267,13 @@ export const CHARACTERS = [
     speed: 128,
     passiveKey: 'execute_below_50',
     passiveDesc: '+35% damage ke target dengan HP di bawah 50%.',
+    passiveLite: 'Serangan jauh lebih sakit ke musuh ber-HP setengah.',
     ultimate: {
       name: 'Crimson Horizon',
       effectKey: 'single_execute',
       targetType: 'single_enemy',
       desc: 'Eksekusi target tunggal.',
+      liteDesc: 'Tebasan eksekusi ber-damage tinggi ke 1 musuh.',
     },
   },
   {
@@ -287,11 +299,13 @@ export const CHARACTERS = [
     speed: 132,
     passiveKey: 'draw_on_kill',
     passiveDesc: 'Menarik 1 kartu tambahan jika berhasil mengalahkan kartu lawan.',
+    passiveLite: 'Tarik 1 kartu bonus saat berhasil menumbangkan musuh.',
     ultimate: {
       name: 'Dual-Mode Suppression',
       effectKey: 'two_enemy_atk_down',
       targetType: 'two_enemies',
       desc: 'Damage ke 2 target + turunkan ATK mereka.',
+      liteDesc: 'Menyerang 2 musuh sekaligus sambil melemahkan ATK mereka.',
     },
   },
   {
@@ -317,11 +331,13 @@ export const CHARACTERS = [
     speed: 104,
     passiveKey: 'counter_40',
     passiveDesc: 'Membalas 40% damage tiap kali diserang.',
+    passiveLite: 'Membalas sebagian damage setiap kali menerima serangan.',
     ultimate: {
       name: 'Fallen Bloodward',
       effectKey: 'aoe_lifesteal',
       targetType: 'all_enemies',
       desc: 'Serap HP dari seluruh kartu lawan.',
+      liteDesc: 'Menyerang seluruh musuh dan menyerap HP untuk memulihkan diri.',
     },
   },
   // ==========================================
@@ -353,11 +369,13 @@ export const CHARACTERS = [
     passiveKey: 'swordbearer_sunder_sky',
     passiveDesc:
       'The Swordbearer Who Sunders the Sky: Ketika lawan mengaktifkan Chaos Card berefek negatif, Han memiliki 50% peluang untuk membalikkan efek negatif tersebut agar mengenai tim lawan sebagai gantinya.',
+    passiveLite: 'Berpeluang membalikkan Chaos Card negatif lawan ke tim musuh.',
     ultimate: {
       name: 'Terminalia',
       effectKey: 'terminalia',
       targetType: 'single_enemy',
       desc: 'Mengabaikan seluruh efek/pasif/imunitas pada 1 musuh yang ditargetkan dan memberi status Terminalia (1 Ronde): target tidak dapat menyerang, tidak dapat menggunakan Ultimate, dan tidak dapat menerima kartu jenis apapun (serangan, debuff, buff, heal, maupun shield).',
+      liteDesc: 'Mengisolasi 1 musuh selama 1 ronde hingga tidak bisa bertindak atau menerima kartu.',
     },
   },
   {
@@ -385,11 +403,13 @@ export const CHARACTERS = [
     passiveKey: 'benediction_of_dawn',
     passiveDesc:
       'Benediction of Dawn: Di setiap akhir ronde, memulihkan HP rekan satu tim dengan persentase HP terendah sebesar 12% dari Max HP Aileen.',
+    passiveLite: 'Otomatis memulihkan rekan yang paling sekarat di akhir ronde.',
     ultimate: {
       name: 'Covenant of Purity',
       effectKey: 'covenant_of_purity',
       targetType: 'all_allies',
       desc: 'Menghapus seluruh debuff pada semua rekan tim, memulihkan 650 HP ke seluruh rekan tim, dan memberikan Shield 300 selama 2 ronde.',
+      liteDesc: 'Hapus debuff, pulihkan HP, dan beri Shield ke seluruh tim.',
     },
   },
   {
@@ -417,11 +437,13 @@ export const CHARACTERS = [
     passiveKey: 'astral_resonance',
     passiveDesc:
       'Astral Resonance: Setiap kali kartu aksi digunakan saat Karin bertarung, memberikan +1 Astral Energy (+20% Ultimate Gauge) ke 1 rekan tim acak yang energinya belum penuh.',
+    passiveLite: 'Mengisi energi Ultimate rekan tim tiap kali kartu aksi dimainkan.',
     ultimate: {
       name: 'Overdrive Relay',
       effectKey: 'overdrive_relay',
       targetType: 'all_allies',
       desc: 'Meningkatkan SPD seluruh tim +25% selama 2 ronde, menambah +2 Astral Energy (+40% Ultimate Gauge) ke seluruh rekan tim, dan memberikan buff +20% ATK pada aksi berikutnya.',
+      liteDesc: 'Tingkatkan SPD, ATK, dan isi energi Ultimate seluruh rekan tim.',
     },
   },
   {
@@ -449,11 +471,13 @@ export const CHARACTERS = [
     passiveKey: 'vanguards_resolve',
     passiveDesc:
       "Vanguard's Resolve: Kartu serangan Ryan memberikan +25% bonus damage jika target memiliki Shield atau memiliki Max HP lebih tinggi dari Ryan.",
+    passiveLite: 'Memberi bonus damage ke musuh ber-Shield atau ber-Max HP lebih tinggi.',
     ultimate: {
       name: 'Cataclysmic Cleave',
       effectKey: 'cataclysmic_cleave',
       targetType: 'single_enemy',
       desc: 'Menyerang 1 target utama sebesar 185% ATK (mengabaikan 50% Shield target) serta memberikan 85% ATK splash damage ke musuh yang bersebelahan.',
+      liteDesc: 'Tebasan keras menembus sebagian Shield beserta damage percikan ke samping.',
     },
   },
   // ==========================================
@@ -484,11 +508,13 @@ export const CHARACTERS = [
     passiveKey: 'infinity_barrier',
     passiveDesc:
       'Peluang kebal Debuff dinamis berdasarkan ronde (30% Ronde 1, 35% Ronde 2, 45% Ronde 3+) dan mengurangi 35% single-target damage, namun tidak bisa ditarget oleh kartu Buff sekutu.',
+    passiveLite: 'Kebal debuff bertahap & tahan serangan tunggal, tetapi tidak bisa di-Buff tim.',
     ultimate: {
       name: 'Hollow Purple',
       effectKey: 'hollow_purple',
       targetType: 'single_enemy',
       desc: 'Mengabaikan 100% DEF & Shield pada 1 target utama serta membuang 1 kartu acak di tangan lawan.',
+      liteDesc: 'Menembus 100% Shield & DEF 1 musuh serta membuang 1 kartu lawan.',
     },
   },
   {
@@ -516,11 +542,13 @@ export const CHARACTERS = [
     passiveKey: 'malevolent_ego',
     passiveDesc:
       'Setiap kali kartu kategori Chaos dimainkan di meja, Sukuna otomatis melancarkan tebasan tambahan ke 1 target acak. Mendapat +15% ATK untuk setiap unit yang gugur di arena.',
+    passiveLite: 'Otomatis menebas musuh saat Chaos Card aktif dan makin kuat tiap ada unit gugur.',
     ultimate: {
       name: 'Malevolent Shrine',
       effectKey: 'malevolent_shrine',
       targetType: 'all_enemies',
       desc: 'Serangan area 3-hit ke seluruh kartu karakter lawan dan menerapkan Spirit Sickness selama 2 giliran.',
+      liteDesc: 'Tebasan area bertubi-tubi ke seluruh musuh dan meninggalkan racun.',
     },
   },
   {
@@ -548,11 +576,13 @@ export const CHARACTERS = [
     passiveKey: 'wheel_of_adaptation',
     passiveDesc:
       'Mengurangi efek Debuff pertama sebesar 50% dan menjadi kebal (immune) pada penerapan ke-2+; saat dikenai Debuff saat sudah imun, Mahoraga membagikan Kebal Debuff (1 ronde) ke seluruh rekan hidup. Serangan elemen berulang berkurang 50%. Last Stand Inheritance: saat seluruh rekan gugur, mewarisi +35% total ATK dasar mereka ke ATK Mahoraga secara permanen.',
+    passiveLite: 'Beradaptasi hingga kebal terhadap debuff berulang, bagikan kebal ke tim, dan mewarisi ATK saat sendiri.',
     ultimate: {
       name: 'Sword of Extermination',
       effectKey: 'sword_of_extermination',
       targetType: 'single_enemy',
       desc: 'Menghapus seluruh Buff & Debuff target; sebelum damage masuk, curi 100% Shield target ke Mahoraga dan beri bonus +35% Shield curian ke tiap rekan hidup (atau +15% sisa HP jika target tanpa Shield), lalu serang target sebesar 180% ATK.',
+      liteDesc: 'Curi 100% Shield musuh, beri 35% bonus Shield ke tim, lalu serang target.',
     },
   },
   {
@@ -580,11 +610,13 @@ export const CHARACTERS = [
     passiveKey: 'time_nightmare_tempo',
     passiveDesc:
       'Spirit pengendali waktu dengan kecepatan tertinggi (145 SPD) yang memanipulasi Ultimate Gauge dan tempo AP tim.',
+    passiveLite: 'Penyerang tercepat (145 SPD) untuk mendahului Clash dan mengatur tempo tim.',
     ultimate: {
       name: 'Zaphkiel: Twelfth Bullet (Yud Bet)',
       effectKey: 'zaphkiel_yud_bet',
       targetType: 'single_enemy',
       desc: 'Damage besar ke 1 target musuh, mencuri 25% Ultimate Gauge target tersebut, serta memberi bonus +1 AP tim pada giliran berikutnya.',
+      liteDesc: 'Tembak 1 musuh, curi energi Ultimate-nya, dan tambah +1 AP tim.',
     },
   },
   {
@@ -612,11 +644,13 @@ export const CHARACTERS = [
     passiveKey: 'origin_spirit_aura',
     passiveDesc:
       'Origin Spirit berketahanan tinggi (2800 HP) yang menopang daya serang AoE dan pemulihan tim.',
+    passiveLite: 'Petarung ber-HP besar yang menggabungkan serangan area dengan pemulihan tim.',
     ultimate: {
       name: 'Ain Soph Aur',
       effectKey: 'ain_soph_aur',
       targetType: 'all_enemies',
       desc: 'Gelombang cahaya pemusnah ke seluruh musuh (AoE) yang menembus 50% Shield, sekaligus memulihkan 20% Max HP seluruh rekan satu tim.',
+      liteDesc: 'Serangan area menembus setengah Shield musuh sekaligus memulihkan seluruh tim.',
     },
   },
   {
@@ -644,11 +678,13 @@ export const CHARACTERS = [
     passiveKey: 'angel_metatron_wings',
     passiveDesc:
       'Inisiator berkecepatan tertinggi (134 SPD) yang mengungguli tempo Clash untuk melindungi dan mempercepat tim.',
+    passiveLite: 'Unit pendukung berkecepatan tinggi untuk memicu Shield dan kecepatan tim lebih dulu.',
     ultimate: {
       name: 'Metatron: Artelif',
       effectKey: 'metatron_artelif',
       targetType: 'lowest_enemy',
       desc: 'Rentetan laser cahaya ke target musuh dengan HP terendah, memberi 350 Shield ke seluruh tim, dan meningkatkan SPD seluruh tim selama 2 ronde.',
+      liteDesc: 'Tembak musuh paling lemah sambil memberi Shield dan SPD untuk seluruh tim.',
     },
   },
   {
@@ -676,11 +712,13 @@ export const CHARACTERS = [
     passiveKey: 'sandalphon_blade',
     passiveDesc:
       'Pendekar Sandalphon dengan daya hancur tinggi yang mampu meruntuhkan pertahanan Shield lawan.',
+    passiveLite: 'Penghancur pertahanan yang dirancang untuk merobohkan Shield lawan.',
     ultimate: {
       name: 'Halvanhelev: Last Sword',
       effectKey: 'halvanhelev_last_sword',
       targetType: 'single_enemy',
       desc: 'Menghancurkan seluruh Shield musuh terlebih dahulu sebelum memberi Burst Damage masif ke 1 target utama dan damage percikan (40%) ke musuh di sebelahnya.',
+      liteDesc: 'Hancurkan seluruh Shield target lalu tebas keras beserta percikan ke samping.',
     },
   },
 ];
@@ -724,4 +762,16 @@ export function getCharacterFaction(char) {
   if (char.origin === 'Outer Rift') return 'jjk';
   if (char.origin === 'Another Dimension') return 'dal';
   return 'astral';
+}
+
+export function getCharacterPassiveText(char, infoMode = 'full') {
+  if (!char) return '';
+  if (infoMode === 'lite' && char.passiveLite) return char.passiveLite;
+  return char.passiveDesc || '';
+}
+
+export function getCharacterUltimateText(char, infoMode = 'full') {
+  if (!char?.ultimate) return '';
+  if (infoMode === 'lite' && char.ultimate.liteDesc) return char.ultimate.liteDesc;
+  return char.ultimate.desc || '';
 }

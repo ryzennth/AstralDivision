@@ -58,6 +58,7 @@ export const CARDS = [
     targetType: 'single_ally',
     effectKey: 'overclock_atk_60_recoil_10',
     desc: '+60% ATK di giliran ini, tapi HP berkurang 10% setelah menyerang.',
+    liteDesc: 'Naikkan ATK sangat besar di giliran ini dengan sedikit pengorbanan HP.',
   },
   {
     id: 'aegis-seal',
@@ -68,6 +69,7 @@ export const CARDS = [
     targetType: 'single_ally',
     effectKey: 'shield_25_max_hp',
     desc: 'Beri Shield sebesar 25% Max HP.',
+    liteDesc: 'Memberikan Shield pelindung ke 1 sekutu.',
   },
   {
     id: 'purifying-flame',
@@ -78,6 +80,7 @@ export const CARDS = [
     targetType: 'single_ally',
     effectKey: 'cleanse_and_heal_20',
     desc: 'Hapus semua Debuff & pulihkan 20% HP.',
+    liteDesc: 'Hapus semua Debuff dan pulihkan HP 1 sekutu.',
   },
   {
     id: 'astral-acceleration',
@@ -88,6 +91,7 @@ export const CARDS = [
     targetType: 'single_ally',
     effectKey: 'double_strike_clash',
     desc: 'Karakter ini menyerang 2x di fase Clash.',
+    liteDesc: 'Membuat 1 sekutu menyerang 2 kali saat Clash.',
   },
   {
     id: 'mirror-ward',
@@ -98,6 +102,7 @@ export const CARDS = [
     targetType: 'single_ally',
     effectKey: 'reflect_next_debuff',
     desc: 'Pantulkan kartu Debuff berikutnya kembali ke lawan.',
+    liteDesc: 'Memantulkan kartu Debuff berikutnya ke tim lawan.',
   },
   {
     id: 'emergency-energy',
@@ -108,6 +113,7 @@ export const CARDS = [
     targetType: 'single_ally',
     effectKey: 'add_ultimate_50',
     desc: 'Isi +50% Ultimate Gauge karakter ini.',
+    liteDesc: 'Mengisi setengah bar Ultimate 1 sekutu.',
   },
 
   // ==========================================
@@ -122,6 +128,7 @@ export const CARDS = [
     targetType: 'single_enemy',
     effectKey: 'skip_clash_attack',
     desc: 'Target tidak bisa menyerang pada Clash giliran ini.',
+    liteDesc: 'Menghentikan serangan 1 musuh pada giliran ini.',
   },
   {
     id: 'armor-fracture',
@@ -132,6 +139,7 @@ export const CARDS = [
     targetType: 'single_enemy',
     effectKey: 'vulnerable_plus_40',
     desc: 'Target menerima +40% damage tambahan.',
+    liteDesc: 'Membuat 1 musuh lebih rentan terkena damage.',
   },
   {
     id: 'spirit-sickness',
@@ -142,6 +150,7 @@ export const CARDS = [
     targetType: 'single_enemy',
     effectKey: 'poison_15_max_hp_2_turns',
     desc: 'Racun yang mengurangi 15% Max HP tiap akhir giliran selama 2 ronde.',
+    liteDesc: 'Memberi racun yang menggerogoti HP musuh tiap akhir giliran.',
   },
   {
     id: 'parasite-tether',
@@ -152,6 +161,7 @@ export const CARDS = [
     targetType: 'single_enemy',
     effectKey: 'steal_incoming_heal',
     desc: 'Semua Heal yang diterima target ini dialihkan ke karaktermu dengan HP terendah.',
+    liteDesc: 'Mencuri seluruh efek Heal yang masuk ke target musuh.',
   },
   {
     id: 'contract-nullifier',
@@ -162,6 +172,7 @@ export const CARDS = [
     targetType: 'single_enemy',
     effectKey: 'strip_buffs_shield_ult_30',
     desc: 'Hapus semua Buff & Shield pada target, serta kurangi Ultimate Gauge-nya 30%.',
+    liteDesc: 'Hapus semua Buff & Shield musuh serta kurangi energi Ultimate-nya.',
   },
   {
     id: 'taunt-beacon',
@@ -172,6 +183,7 @@ export const CARDS = [
     targetType: 'single_enemy',
     effectKey: 'force_ally_focus_target',
     desc: 'Paksa seluruh serangan timmu fokus menghantam target ini.',
+    liteDesc: 'Memaksa seluruh serangan tim mengincar 1 musuh ini.',
   },
 
   // ==========================================
@@ -186,6 +198,7 @@ export const CARDS = [
     targetType: 'ally_and_enemy',
     effectKey: 'swap_hp_percent',
     desc: 'Tukar persentase HP saat ini antara 1 karaktermu dengan 1 karakter lawan!',
+    liteDesc: 'Menukar persentase HP antara 1 sekutu dengan 1 musuh.',
   },
   {
     id: 'purgatory-roulette',
@@ -196,6 +209,7 @@ export const CARDS = [
     targetType: 'global',
     effectKey: 'random_unit_45_true_dmg',
     desc: 'Lempar kutukan acak—1 dari 8 kartu karakter di arena (bisa timmu atau lawan) langsung terkena 45% Max HP True Damage!',
+    liteDesc: 'Menghantam 1 unit acak di arena dengan True Damage besar.',
   },
   {
     id: 'uno-reverse-hand-swap',
@@ -206,6 +220,7 @@ export const CARDS = [
     targetType: 'global',
     effectKey: 'swap_hands',
     desc: 'Tukar seluruh kartu di tanganmu dengan kartu di tangan lawan sekarang juga!',
+    liteDesc: 'Menukar seluruh kartu tanganmu dengan kartu tangan lawan.',
   },
   {
     id: 'tax-fraud',
@@ -216,6 +231,7 @@ export const CARDS = [
     targetType: 'global',
     effectKey: 'steal_2_ap_reroll_hand',
     desc: 'Curi 2 AP milik lawan untuk giliranmu berikutnya, tapi acak ulang semua kartu di tanganmu.',
+    liteDesc: 'Mencuri 2 AP lawan sekaligus mengacak ulang kartu tanganmu.',
   },
   {
     id: 'limbo-shuffle',
@@ -226,6 +242,7 @@ export const CARDS = [
     targetType: 'global',
     effectKey: 'shuffle_positions_and_hp_pool',
     desc: 'Acak ulang posisi & distribusi total HP seluruh karakter di kedua sisi papan!',
+    liteDesc: 'Mengacak ulang posisi serta pemerataan HP semua unit di arena.',
   },
   {
     id: 'double-or-nothing',
@@ -236,6 +253,7 @@ export const CARDS = [
     targetType: 'all_allies',
     effectKey: 'coinflip_double_or_wipe_buffs',
     desc: '50% peluang menggandakan seluruh Buff & menambah +50% Shield saat ini (maks 100% Max HP), 50% peluang malah menghapus semuanya.',
+    liteDesc: 'Lempar koin: gandakan Buff/Shield tim atau hilangkan semuanya.',
   },
 
   // ==========================================
@@ -251,6 +269,7 @@ export const CARDS = [
     effectKey: 'astral_overclock',
     sfxType: 'energy_surge',
     desc: 'Memulihkan +2 Astral Energy seketika dan menarik +1 kartu tambahan ke tangan pemain.',
+    liteDesc: 'Tambah +2 AP seketika dan tarik 1 kartu baru.',
   },
   {
     id: 'ouroboros-ward',
@@ -262,6 +281,7 @@ export const CARDS = [
     effectKey: 'ouroboros_ward',
     sfxType: 'ward_deploy',
     desc: 'Memberikan Shield (18% Max HP) ke seluruh anggota tim dan menghapus 1 Debuff dari sekutu dengan HP terendah.',
+    liteDesc: 'Beri Shield seluruh tim dan bersihkan 1 Debuff rekan terlemah.',
   },
   {
     id: 'sunder-protocol',
@@ -273,6 +293,7 @@ export const CARDS = [
     effectKey: 'sunder_protocol',
     sfxType: 'armor_shatter',
     desc: 'Mengurangi 50% Shield target musuh, memberikan 320 damage langsung, dan menurunkan DEF target (-35% DEF) selama 2 giliran.',
+    liteDesc: 'Kurangi Shield musuh, beri damage langsung, dan turunkan DEF target.',
   },
   {
     id: 'soul-resonance',
@@ -284,6 +305,7 @@ export const CARDS = [
     effectKey: 'soul_resonance',
     sfxType: 'soul_chime',
     desc: 'Memulihkan 18% Max HP seluruh rekan tim dan menambah +25% Ultimate Gauge sekutu dengan energi tertinggi.',
+    liteDesc: 'Pulihkan HP seluruh tim dan isi energi Ultimate rekan teratas.',
   },
 ];
 
@@ -293,6 +315,12 @@ export const CARD_MAP = Object.fromEntries(
 
 export function getCardById(id) {
   return CARD_MAP[id] ?? null;
+}
+
+export function getCardDescription(card, infoMode = 'full') {
+  if (!card) return '';
+  if (infoMode === 'lite' && card.liteDesc) return card.liteDesc;
+  return card.desc || '';
 }
 
 export const ACTION_CARDS = CARDS.filter((card) => card.category !== 'CHAOS');

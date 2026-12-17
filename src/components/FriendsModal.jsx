@@ -277,12 +277,12 @@ export default function FriendsModal({
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] px-3 py-4 backdrop-blur-xs sm:px-6"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-3 backdrop-blur-xs sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter my-auto flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 sm:px-5">
           {activeChatFriend ? (

@@ -567,18 +567,18 @@ export default function SummonSequenceOverlay({
             playCardSelect();
             onClose?.();
           }}
-          className="animate-modal-enter flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-6"
+          className="animate-modal-enter flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-3 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl cursor-default rounded-[4px] bg-[var(--bg-surface)] p-5 text-[var(--text-primary)] shadow-2xl sm:p-6"
+            className="my-auto flex max-h-[88dvh] w-full max-w-4xl cursor-default flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
           >
-            <div className="flex items-center justify-between pb-3">
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5 sm:px-6">
               <div>
                 <p className="text-[13px] font-medium text-[var(--accent-gold)]">
                   Ringkasan Resonansi · {pullResults.banner?.shortTitle}
                 </p>
-                <h2 className="font-display text-[22px] font-bold sm:text-[26px]">
+                <h2 className="font-display text-[20px] font-bold sm:text-[24px]">
                   {results.length}x Resonance Pull Selesai
                 </h2>
               </div>
@@ -587,23 +587,24 @@ export default function SummonSequenceOverlay({
               </span>
             </div>
 
-            {pullResults.totalDuplicateShards > 0 && (
-              <div className="mt-2 rounded-[4px] bg-[var(--bg-elevated)] px-3.5 py-2 text-[13px] tabular-nums">
-                Karakter S-Rank duplikat dikonversi menjadi{' '}
-                <strong className="text-[var(--accent-gold)]">
-                  +{pullResults.totalDuplicateShards} Astral Shard
-                </strong>
-                .
-              </div>
-            )}
+            <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+              {pullResults.totalDuplicateShards > 0 && (
+                <div className="mb-3 rounded-[2px] bg-[var(--bg-elevated)] px-3.5 py-2 text-[13px] tabular-nums">
+                  Karakter S-Rank duplikat dikonversi menjadi{' '}
+                  <strong className="text-[var(--accent-gold)]">
+                    +{pullResults.totalDuplicateShards} Astral Shard
+                  </strong>
+                  .
+                </div>
+              )}
 
-            <div
-              className={`mt-4 grid gap-2.5 ${
-                results.length === 1
-                  ? 'mx-auto max-w-xs grid-cols-1'
-                  : 'grid-cols-2 sm:grid-cols-5'
-              }`}
-            >
+              <div
+                className={`grid gap-2.5 ${
+                  results.length === 1
+                    ? 'mx-auto max-w-xs grid-cols-1'
+                    : 'grid-cols-2 sm:grid-cols-5'
+                }`}
+              >
               {results.map((item, idx) => {
                 const isS = item.rarity === 'S';
                 const char = item.character;
@@ -684,9 +685,10 @@ export default function SummonSequenceOverlay({
                   </div>
                 );
               })}
+              </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-between gap-3">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-5 py-3.5 sm:px-6">
               <span className="text-[12px] text-[var(--text-secondary)]">
                 Klik di luar panel untuk kembali ke Banner Summon
               </span>
@@ -696,7 +698,7 @@ export default function SummonSequenceOverlay({
                   playCardSelect();
                   onClose?.();
                 }}
-                className="cursor-pointer rounded-[4px] bg-[var(--cta-bg)] px-6 py-2.5 font-display text-[14px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
+                className="cursor-pointer rounded-[2px] bg-[var(--cta-bg)] px-6 py-2 font-display text-[14px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
               >
                 Tutup
               </button>

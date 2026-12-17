@@ -13,14 +13,18 @@ import {
   ELEMENTS,
   getCharacterClass,
   getCharacterObtainLabel,
+  getCharacterPassiveText,
+  getCharacterUltimateText,
 } from '../data/characters.js';
 import {
   getSkinsForCharacter,
   resolveCharacterVisuals,
 } from '../data/skins.js';
 import { playSfx } from '../lib/sfx.js';
+import { useInfoMode } from '../utils/infoMode.js';
 import CharacterArt from './CharacterArt.jsx';
 import ClassBadge from './shared/ClassBadge.jsx';
+import InfoModeToggle from './shared/InfoModeToggle.jsx';
 import ModalShell from './shared/ModalShell.jsx';
 
 const TARGET_LABEL = {
@@ -42,6 +46,7 @@ export default function CharacterDetailModal({
   onGoToShop,
   onClose,
 }) {
+  const [infoMode] = useInfoMode();
   if (!character) return null;
 
   const visuals = resolveCharacterVisuals(character, isOwned ? equippedSkins : {});
@@ -50,6 +55,8 @@ export default function CharacterDetailModal({
   const charSkins = getSkinsForCharacter(character.id);
   const obtainLabel = getCharacterObtainLabel(character);
   const isLimited = character.pool === 'limited';
+  const passiveText = getCharacterPassiveText(character, infoMode);
+  const ultimateText = getCharacterUltimateText(character, infoMode);
 
   return (
     <ModalShell
@@ -58,6 +65,7 @@ export default function CharacterDetailModal({
       title={character.name}
       subtitle={`${character.title} · ${character.origin || 'Astral Division'}`}
       icon={Info}
+      headerExtra={<InfoModeToggle compact />}
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-4">
@@ -187,12 +195,17 @@ export default function CharacterDetailModal({
         {/* Passive, Class / Basic Skill, Ultimate */}
         <div className="space-y-2.5">
           <div className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
-            <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--accent-astral)]">
-              <Shield className="h-3.5 w-3.5" />
-              <span>Skill Pasif</span>
+            <div className="flex items-center justify-between gap-2 text-[12px] font-bold text-[var(--accent-astral)]">
+              <span className="inline-flex items-center gap-1.5">
+                <Shield className="h-3.5 w-3.5" />
+                <span>Skill Pasif</span>
+              </span>
+              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
+                {infoMode === 'lite' ? 'Mode Lite' : 'Mode Lengkap'}
+              </span>
             </div>
             <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--text-primary)]">
-              {character.passiveDesc}
+              {passiveText}
             </p>
           </div>
 
@@ -202,7 +215,9 @@ export default function CharacterDetailModal({
               <span>Peran Kelas &amp; Aksi Clash ({classMeta.label} · {classMeta.roleLabel})</span>
             </div>
             <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-              Pada fase Clash, unit ini melancarkan serangan berdasar urutan SPD ({character.speed}) dengan skala Base ATK {character.baseAtk} serta berinteraksi dengan Shared Action, Effect, dan Chaos Cards sesuai elemen {el.label}.
+              {infoMode === 'lite'
+                ? `Unit ${classMeta.label} beraksi di fase Clash sesuai urutan SPD (${character.speed}).`
+                : `Pada fase Clash, unit ini melancarkan serangan berdasar urutan SPD (${character.speed}) dengan skala Base ATK ${character.baseAtk} serta berinteraksi dengan Shared Action, Effect, dan Chaos Cards sesuai elemen ${el.label}.`}
             </p>
           </div>
 
@@ -217,7 +232,7 @@ export default function CharacterDetailModal({
               </span>
             </div>
             <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--text-primary)]">
-              {character.ultimate.desc}
+              {ultimateText}
             </p>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  BookOpen,
   FileText,
   LogOut,
   Palette,
@@ -14,7 +15,9 @@ import {
   subscribeSoundMuted,
   toggleSoundMuted,
 } from '../lib/sfx.js';
+import { useInfoMode } from '../utils/infoMode.js';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
+import InfoModeToggle from './shared/InfoModeToggle.jsx';
 import ModalShell from './shared/ModalShell.jsx';
 
 export default function SettingsModal({
@@ -27,6 +30,7 @@ export default function SettingsModal({
   onClose,
 }) {
   const [muted, setMuted] = useState(() => isSoundMuted());
+  const [infoMode] = useInfoMode();
 
   useEffect(() => {
     return subscribeSoundMuted(setMuted);
@@ -37,7 +41,7 @@ export default function SettingsModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Pengaturan"
-      subtitle="Sistem, Audio & Tampilan"
+      subtitle="Sistem, Audio, Tema & Penjelasan Skill"
       icon={Settings}
       maxWidthClass="max-w-md"
     >
@@ -77,6 +81,25 @@ export default function SettingsModal({
               {muted ? 'Mute (Mati)' : 'Aktif'}
             </button>
           </div>
+        </section>
+
+        {/* Info Mode: Lengkap vs Lite */}
+        <section className="space-y-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-[var(--accent-gold)]" />
+            <div>
+              <h3 className="font-display text-[14px] font-bold text-[var(--text-primary)]">
+                Info Mode: Penjelasan Skill
+              </h3>
+              <p className="text-[12px] text-[var(--text-secondary)]">
+                {infoMode === 'lite'
+                  ? 'Lite: Ringkasan 1 kalimat singkat tanpa rumus panjang.'
+                  : 'Lengkap: Scaling persentase, durasi ronde, dan mekanik penuh.'}
+              </p>
+            </div>
+          </div>
+
+          <InfoModeToggle />
         </section>
 
         {/* Theme Mode */}

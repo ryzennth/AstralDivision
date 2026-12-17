@@ -183,12 +183,12 @@ export default function ProfileModal({
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] px-2.5 py-3 backdrop-blur-xs sm:px-6 sm:py-5"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-3 backdrop-blur-xs sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter flex h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl sm:h-[86dvh]"
+        className="animate-modal-enter my-auto flex h-[min(88dvh,760px)] max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
         {loading ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-[var(--bg-surface)]">

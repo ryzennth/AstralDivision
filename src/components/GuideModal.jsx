@@ -17,13 +17,17 @@ import {
   ELEMENTS,
   getCharacterFaction,
   getCharacterObtainLabel,
+  getCharacterPassiveText,
+  getCharacterUltimateText,
 } from '../data/characters.js';
-import { CHAOS_CARDS, EFFECT_CARDS } from '../data/cards.js';
+import { CHAOS_CARDS, EFFECT_CARDS, getCardDescription } from '../data/cards.js';
 import { resolveCharacterVisuals } from '../data/skins.js';
 import { playSfx } from '../lib/sfx.js';
+import { useInfoMode } from '../utils/infoMode.js';
 import { playCardSelect, playMenuHover } from '../utils/soundFx.js';
 import CharacterArt from './CharacterArt.jsx';
 import ClassBadge from './shared/ClassBadge.jsx';
+import InfoModeToggle from './shared/InfoModeToggle.jsx';
 
 const GUIDE_TABS = [
   { id: 'basics', label: 'Dasar & Istilah', icon: BookOpen },
@@ -81,6 +85,7 @@ export default function GuideModal({
   const [selectedCharId, setSelectedCharId] = useState(
     () => AVAILABLE_CHARACTERS[0]?.id || null
   );
+  const [infoMode] = useInfoMode();
 
   if (!isOpen) return null;
 
@@ -96,34 +101,37 @@ export default function GuideModal({
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] px-3 py-4 backdrop-blur-xs sm:px-6"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-3 backdrop-blur-xs sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter flex h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[4px] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter my-auto flex h-[min(88dvh,760px)] max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5">
           <div>
-            <p className="text-[13px] font-medium text-[var(--accent-astral)]">
-              Codex & Guide
+            <p className="text-[12.5px] font-medium text-[var(--accent-astral)]">
+              Codex &amp; Guide
             </p>
-            <h2 className="font-display text-[20px] font-bold text-[var(--text-primary)]">
-              Panduan Duel & Database Arena
+            <h2 className="font-display text-[18px] font-bold text-[var(--text-primary)] sm:text-[20px]">
+              Panduan Duel &amp; Database Arena
             </h2>
           </div>
-          <button
-            type="button"
-            onMouseEnter={playMenuHover}
-            onClick={() => {
-              playCardSelect();
-              onClose();
-            }}
-            className="cursor-pointer rounded-[4px] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] active:scale-[0.97]"
-            aria-label="Tutup Panduan"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <InfoModeToggle compact />
+            <button
+              type="button"
+              onMouseEnter={playMenuHover}
+              onClick={() => {
+                playCardSelect();
+                onClose();
+              }}
+              className="cursor-pointer rounded-[2px] bg-[var(--bg-canvas)] p-2 text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] active:scale-[0.97]"
+              aria-label="Tutup Panduan"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </header>
 
         <nav className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 sm:px-5">
@@ -415,7 +423,7 @@ export default function GuideModal({
                             Pasif
                           </p>
                           <p className="mt-1 leading-relaxed text-[var(--text-primary)]">
-                            {activeDetailChar.passiveDesc}
+                            {getCharacterPassiveText(activeDetailChar, infoMode)}
                           </p>
                         </div>
 
@@ -424,7 +432,7 @@ export default function GuideModal({
                             Ultimate · {activeDetailChar.ultimate.name}
                           </p>
                           <p className="mt-1 leading-relaxed text-[var(--text-primary)]">
-                            {activeDetailChar.ultimate.desc}
+                            {getCharacterUltimateText(activeDetailChar, infoMode)}
                           </p>
                         </div>
 
@@ -482,7 +490,7 @@ export default function GuideModal({
                         </span>
                       </div>
                       <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                        {card.desc}
+                        {getCardDescription(card, infoMode)}
                       </p>
                     </div>
                   ))}

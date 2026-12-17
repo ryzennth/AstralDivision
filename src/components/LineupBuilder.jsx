@@ -6,6 +6,7 @@ import {
   Compass,
   Edit3,
   Info,
+  Plus,
   Save,
   Shirt,
   Sparkles,
@@ -28,6 +29,7 @@ import CharacterDetailModal from './CharacterDetailModal.jsx';
 import RecommendedLineupsModal from './RecommendedLineupsModal.jsx';
 import CharacterCard from './shared/CharacterCard.jsx';
 import ClassBadge from './shared/ClassBadge.jsx';
+import ModalShell from './shared/ModalShell.jsx';
 
 function buildFixedSlots(selectedIds = []) {
   const slots = [null, null, null, null];
@@ -45,7 +47,6 @@ export default function LineupBuilder({
   ownedSkins = [],
   teamPresets = [],
   selectionLocked = false,
-  compactCards = true,
   onChangeSelectedIds,
   onSelectSkin,
   onSavePreset,
@@ -397,15 +398,15 @@ export default function LineupBuilder({
   return (
     <div
       onDragStart={(e) => e.preventDefault()}
-      className="roster-no-select select-none flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
+      className="roster-no-select select-none flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:flex-row"
     >
-      {/* STICKY TOP CONTROL PANEL: Team Presets, Recommended Lineup, 4 Formation Slots & Class/Faction Filters */}
-      <section className="shrink-0 space-y-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4">
+      {/* ================================================================
+          LEFT SIDE (~43% Desktop / Top Strip Mobile): 4 Skewed Vertical Formation Panels
+         ================================================================ */}
+      <section className="flex shrink-0 flex-col gap-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 lg:min-h-0 lg:w-[43%]">
+        {/* Presets & Header Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 hidden text-[12.5px] font-semibold text-[var(--text-secondary)] sm:inline">
-              Lineup Preset
-            </span>
             {[0, 1, 2].map((idx) => {
               const preset = teamPresets[idx] || {
                 id: `preset_${idx + 1}`,
@@ -431,7 +432,7 @@ export default function LineupBuilder({
                       autoFocus
                       value={renameInput}
                       onChange={(e) => setRenameInput(e.target.value)}
-                      className="w-24 bg-transparent text-[12px] text-[var(--text-primary)] focus:outline-none"
+                      className="w-20 bg-transparent text-[11.5px] text-[var(--text-primary)] focus:outline-none"
                     />
                     <button
                       type="submit"
@@ -457,10 +458,10 @@ export default function LineupBuilder({
                     type="button"
                     disabled={selectionLocked}
                     onClick={() => handleSelectPreset(idx)}
-                    className="cursor-pointer px-2.5 py-1.5 text-[12px] font-semibold tabular-nums active:scale-[0.97]"
+                    className="cursor-pointer px-2 py-1 text-[11.5px] font-semibold tabular-nums active:scale-[0.97]"
                   >
                     {preset.name}
-                    <span className="ml-1.5 text-[11px] opacity-65">
+                    <span className="ml-1 text-[10.5px] opacity-65">
                       {preset.ids?.length || 0}/4
                     </span>
                   </button>
@@ -473,7 +474,7 @@ export default function LineupBuilder({
                       setRenameInput(preset.name);
                     }}
                     title="Ubah Nama Preset"
-                    className="cursor-pointer px-1.5 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    className="cursor-pointer px-1 py-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     <Edit3 className="h-3 w-3" />
                   </button>
@@ -485,149 +486,122 @@ export default function LineupBuilder({
               type="button"
               disabled={selectionLocked || slots.filter(Boolean).length === 0}
               onClick={handleSaveCurrentToPreset}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--accent-astral)]/15 px-2.5 py-1.5 text-[12px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white disabled:opacity-45 active:scale-[0.97]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--accent-astral)]/15 px-2.5 py-1 text-[11.5px] font-semibold text-[var(--accent-astral)] transition hover:bg-[var(--accent-astral)] hover:text-white disabled:opacity-45 active:scale-[0.97]"
             >
-              <Save className="h-3.5 w-3.5" />
+              <Save className="h-3 w-3" />
               <span>Simpan</span>
             </button>
-
-            {!selectionLocked && (
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('modal_open');
-                  setShowRecommendedModal(true);
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--accent-gold)]/15 px-2.5 py-1.5 text-[12px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] active:scale-[0.97]"
-              >
-                <Compass className="h-3.5 w-3.5" />
-                <span>Rekomendasi Lineup</span>
-              </button>
-            )}
           </div>
 
           {headerActions}
         </div>
 
+        {/* Status / Validation Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-secondary)]">
+          <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+            Formasi Aktif · {slots.filter(Boolean).length}/4
+          </span>
+          {pointerDrag?.isDragging &&
+          pointerDrag.source === 'slot' &&
+          hoveredSlotIdx === null ? (
+            <span className="font-semibold text-[var(--accent-coral)]">
+              Lepas di luar slot untuk keluarkan
+            </span>
+          ) : (
+            <span className="text-[11.5px]">
+              Seret atau ketuk karakter
+            </span>
+          )}
+        </div>
+
         {presetFeedback && (
           <p className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-sage)]">
-            <BookmarkCheck className="h-3.5 w-3.5" />
-            {presetFeedback}
+            <BookmarkCheck className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{presetFeedback}</span>
           </p>
         )}
 
         {validationWarning && (
-          <div className="rounded-[2px] bg-[var(--accent-coral)]/12 px-3 py-2 text-[12.5px] font-medium text-[var(--accent-coral)]">
+          <div className="rounded-[2px] bg-[var(--accent-coral)]/12 px-3 py-1.5 text-[12px] font-medium text-[var(--accent-coral)]">
             {validationWarning}
           </div>
         )}
 
-        {/* 4 Active Lineup Slots */}
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium text-[var(--text-secondary)]">
-            <div className="flex items-center gap-2.5">
-              <span className="tabular-nums">
-                Formasi Lineup · {slots.filter(Boolean).length}/4
-              </span>
-              {!selectionLocked && (
-                <button
-                  type="button"
-                  disabled={slots.filter(Boolean).length === 0}
-                  onClick={handleClearAllSlots}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--accent-coral)] transition hover:bg-[var(--accent-coral)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.97]"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  <span>Kosongkan Tim</span>
-                </button>
-              )}
-            </div>
-            {pointerDrag?.isDragging &&
-            pointerDrag.source === 'slot' &&
-            hoveredSlotIdx === null ? (
-              <span className="font-semibold text-[var(--accent-coral)]">
-                Lepas di luar slot untuk keluarkan
-              </span>
-            ) : (
-              <span className="hidden opacity-80 sm:inline">
-                Seret kartu atau ketuk untuk atur posisi Lineup
-              </span>
-            )}
-          </div>
+        {/* 4 Vertical Skewed Formation Slots */}
+        <div className="grid h-[140px] grid-cols-4 gap-1.5 sm:h-[172px] sm:gap-2.5 lg:min-h-[240px] lg:flex-1 lg:px-1.5">
+          {slots.map((charId, slotIdx) => {
+            const char = charId ? getCharacterById(charId) : null;
+            const visuals = char ? resolveCharacterVisuals(char, equippedSkins) : null;
+            const el = char ? ELEMENTS[char.element] : null;
+            const isDropHighlight =
+              pointerDrag?.isDragging && hoveredSlotIdx === slotIdx;
 
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
-            {slots.map((charId, slotIdx) => {
-              const char = charId ? getCharacterById(charId) : null;
-              const visuals = char ? resolveCharacterVisuals(char, equippedSkins) : null;
-              const el = char ? ELEMENTS[char.element] : null;
-              const isDropHighlight =
-                pointerDrag?.isDragging && hoveredSlotIdx === slotIdx;
+            return (
+              <div
+                key={`lineup-slot-${slotIdx}`}
+                data-lineup-drop-slot={slotIdx}
+                onPointerDown={
+                  char && !selectionLocked
+                    ? (e) =>
+                        startPointerDrag(e, {
+                          source: 'slot',
+                          charId,
+                          fromSlotIdx: slotIdx,
+                          touchMode: 'instant',
+                        })
+                    : undefined
+                }
+                onDragStart={(e) => e.preventDefault()}
+                onContextMenu={(e) => {
+                  if (char && !selectionLocked) e.preventDefault();
+                }}
+                className={`group relative flex h-full flex-col overflow-hidden rounded-[2px] border transition lg:-skew-x-[5deg] ${
+                  char ? 'touch-none select-none' : ''
+                } ${
+                  isDropHighlight
+                    ? 'border-[var(--accent-astral)] bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-astral)]'
+                    : char
+                      ? selectionLocked
+                        ? 'border-[var(--accent-sage)]/55 bg-[#111317]'
+                        : 'cursor-grab border-[var(--border-subtle)] bg-[#111317] hover:border-[var(--accent-astral)] active:cursor-grabbing'
+                      : 'border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70'
+                }`}
+              >
+                {char && visuals ? (
+                  <>
+                    {/* Background Full-Height Portrait (counter-skewed horizontally so face proportions stay sharp) */}
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#111317]">
+                      <CharacterArt
+                        src={visuals.portrait}
+                        fallbackSrc={visuals.fallbackPortrait}
+                        alt={char.name}
+                        name={char.name}
+                        ambientColor={char.ambientColor}
+                        className="h-full w-full object-cover object-top transition duration-200 group-hover:scale-[1.03] lg:skew-x-[5deg] lg:scale-x-[1.12]"
+                      />
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, rgba(12,14,18,0.52) 0%, transparent 32%, transparent 48%, rgba(12,14,18,0.92) 100%)',
+                        }}
+                      />
+                    </div>
 
-              return (
-                <div
-                  key={`lineup-slot-${slotIdx}`}
-                  data-lineup-drop-slot={slotIdx}
-                  onPointerDown={
-                    char && !selectionLocked
-                      ? (e) =>
-                          startPointerDrag(e, {
-                            source: 'slot',
-                            charId,
-                            fromSlotIdx: slotIdx,
-                            touchMode: 'instant',
-                          })
-                      : undefined
-                  }
-                  onDragStart={(e) => e.preventDefault()}
-                  onContextMenu={(e) => {
-                    if (char && !selectionLocked) e.preventDefault();
-                  }}
-                  className={`relative flex items-center gap-1.5 rounded-[2px] border border-[var(--border-subtle)] p-1.5 transition sm:p-2 ${
-                    char ? 'touch-none select-none' : ''
-                  } ${
-                    isDropHighlight
-                      ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-astral)]'
-                      : char
-                        ? selectionLocked
-                          ? 'bg-[var(--bg-canvas)] ring-1 ring-[var(--accent-sage)]/50'
-                          : 'cursor-grab bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)] active:cursor-grabbing'
-                        : 'border-dashed bg-[var(--bg-canvas)]/60'
-                  }`}
-                >
-                  {char && visuals ? (
-                    <>
-                      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-[2px] sm:h-10 sm:w-10">
-                        <CharacterArt
-                          src={visuals.portrait}
-                          fallbackSrc={visuals.fallbackPortrait}
-                          alt={char.name}
-                          name={char.name}
-                          ambientColor={char.ambientColor}
-                        />
+                    {/* Top Bar: Slot index + Detail & Unequip (×) */}
+                    <div className="relative z-10 flex items-start justify-between gap-1 p-1.5 lg:skew-x-[5deg]">
+                      <div className="flex flex-col items-start gap-0.5">
+                        <span className="rounded-[2px] bg-[#111317]/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#C8A97E]">
+                          0{slotIdx + 1}
+                        </span>
                         {visuals.isAltSkin && (
-                          <span className="absolute bottom-0 right-0 rounded-tl-[2px] bg-[#C8A97E] px-1 text-[8px] font-bold text-[#111317]">
+                          <span className="rounded-[2px] bg-[#C8A97E] px-1 py-0.5 text-[8.5px] font-bold leading-none text-[#111317]">
                             Alt
                           </span>
                         )}
                       </div>
 
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-1">
-                          <span className="text-[10.5px] font-bold tabular-nums text-[var(--accent-gold)]">
-                            0{slotIdx + 1}
-                          </span>
-                          <ClassBadge character={char} size="xs" />
-                          <span
-                            className={`hidden rounded-[2px] px-1 text-[8.5px] font-bold md:inline ${el.badgeClass}`}
-                          >
-                            {char.element}
-                          </span>
-                        </div>
-                        <p className="truncate font-display text-[12px] font-bold text-[var(--text-primary)] sm:text-[13px]">
-                          {char.name.split(' ')[0]}
-                        </p>
-                      </div>
-
-                      <div className="flex shrink-0 flex-col gap-1">
+                      <div className="flex flex-col gap-1 sm:flex-row">
                         <button
                           type="button"
                           onPointerDown={(e) => e.stopPropagation()}
@@ -638,7 +612,7 @@ export default function LineupBuilder({
                           }}
                           title={`Detail ${char.name}`}
                           aria-label={`Detail ${char.name}`}
-                          className="cursor-pointer rounded-[2px] bg-[var(--bg-surface)] p-1 text-[var(--text-secondary)] hover:bg-[var(--accent-astral)] hover:text-white"
+                          className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[2px] bg-[#111317]/85 text-[#ECEEF2] transition hover:bg-[#0184FF] hover:text-white active:scale-[0.95] sm:h-6 sm:w-6"
                         >
                           <Info className="h-3 w-3" />
                         </button>
@@ -650,34 +624,57 @@ export default function LineupBuilder({
                               e.stopPropagation();
                               handleUnequipSlot(slotIdx);
                             }}
-                            title="Keluarkan dari Slot"
+                            title="Kosongkan Slot"
                             aria-label={`Keluarkan ${char.name}`}
-                            className="cursor-pointer rounded-[2px] bg-[var(--bg-surface)] p-1 text-[var(--text-secondary)] hover:text-[var(--accent-coral)]"
+                            className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[2px] bg-[#111317]/85 text-[#ECEEF2] transition hover:bg-[#C76D6D] hover:text-white active:scale-[0.95] sm:h-6 sm:w-6"
                           >
                             <X className="h-3 w-3" />
                           </button>
                         )}
                       </div>
-                    </>
-                  ) : (
-                    <div className="flex h-9 w-full flex-col items-center justify-center text-center sm:h-10">
-                      <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]/70">
-                        Slot 0{slotIdx + 1}
-                      </span>
-                      <span className="hidden text-[10px] text-[var(--text-secondary)]/55 sm:inline">
-                        {isDropHighlight ? 'Lepas di sini' : 'Kosong'}
-                      </span>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
 
-        {/* Class Filter & Faction Filter Bars */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <div className="flex flex-wrap items-center gap-2">
+                    {/* Bottom Identity: Class Badge + Name */}
+                    <div className="relative z-10 mt-auto space-y-1 p-1.5 sm:p-2 lg:skew-x-[5deg]">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <ClassBadge character={char} size="xs" />
+                        <span
+                          className={`hidden rounded-[2px] px-1 py-0.5 text-[8.5px] font-bold leading-none sm:inline ${el.badgeClass}`}
+                        >
+                          {char.element}
+                        </span>
+                      </div>
+                      <p className="truncate font-display text-[12px] font-bold leading-tight text-white sm:text-[14px]">
+                        {char.name.split(' ')[0]}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center lg:skew-x-[5deg]">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                      <Plus className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="font-display text-[11px] font-bold tabular-nums text-[var(--text-secondary)]">
+                      Slot 0{slotIdx + 1}
+                    </span>
+                    <span className="hidden text-[10px] text-[var(--text-secondary)]/70 sm:inline">
+                      {isDropHighlight ? 'Lepas di sini' : 'Kosong'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ================================================================
+          RIGHT SIDE (~57% Desktop): Class/Faction Filters, Actions & 3-Col Square Grid
+         ================================================================ */}
+      <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 lg:w-[57%]">
+        {/* Right Top Controls */}
+        <div className="shrink-0 space-y-2 border-b border-[var(--border-subtle)] pb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Class Filter Tabs */}
             <div className="flex flex-wrap items-center gap-1 rounded-[2px] bg-[var(--bg-canvas)] p-0.5">
               {CHARACTER_CLASSES.map((cls) => {
@@ -702,6 +699,35 @@ export default function LineupBuilder({
               })}
             </div>
 
+            {/* Action Controls: Rekomendasi Lineup + Clear All */}
+            {!selectionLocked && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('modal_open');
+                    setShowRecommendedModal(true);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--accent-gold)]/15 px-2.5 py-1 text-[11.5px] font-semibold text-[var(--accent-gold)] transition hover:bg-[var(--accent-gold)] hover:text-[#111317] active:scale-[0.97]"
+                >
+                  <Compass className="h-3.5 w-3.5" />
+                  <span>Rekomendasi</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={slots.filter(Boolean).length === 0}
+                  onClick={handleClearAllSlots}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--accent-coral)] transition hover:bg-[var(--accent-coral)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.97]"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>Clear All</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Faction Filter Tabs */}
             <div className="flex flex-wrap items-center gap-1">
               {CHARACTER_FACTIONS.map((fac) => {
@@ -714,7 +740,7 @@ export default function LineupBuilder({
                       playCardSelect();
                       setFactionFilter(fac.id);
                     }}
-                    className={`cursor-pointer rounded-[2px] px-2.5 py-1 text-[11.5px] font-semibold transition active:scale-[0.97] ${
+                    className={`cursor-pointer rounded-[2px] px-2.5 py-1 text-[11px] font-semibold transition active:scale-[0.97] ${
                       active
                         ? 'bg-[var(--cta-bg)] text-[var(--cta-text)]'
                         : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
@@ -725,55 +751,49 @@ export default function LineupBuilder({
                 );
               })}
             </div>
+
+            <span className="text-[11.5px] font-medium tabular-nums text-[var(--text-secondary)]">
+              {visibleLineup.length} Karakter
+            </span>
           </div>
-
-          <span className="text-[12px] font-medium tabular-nums text-[var(--text-secondary)]">
-            {visibleLineup.length} Karakter
-          </span>
         </div>
-      </section>
 
-      {/* SCROLLABLE COMPACT 5:4 COLLECTION GRID */}
-      <div
-        className={`roster-no-select select-none min-h-0 flex-1 pr-0.5 ${
-          pointerDrag?.isDragging ? 'overflow-hidden touch-none' : 'overflow-y-auto'
-        }`}
-      >
+        {/* Scrollable 3-Column Square Character Grid */}
         <div
-          className={`grid gap-2 pb-2 ${
-            compactCards
-              ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
-              : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
+          className={`roster-no-select select-none min-h-0 flex-1 pr-1 ${
+            pointerDrag?.isDragging ? 'overflow-hidden touch-none' : 'overflow-y-auto'
           }`}
         >
-          {visibleLineup.map((char, idx) => {
-            const isOwned = ownedCharacters.includes(char.id);
-            const assignedSlotIdx = slots.indexOf(char.id);
-            return (
-              <CharacterCard
-                key={char.id}
-                char={char}
-                index={idx}
-                isOwned={isOwned}
-                assignedSlotIdx={assignedSlotIdx}
-                equippedSkins={equippedSkins}
-                selectionLocked={selectionLocked}
-                compact54
-                onStartPointerDrag={startPointerDrag}
-                onToggleSelect={handleToggleCollectionChar}
-                onOpenDetail={(c) => setDetailChar(c)}
-                onOpenSkinPicker={(c) => setSkinPickerChar(c)}
-              />
-            );
-          })}
-        </div>
-
-        {visibleLineup.length === 0 && (
-          <div className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-8 text-center text-[13px] text-[var(--text-secondary)]">
-            Tidak ada karakter yang cocok dengan filter Class / Fraksi ini.
+          <div className="grid grid-cols-2 gap-2.5 pb-1 sm:grid-cols-3">
+            {visibleLineup.map((char, idx) => {
+              const isOwned = ownedCharacters.includes(char.id);
+              const assignedSlotIdx = slots.indexOf(char.id);
+              return (
+                <CharacterCard
+                  key={char.id}
+                  char={char}
+                  index={idx}
+                  isOwned={isOwned}
+                  assignedSlotIdx={assignedSlotIdx}
+                  equippedSkins={equippedSkins}
+                  selectionLocked={selectionLocked}
+                  compact54={false}
+                  onStartPointerDrag={startPointerDrag}
+                  onToggleSelect={handleToggleCollectionChar}
+                  onOpenDetail={(c) => setDetailChar(c)}
+                  onOpenSkinPicker={(c) => setSkinPickerChar(c)}
+                />
+              );
+            })}
           </div>
-        )}
-      </div>
+
+          {visibleLineup.length === 0 && (
+            <div className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-8 text-center text-[13px] text-[var(--text-secondary)]">
+              Tidak ada karakter yang cocok dengan filter Class / Fraksi ini.
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Floating Drag Ghost (Portal ke document.body agar tidak terpotong overflow-y-auto) */}
       {pointerDrag?.isDragging &&
@@ -834,158 +854,136 @@ export default function LineupBuilder({
         onClose={() => setShowRecommendedModal(false)}
       />
 
-      {/* Quick Inline Skin Selector Modal */}
-      {skinPickerChar && (
-        <div
-          className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] px-4 backdrop-blur-xs"
-          onClick={() => setSkinPickerChar(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="animate-modal-enter w-full max-w-md overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
-          >
-            <header className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <Shirt className="h-4 w-4 text-[var(--accent-astral)]" />
-                <div>
-                  <p className="text-[12px] text-[var(--text-secondary)]">
-                    Wardrobe Skin
-                  </p>
-                  <h3 className="font-display text-[16px] font-bold text-[var(--text-primary)]">
-                    {skinPickerChar.name}
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSkinPickerChar(null)}
-                className="cursor-pointer rounded-[2px] bg-[var(--bg-canvas)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-[0.97]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </header>
-
-            <div className="max-h-[65dvh] space-y-2.5 overflow-y-auto bg-[var(--bg-canvas)] p-4">
-              {(() => {
-                const isDefaultActive = !equippedSkins[skinPickerChar.id];
-                return (
-                  <div
-                    className={`flex items-center justify-between gap-3 rounded-[2px] p-2.5 ${
+      {/* Quick Inline Skin Selector Modal (via ModalShell agar bebas terpotong) */}
+      <ModalShell
+        isOpen={Boolean(skinPickerChar)}
+        onClose={() => setSkinPickerChar(null)}
+        title={skinPickerChar?.name || 'Wardrobe Skin'}
+        subtitle="Wardrobe Skin"
+        icon={Shirt}
+        maxWidthClass="max-w-md"
+      >
+        {skinPickerChar && (
+          <div className="space-y-2.5">
+            {(() => {
+              const isDefaultActive = !equippedSkins[skinPickerChar.id];
+              return (
+                <div
+                  className={`flex items-center justify-between gap-3 rounded-[2px] p-2.5 ${
+                    isDefaultActive
+                      ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-astral)]'
+                      : 'bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[2px]">
+                      <CharacterArt
+                        src={skinPickerChar.portrait}
+                        alt={skinPickerChar.name}
+                        name={skinPickerChar.name}
+                        ambientColor={skinPickerChar.ambientColor}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-[14px] font-bold text-[var(--text-primary)]">
+                        Default Appearance
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--text-secondary)]">
+                        {skinPickerChar.title}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isDefaultActive}
+                    onClick={() => {
+                      playSfx('equip_success');
+                      onSelectSkin?.(skinPickerChar.id, null);
+                    }}
+                    className={`shrink-0 rounded-[2px] px-3 py-1.5 font-display text-[12px] font-bold active:scale-[0.97] ${
                       isDefaultActive
-                        ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-astral)]'
-                        : 'bg-[var(--bg-surface)]'
+                        ? 'cursor-default bg-[var(--bg-surface)] text-[var(--accent-astral)]'
+                        : 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[2px]">
-                        <CharacterArt
-                          src={skinPickerChar.portrait}
-                          alt={skinPickerChar.name}
-                          name={skinPickerChar.name}
-                          ambientColor={skinPickerChar.ambientColor}
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate font-display text-[14px] font-bold text-[var(--text-primary)]">
-                          Default Appearance
-                        </p>
-                        <p className="truncate text-[12px] text-[var(--text-secondary)]">
-                          {skinPickerChar.title}
-                        </p>
-                      </div>
+                    {isDefaultActive ? 'Dipakai' : 'Pasang'}
+                  </button>
+                </div>
+              );
+            })()}
+
+            {getSkinsForCharacter(skinPickerChar.id).map((skin) => {
+              const isSkinOwned = ownedSkins.includes(skin.id);
+              const isSkinActive = equippedSkins[skinPickerChar.id] === skin.id;
+              return (
+                <div
+                  key={skin.id}
+                  className={`flex items-center justify-between gap-3 rounded-[2px] p-2.5 ${
+                    isSkinActive
+                      ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-gold)]'
+                      : 'bg-[var(--bg-surface)]'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[2px]">
+                      <CharacterArt
+                        src={skin.portraitUrl}
+                        fallbackSrc={skinPickerChar.portrait}
+                        alt={skin.name}
+                        name={skinPickerChar.name}
+                        ambientColor={skinPickerChar.ambientColor}
+                      />
                     </div>
+                    <div className="min-w-0">
+                      <span className="inline-block rounded-[2px] bg-[var(--accent-gold)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-gold)]">
+                        {skin.edition}
+                      </span>
+                      <p className="truncate font-display text-[14px] font-bold text-[var(--text-primary)]">
+                        {skin.name}
+                      </p>
+                    </div>
+                  </div>
+
+                  {isSkinOwned ? (
                     <button
                       type="button"
-                      disabled={isDefaultActive}
+                      disabled={isSkinActive}
                       onClick={() => {
                         playSfx('equip_success');
-                        onSelectSkin?.(skinPickerChar.id, null);
+                        onSelectSkin?.(skinPickerChar.id, skin.id);
                       }}
                       className={`shrink-0 rounded-[2px] px-3 py-1.5 font-display text-[12px] font-bold active:scale-[0.97] ${
-                        isDefaultActive
-                          ? 'cursor-default bg-[var(--bg-surface)] text-[var(--accent-astral)]'
+                        isSkinActive
+                          ? 'cursor-default bg-[var(--bg-surface)] text-[var(--accent-gold)]'
                           : 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
                       }`}
                     >
-                      {isDefaultActive ? 'Dipakai' : 'Pasang'}
+                      {isSkinActive ? 'Dipakai' : 'Pasang'}
                     </button>
-                  </div>
-                );
-              })()}
-
-              {getSkinsForCharacter(skinPickerChar.id).map((skin) => {
-                const isSkinOwned = ownedSkins.includes(skin.id);
-                const isSkinActive = equippedSkins[skinPickerChar.id] === skin.id;
-                return (
-                  <div
-                    key={skin.id}
-                    className={`flex items-center justify-between gap-3 rounded-[2px] p-2.5 ${
-                      isSkinActive
-                        ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-gold)]'
-                        : 'bg-[var(--bg-surface)]'
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[2px]">
-                        <CharacterArt
-                          src={skin.portraitUrl}
-                          fallbackSrc={skinPickerChar.portrait}
-                          alt={skin.name}
-                          name={skinPickerChar.name}
-                          ambientColor={skinPickerChar.ambientColor}
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <span className="inline-block rounded-[2px] bg-[var(--accent-gold)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-gold)]">
-                          {skin.edition}
-                        </span>
-                        <p className="truncate font-display text-[14px] font-bold text-[var(--text-primary)]">
-                          {skin.name}
-                        </p>
-                      </div>
-                    </div>
-
-                    {isSkinOwned ? (
-                      <button
-                        type="button"
-                        disabled={isSkinActive}
-                        onClick={() => {
-                          playSfx('equip_success');
-                          onSelectSkin?.(skinPickerChar.id, skin.id);
-                        }}
-                        className={`shrink-0 rounded-[2px] px-3 py-1.5 font-display text-[12px] font-bold active:scale-[0.97] ${
-                          isSkinActive
-                            ? 'cursor-default bg-[var(--bg-surface)] text-[var(--accent-gold)]'
-                            : 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
-                        }`}
-                      >
-                        {isSkinActive ? 'Dipakai' : 'Pasang'}
-                      </button>
-                    ) : onGoToShop ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playCardSelect();
-                          setSkinPickerChar(null);
-                          onGoToShop();
-                        }}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--accent-gold)] hover:bg-[var(--accent-gold)] hover:text-[#111317] active:scale-[0.97]"
-                      >
-                        <Sparkles className="h-3 w-3" />
-                        Ke Shop
-                      </button>
-                    ) : (
-                      <span className="shrink-0 rounded-[2px] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)]">
-                        Terkunci
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                  ) : onGoToShop ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playCardSelect();
+                        setSkinPickerChar(null);
+                        onGoToShop();
+                      }}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--accent-gold)] hover:bg-[var(--accent-gold)] hover:text-[#111317] active:scale-[0.97]"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      Ke Shop
+                    </button>
+                  ) : (
+                    <span className="shrink-0 rounded-[2px] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)]">
+                      Terkunci
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
     </div>
   );
 }
