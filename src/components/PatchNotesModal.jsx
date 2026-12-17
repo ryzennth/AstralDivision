@@ -1,4 +1,5 @@
 import { FileText, Sparkles, X } from 'lucide-react';
+import { useBodyScrollLock } from '../utils/useBodyScrollLock.js';
 import { playCardSelect, playMenuHover } from '../utils/soundFx.js';
 
 const TAG_STYLES = {
@@ -136,16 +137,17 @@ export const LATEST_PATCH_VERSION = 'v1.5';
 export const PATCH_NOTES_SEEN_KEY = 'astral_division_patch_seen_v1_5';
 
 export default function PatchNotesModal({ isOpen, onClose }) {
+  useBodyScrollLock(isOpen);
   if (!isOpen) return null;
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-3 backdrop-blur-xs sm:p-4"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--backdrop-scrim)] p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter my-auto flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4">
           <div className="flex items-center gap-3">

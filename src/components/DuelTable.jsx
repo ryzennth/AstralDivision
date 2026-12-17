@@ -1820,7 +1820,7 @@ export default function DuelTable({
 
   return (
     <div
-      className={`cyber-duel-bg relative flex h-[100dvh] w-full flex-col overflow-hidden p-2 text-slate-100 select-none lg:p-3 ${
+      className={`cyber-duel-bg relative flex h-[100dvh] w-screen flex-col overflow-hidden p-2 text-slate-100 select-none lg:p-3 ${
         screenShaking ? 'animate-screen-shake' : ''
       }`}
     >

@@ -12,6 +12,7 @@ import GuideModal from './components/GuideModal.jsx';
 import FriendsModal from './components/FriendsModal.jsx';
 import PatchNotesModal, { PATCH_NOTES_SEEN_KEY } from './components/PatchNotesModal.jsx';
 import ProfileModal from './components/ProfileModal.jsx';
+import OrientationPrompt from './components/shared/OrientationPrompt.jsx';
 import {
   clearPlayerSession,
   fetchPlayerProfile,
@@ -984,6 +985,7 @@ function App() {
     );
   };
 
+  const renderScreen = () => {
   if (screen === 'AUTH' || !player) {
     return (
       <AuthScreen
@@ -1299,6 +1301,14 @@ function App() {
   }
 
   return null;
+  };
+
+  return (
+    <>
+      {renderScreen()}
+      <OrientationPrompt />
+    </>
+  );
 }
 
 export default App;

@@ -31,6 +31,7 @@ import {
   playMenuHover,
 } from '../utils/soundFx.js';
 import { fetchSummonHistory } from '../lib/supabase.js';
+import { useBodyScrollLock } from '../utils/useBodyScrollLock.js';
 import CharacterArt from './CharacterArt.jsx';
 import SummonSequenceOverlay from './SummonSequenceOverlay.jsx';
 import ResourceBar from './shared/ResourceBar.jsx';
@@ -53,6 +54,7 @@ export default function SummonScreen({
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [errorBanner, setErrorBanner] = useState('');
   const [infoBanner, setInfoBanner] = useState('');
+  useBodyScrollLock(showHistoryModal);
 
   useEffect(() => {
     if (!showHistoryModal || !player?.username) return;
@@ -600,12 +602,12 @@ export default function SummonScreen({
       {/* Summon History Modal */}
       {showHistoryModal && (
         <div
-          className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-3 backdrop-blur-xs sm:p-4"
+          className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--backdrop-scrim)] p-4 backdrop-blur-xs"
           onClick={() => setShowHistoryModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-modal-enter my-auto flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+            className="animate-modal-enter flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
           >
             <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
               <div>

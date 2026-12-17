@@ -5,6 +5,7 @@ import { resolveCharacterVisuals } from '../data/skins.js';
 import { triggerHeavyHaptic } from '../utils/haptics.js';
 import { playSfx } from '../lib/sfx.js';
 import { playCardSelect } from '../utils/soundFx.js';
+import { useBodyScrollLock } from '../utils/useBodyScrollLock.js';
 import AstralEmblem from './AstralEmblem.jsx';
 import CharacterArt from './CharacterArt.jsx';
 
@@ -57,6 +58,7 @@ export default function SummonSequenceOverlay({
   const [spotlightQueue, setSpotlightQueue] = useState([]);
   const [activeSpotlight, setActiveSpotlight] = useState(null);
   const autoRevealTimersRef = useRef([]);
+  useBodyScrollLock(Boolean(pullResults));
 
   const clearTimers = () => {
     autoRevealTimersRef.current.forEach((id) => clearTimeout(id));
@@ -567,11 +569,11 @@ export default function SummonSequenceOverlay({
             playCardSelect();
             onClose?.();
           }}
-          className="animate-modal-enter flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-3 sm:p-4"
+          className="animate-modal-enter flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="my-auto flex max-h-[88dvh] w-full max-w-4xl cursor-default flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+            className="flex max-h-[88dvh] w-full max-w-4xl cursor-default flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
           >
             <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5 sm:px-6">
               <div>

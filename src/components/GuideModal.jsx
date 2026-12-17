@@ -30,6 +30,7 @@ import { CHAOS_CARDS, EFFECT_CARDS, getCardDescription } from '../data/cards.js'
 import { resolveCharacterVisuals } from '../data/skins.js';
 import { playSfx } from '../lib/sfx.js';
 import { useInfoMode } from '../utils/infoMode.js';
+import { useBodyScrollLock } from '../utils/useBodyScrollLock.js';
 import { playCardSelect, playMenuHover } from '../utils/soundFx.js';
 import CharacterArt from './CharacterArt.jsx';
 import ClassBadge from './shared/ClassBadge.jsx';
@@ -164,6 +165,7 @@ export default function GuideModal({
     () => AVAILABLE_CHARACTERS[0]?.id || null
   );
   const [infoMode] = useInfoMode();
+  useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;
 
@@ -184,12 +186,12 @@ export default function GuideModal({
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-3 backdrop-blur-xs sm:p-4"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--backdrop-scrim)] p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter my-auto flex h-[min(88dvh,760px)] max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter flex h-[min(88dvh,760px)] max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5">
           <div>

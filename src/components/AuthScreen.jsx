@@ -44,7 +44,7 @@ export default function AuthScreen({
   };
 
   return (
-    <div className="cyber-duel-bg relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-4 py-8">
+    <div className="cyber-duel-bg relative flex h-[100dvh] w-screen flex-col items-center justify-center overflow-y-auto px-4 py-8">
       <div className="absolute inset-x-4 top-4 flex items-center justify-between sm:inset-x-8">
         <span className="text-[13px] font-medium text-[var(--text-secondary)]">
           Astral Division

@@ -356,7 +356,7 @@ export default function MainMenu({
 
   return (
     <div
-      className={`cyber-duel-bg relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] ${
+      className={`cyber-duel-bg relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] ${
         activeView === 'lineup' ? 'roster-no-select select-none' : ''
       }`}
     >

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { playSfx } from '../../lib/sfx.js';
+import { useBodyScrollLock } from '../../utils/useBodyScrollLock.js';
 
 export default function ModalShell({
   isOpen = true,
@@ -14,11 +15,13 @@ export default function ModalShell({
   bodyClassName = 'min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-4 sm:p-5',
   children,
 }) {
+  useBodyScrollLock(isOpen);
+
   if (!isOpen) return null;
 
   return (
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--backdrop-scrim)] p-3 backdrop-blur-xs sm:p-4"
+      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--backdrop-scrim)] p-4 backdrop-blur-xs"
       onClick={() => {
         playSfx('tab_switch');
         onClose?.();
@@ -26,7 +29,7 @@ export default function ModalShell({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`animate-modal-enter my-auto flex ${heightClass} w-full ${maxWidthClass} flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl`}
+        className={`animate-modal-enter flex ${heightClass} w-full ${maxWidthClass} flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl`}
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
