@@ -1934,7 +1934,7 @@ export default function DuelTable({
 
       {isLogOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-xs"
+          className="fixed inset-0 z-[100] flex justify-end overflow-hidden bg-black/75 backdrop-blur-xs"
           onClick={() => setIsLogOpen(false)}
         >
           <aside
@@ -2022,8 +2022,8 @@ export default function DuelTable({
       )}
 
       {gameState.phase === 'FINISHED' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-[4px] border border-white/[0.08] bg-[#23262E] p-6 text-center shadow-2xl">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/80 p-4 backdrop-blur-sm">
+          <div className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-[4px] border border-white/[0.08] bg-[#23262E] p-6 text-center shadow-2xl">
             <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-[4px] border border-[#C8A97E]/45 bg-[#1A1C21]">
               {gameState.winner === mySide ? (
                 <Trophy className="h-7 w-7 text-[#C8A97E]" />

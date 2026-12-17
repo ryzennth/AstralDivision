@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BookOpen,
   CheckCircle2,
@@ -167,7 +168,7 @@ export default function GuideModal({
   const [infoMode] = useInfoMode();
   useBodyScrollLock(isOpen);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const filteredCharacters = AVAILABLE_CHARACTERS.filter((char) => {
     if (factionFilter !== 'all' && getCharacterFaction(char) !== factionFilter) {
@@ -184,14 +185,14 @@ export default function GuideModal({
     filteredCharacters[0] ||
     null;
 
-  return (
+  return createPortal(
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--backdrop-scrim)] p-4 backdrop-blur-xs"
+      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter flex h-[min(88dvh,760px)] max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter flex h-[min(85dvh,760px)] max-h-[85dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5">
           <div>
@@ -717,6 +718,7 @@ export default function GuideModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

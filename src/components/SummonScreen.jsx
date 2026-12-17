@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   History,
@@ -600,14 +601,16 @@ export default function SummonScreen({
       />
 
       {/* Summon History Modal */}
-      {showHistoryModal && (
+      {showHistoryModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div
-          className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--backdrop-scrim)] p-4 backdrop-blur-xs"
+          className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
           onClick={() => setShowHistoryModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-modal-enter flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+            className="animate-modal-enter flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
           >
             <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
               <div>
@@ -631,7 +634,7 @@ export default function SummonScreen({
               </button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-3 sm:p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-5">
               {loadingHistory && historyRows.length === 0 ? (
                 <div className="flex items-center justify-center gap-2 py-8 text-[13px] text-[var(--text-secondary)]">
                   <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-astral)]" />
@@ -704,7 +707,8 @@ export default function SummonScreen({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

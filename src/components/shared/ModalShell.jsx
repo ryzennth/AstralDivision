@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { playSfx } from '../../lib/sfx.js';
 import { useBodyScrollLock } from '../../utils/useBodyScrollLock.js';
@@ -9,19 +10,20 @@ export default function ModalShell({
   subtitle = '',
   icon: Icon = null,
   iconToneClass = 'bg-[var(--accent-astral)]/15 text-[var(--accent-astral)]',
-  maxWidthClass = 'max-w-2xl',
-  heightClass = 'max-h-[88dvh]',
+  maxWidthClass = 'max-w-3xl',
+  heightClass = 'max-h-[85dvh]',
   headerExtra = null,
-  bodyClassName = 'min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-4 sm:p-5',
+  footer = null,
+  bodyClassName = 'flex-1 min-h-0 overflow-y-auto bg-[var(--bg-canvas)] p-5',
   children,
 }) {
   useBodyScrollLock(isOpen);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--backdrop-scrim)] p-4 backdrop-blur-xs"
+      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
       onClick={() => {
         playSfx('tab_switch');
         onClose?.();
@@ -31,7 +33,7 @@ export default function ModalShell({
         onClick={(e) => e.stopPropagation()}
         className={`animate-modal-enter flex ${heightClass} w-full ${maxWidthClass} flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl`}
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             {Icon && (
               <div
@@ -69,7 +71,14 @@ export default function ModalShell({
         </header>
 
         <div className={bodyClassName}>{children}</div>
+
+        {footer && (
+          <footer className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+            {footer}
+          </footer>
+        )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

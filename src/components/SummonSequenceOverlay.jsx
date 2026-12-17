@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
 import { ELEMENTS } from '../data/characters.js';
 import { resolveCharacterVisuals } from '../data/skins.js';
@@ -120,7 +121,7 @@ export default function SummonSequenceOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, activeSpotlight, flippedIndices, results]);
 
-  if (!pullResults) return null;
+  if (!pullResults || typeof document === 'undefined') return null;
 
   const revealCardAtIndex = (idx, { suppressSound = false } = {}) => {
     if (flippedIndices.has(idx)) return;
@@ -180,10 +181,10 @@ export default function SummonSequenceOverlay({
     handleSkipToSummary();
   };
 
-  return (
+  return createPortal(
     <div
       onClick={handleBackdropInteraction}
-      className="animate-backdrop-enter fixed inset-0 z-50 flex cursor-pointer flex-col overflow-hidden bg-[#0E1015]/95 text-[#ECEEF2] select-none"
+      className="animate-backdrop-enter fixed inset-0 z-[100] flex cursor-pointer flex-col overflow-hidden bg-[#0E1015]/95 text-[#ECEEF2] select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Summon Sequence"
@@ -573,7 +574,7 @@ export default function SummonSequenceOverlay({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88dvh] w-full max-w-4xl cursor-default flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+            className="flex max-h-[85dvh] w-full max-w-4xl cursor-default flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
           >
             <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5 sm:px-6">
               <div>
@@ -708,6 +709,7 @@ export default function SummonSequenceOverlay({
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 }

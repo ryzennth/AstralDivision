@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Clock,
@@ -199,16 +200,16 @@ export default function EventQuestModal({
   onClose,
 }) {
   useBodyScrollLock(isOpen);
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="animate-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[var(--backdrop-scrim)] p-4 backdrop-blur-xs"
+      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter flex max-h-[85dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
       >
         <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4">
           <div className="flex items-center gap-3">
@@ -237,7 +238,7 @@ export default function EventQuestModal({
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-4 sm:p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-5">
           <EventQuestPanel
             eventQuests={eventQuests}
             ownedCharacters={ownedCharacters}
@@ -246,6 +247,7 @@ export default function EventQuestModal({
           />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
