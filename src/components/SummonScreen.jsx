@@ -119,7 +119,7 @@ export default function SummonScreen({
   };
 
   const content = (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden pb-1">
       {/* 1. Header Standalone */}
       {!embedded && (
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[4px] bg-[var(--bg-surface)] p-4">
@@ -162,12 +162,12 @@ export default function SummonScreen({
         </header>
       )}
 
-      {/* Split Layout: Vertical Banner Rail on Left (lg+) / Compact Scroll Strip on Mobile + Banner Stage on Right */}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:flex-row">
+      {/* Split Layout: Vertical Banner Rail on Left (md+) / Compact Strip on Mobile + Banner & Summon Controls on Right */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden md:flex-row">
         {/* Left Vertical Banner Selector */}
         <aside
           aria-label="Daftar Banner Gacha"
-          className="flex shrink-0 gap-2 overflow-x-auto pb-1 lg:w-[232px] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pb-0 lg:pr-1"
+          className="flex shrink-0 gap-2 overflow-x-auto pb-1 md:w-[216px] md:flex-col md:overflow-y-auto md:overflow-x-hidden md:pb-0 md:pr-1"
         >
           {BANNERS.map((b) => {
             const selected = b.id === activeBannerId;
@@ -187,7 +187,7 @@ export default function SummonScreen({
                   setErrorBanner('');
                   setInfoBanner('');
                 }}
-                className={`flex min-w-[148px] shrink-0 cursor-pointer items-center gap-2.5 rounded-[2px] px-3 py-2.5 text-left transition active:scale-[0.97] lg:min-w-0 lg:w-full ${
+                className={`flex min-w-[144px] shrink-0 cursor-pointer items-center gap-2.5 rounded-[2px] px-3 py-2 text-left transition active:scale-[0.97] md:min-w-0 md:w-full ${
                   selected
                     ? isLim
                       ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent-gold)]'
@@ -224,14 +224,14 @@ export default function SummonScreen({
           })}
         </aside>
 
-        {/* Main Banner Stage (Right Area, Scrollable internally) */}
+        {/* Main Banner & Summon Panel (Fits viewport cleanly, scrolls internally on short screens) */}
         <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-          <div className="grid gap-3.5 pb-2 xl:grid-cols-[1.45fr_1fr]">
-          {/* Left: Featured Banner Visual */}
-          <div className="flex flex-col justify-between rounded-[4px] bg-[var(--bg-surface)] p-4 sm:p-5">
+          <div className="grid min-h-full gap-3 pb-2 md:grid-cols-[1.25fr_1fr] xl:grid-cols-[1.4fr_1fr]">
+          {/* Left: Clean Banner Visual & Rate-Up Focus (no character stats/passive/ult clutter) */}
+          <div className="flex flex-col justify-between gap-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4">
             {featuredChar ? (
               <>
-                <div className="relative aspect-video w-full overflow-hidden rounded-[4px] bg-[#121316]">
+                <div className="relative aspect-video max-h-[34dvh] w-full overflow-hidden rounded-[2px] bg-[#121316] md:max-h-[44dvh]">
                   <CharacterArt
                     src={featuredChar.ultimateArt}
                     alt={featuredChar.name}
@@ -240,14 +240,14 @@ export default function SummonScreen({
                     className="h-full w-full object-cover object-center"
                   />
                   <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
-                    <span className="rounded-[3px] bg-[#C8A97E] px-2 py-0.5 text-[11px] font-bold text-[#121316]">
+                    <span className="rounded-[2px] bg-[#C8A97E] px-2 py-0.5 text-[11px] font-bold text-[#121316]">
                       S-Limited Rate Up
                     </span>
-                    <span className="rounded-[3px] bg-black/75 px-2 py-0.5 text-[11px] font-medium text-[#C8A97E]">
+                    <span className="rounded-[2px] bg-black/75 px-2 py-0.5 text-[11px] font-medium text-[#C8A97E]">
                       {banner.durationBadge || BANNER_DURATION_BADGE}
                     </span>
                     {(player.ownedCharacters || []).includes(featuredChar.id) && (
-                      <span className="rounded-[3px] bg-black/75 px-2 py-0.5 text-[11px] font-bold text-[#6BA384]">
+                      <span className="rounded-[2px] bg-black/75 px-2 py-0.5 text-[11px] font-bold text-[#6BA384]">
                         Dimiliki
                       </span>
                     )}
@@ -269,7 +269,7 @@ export default function SummonScreen({
                 </div>
 
                 {multiFeaturedChars.length > 1 && (
-                  <div className="mt-3 grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-4 gap-2">
                     {multiFeaturedChars.map((spirit) => {
                       const activeSpirit = spirit.id === featuredChar.id;
                       const spiritOwned = (player.ownedCharacters || []).includes(spirit.id);
@@ -281,13 +281,13 @@ export default function SummonScreen({
                             playCardSelect();
                             setPreviewCharId(spirit.id);
                           }}
-                          className={`cursor-pointer overflow-hidden rounded-[4px] p-1.5 text-left transition ${
+                          className={`cursor-pointer overflow-hidden rounded-[2px] p-1 text-left transition ${
                             activeSpirit
                               ? 'bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-gold)]'
                               : 'bg-[var(--bg-canvas)] hover:bg-[var(--bg-elevated)]'
                           }`}
                         >
-                          <div className="relative aspect-square overflow-hidden rounded-[3px]">
+                          <div className="relative aspect-[5/4] overflow-hidden rounded-[2px]">
                             <CharacterArt
                               src={spirit.portrait}
                               alt={spirit.name}
@@ -295,12 +295,12 @@ export default function SummonScreen({
                               ambientColor={spirit.ambientColor}
                             />
                             {spiritOwned && (
-                              <span className="absolute bottom-1 left-1 rounded-[3px] bg-[#6BA384] px-1 text-[9px] font-bold text-[#121316]">
+                              <span className="absolute bottom-1 left-1 rounded-[2px] bg-[#6BA384] px-1 text-[8.5px] font-bold text-[#121316]">
                                 Dimiliki
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 truncate text-center font-display text-[12px] font-bold text-[var(--text-primary)]">
+                          <p className="mt-1 truncate text-center font-display text-[11.5px] font-bold text-[var(--text-primary)]">
                             {spirit.name.split(' ')[0]}
                           </p>
                         </button>
@@ -309,59 +309,25 @@ export default function SummonScreen({
                   </div>
                 )}
 
-                <div className="mt-4 space-y-2.5">
-                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)] sm:text-[14px]">
-                    {banner.desc}
-                  </p>
-                  <div className="grid grid-cols-3 gap-2 rounded-[4px] bg-[var(--bg-canvas)] p-3 text-center text-[13px] tabular-nums">
-                    <div>
-                      <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
-                        Max HP
-                      </span>
-                      <span className="font-bold text-[var(--accent-sage)]">{featuredChar.maxHp}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
-                        ATK
-                      </span>
-                      <span className="font-bold text-[var(--accent-gold)]">{featuredChar.baseAtk}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
-                        SPD
-                      </span>
-                      <span className="font-bold text-[var(--accent-astral)]">{featuredChar.speed}</span>
-                    </div>
-                  </div>
-                  <p className="rounded-[4px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[13px] text-[var(--text-primary)]">
-                    <span className="font-semibold text-[var(--accent-astral)]">
-                      Pasif:{' '}
-                    </span>
-                    {featuredChar.passiveDesc}
-                  </p>
-                  <p className="rounded-[4px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[13px] text-[var(--text-primary)]">
-                    <span className="font-semibold text-[var(--accent-gold)]">
-                      Ult · {featuredChar.ultimate.name}:{' '}
-                    </span>
-                    {featuredChar.ultimate.desc}
-                  </p>
-                </div>
+                <p className="rounded-[2px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)] sm:text-[13px]">
+                  {banner.desc}
+                </p>
               </>
             ) : (
               <>
                 <div>
-                  <span className="rounded-[4px] bg-[var(--accent-astral)]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[var(--accent-astral)]">
+                  <span className="rounded-[2px] bg-[var(--accent-astral)]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[var(--accent-astral)]">
                     {banner.durationBadge || 'Permanent Standard Pool'}
                   </span>
-                  <h2 className="mt-1.5 font-display text-[22px] font-bold text-[var(--text-primary)] sm:text-[28px]">
+                  <h2 className="mt-1.5 font-display text-[20px] font-bold text-[var(--text-primary)] sm:text-[24px]">
                     {banner.name}
                   </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)] sm:text-[14px]">
+                  <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                     {banner.desc}
                   </p>
                 </div>
 
-                <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {STANDARD_S_POOL.map((char, idx) => {
                     const owned = (player.ownedCharacters || []).includes(char.id);
                     const el = ELEMENTS[char.element];
@@ -369,9 +335,9 @@ export default function SummonScreen({
                       <div
                         key={char.id}
                         style={{ '--stagger-i': idx }}
-                        className="animate-stagger-item overflow-hidden rounded-[4px] bg-[var(--bg-canvas)] p-1.5"
+                        className="animate-stagger-item overflow-hidden rounded-[2px] bg-[var(--bg-canvas)] p-1.5"
                       >
-                        <div className="relative aspect-square overflow-hidden rounded-[3px]">
+                        <div className="relative aspect-[5/4] overflow-hidden rounded-[2px]">
                           <CharacterArt
                             src={char.portrait}
                             alt={char.name}
@@ -379,17 +345,17 @@ export default function SummonScreen({
                             ambientColor={char.ambientColor}
                           />
                           <span
-                            className={`absolute right-1 top-1 rounded-[3px] px-1 text-[9px] font-bold ${el.badgeClass}`}
+                            className={`absolute right-1 top-1 rounded-[2px] px-1 text-[9px] font-bold ${el.badgeClass}`}
                           >
                             {char.element}
                           </span>
                           {owned && (
-                            <span className="absolute bottom-1 left-1 rounded-[3px] bg-[#6BA384] px-1 text-[9px] font-bold text-[#111317]">
+                            <span className="absolute bottom-1 left-1 rounded-[2px] bg-[#6BA384] px-1 text-[9px] font-bold text-[#111317]">
                               Dimiliki
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 truncate text-center font-display text-[12px] font-bold text-[var(--text-primary)]">
+                        <p className="mt-1 truncate text-center font-display text-[11.5px] font-bold text-[var(--text-primary)]">
                           {char.name}
                         </p>
                       </div>
@@ -401,7 +367,7 @@ export default function SummonScreen({
           </div>
 
           {/* Right: Pity, Ticket Exchange & Pull Controls */}
-          <div className="flex flex-col justify-between gap-4 rounded-[4px] bg-[var(--bg-surface)] p-4 sm:p-5">
+          <div className="flex flex-col justify-between gap-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4">
             <div className="space-y-3.5">
               {/* Pity & Rate-On Box */}
               <div className="rounded-[4px] bg-[var(--bg-canvas)] p-3.5">

@@ -4,6 +4,7 @@ import {
   Gem,
   Info,
   Layers,
+  Loader2,
   Plus,
   ShoppingBag,
   Sparkles,
@@ -16,46 +17,61 @@ import CharacterArt from './CharacterArt.jsx';
 
 export default function ShopScreen({
   player,
+  isBuyingSkin = false,
   onBuySkin,
   onToggleEquipSkin,
   onOpenTopUp,
 }) {
   const [previewModes, setPreviewModes] = useState({});
+  const [pendingSkinId, setPendingSkinId] = useState(null);
   const [feedback, setFeedback] = useState({ tone: '', text: '' });
 
   const ownedCharacters = player?.ownedCharacters || [];
   const ownedSkins = player?.ownedSkins || [];
   const equippedSkins = player?.equippedSkins || {};
   const astralPrisms = player?.astralPrisms || 0;
+  const isLocked = isBuyingSkin || pendingSkinId !== null;
 
-  const handleBuy = (skin) => {
+  const handleBuy = async (skin) => {
+    if (isLocked) return;
     setFeedback({ tone: '', text: '' });
-    const res = onBuySkin?.(skin.id);
-    if (!res?.ok) {
-      setFeedback({ tone: 'error', text: res?.error || 'Pembelian skin gagal.' });
-      return;
+    setPendingSkinId(skin.id);
+    try {
+      const res = await onBuySkin?.(skin.id);
+      if (!res?.ok) {
+        setFeedback({ tone: 'error', text: res?.error || 'Pembelian skin gagal.' });
+        return;
+      }
+      playSfx('purchase');
+      setFeedback({
+        tone: 'success',
+        text: `Berhasil membeli & menyimpan skin ${skin.name} untuk ${getCharacterById(skin.characterId)?.name}!`,
+      });
+    } finally {
+      setPendingSkinId(null);
     }
-    playSfx('purchase');
-    setFeedback({
-      tone: 'success',
-      text: `Berhasil membeli skin ${skin.name} untuk ${getCharacterById(skin.characterId)?.name}!`,
-    });
   };
 
-  const handleToggleEquip = (skin) => {
+  const handleToggleEquip = async (skin) => {
+    if (isLocked) return;
     setFeedback({ tone: '', text: '' });
-    const res = onToggleEquipSkin?.(skin.id);
-    if (!res?.ok) {
-      setFeedback({ tone: 'error', text: res?.error || 'Gagal mengganti skin.' });
-      return;
+    setPendingSkinId(skin.id);
+    try {
+      const res = await onToggleEquipSkin?.(skin.id);
+      if (!res?.ok) {
+        setFeedback({ tone: 'error', text: res?.error || 'Gagal mengganti skin.' });
+        return;
+      }
+      playSfx('equip_success');
+      setFeedback({
+        tone: 'info',
+        text: res.equipped
+          ? `Skin ${skin.name} dipasang!`
+          : `Skin ${skin.name} dilepas (kembali ke tampilan default).`,
+      });
+    } finally {
+      setPendingSkinId(null);
     }
-    playSfx('equip_success');
-    setFeedback({
-      tone: 'info',
-      text: res.equipped
-        ? `Skin ${skin.name} dipasang!`
-        : `Skin ${skin.name} dilepas (kembali ke tampilan default).`,
-    });
   };
 
   return (
@@ -266,29 +282,46 @@ export default function ShopScreen({
                   {isSkinOwned ? (
                     <button
                       type="button"
+                      disabled={isLocked}
                       onMouseEnter={playMenuHover}
                       onClick={() => handleToggleEquip(skin)}
-                      className={`cursor-pointer rounded-[4px] px-4 py-2 font-display text-[13px] font-bold transition active:scale-[0.97] ${
+                      className={`inline-flex items-center gap-1.5 rounded-[2px] px-4 py-2 font-display text-[13px] font-bold transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 ${
                         isEquipped
-                          ? 'bg-[var(--bg-canvas)] text-[var(--accent-gold)] hover:opacity-85'
-                          : 'bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
+                          ? 'cursor-pointer bg-[var(--bg-canvas)] text-[var(--accent-gold)] hover:opacity-85'
+                          : 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
                       }`}
                     >
-                      {isEquipped ? 'Lepas Skin' : 'Pasang Skin'}
+                      {pendingSkinId === skin.id ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Memproses...
+                        </>
+                      ) : isEquipped ? (
+                        'Lepas Skin'
+                      ) : (
+                        'Pasang Skin'
+                      )}
                     </button>
                   ) : (
                     <button
                       type="button"
+                      disabled={isLocked}
                       onMouseEnter={playMenuHover}
                       onClick={() => handleBuy(skin)}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-4 py-2 font-display text-[13px] font-bold transition active:scale-[0.97] ${
+                      className={`inline-flex items-center gap-1.5 rounded-[2px] px-4 py-2 font-display text-[13px] font-bold transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 ${
                         astralPrisms >= skin.pricePrisms
-                          ? 'bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
-                          : 'bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                          ? 'cursor-pointer bg-[var(--cta-bg)] text-[var(--cta-text)] hover:opacity-90'
+                          : 'cursor-pointer bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
                       }`}
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Beli Skin
+                      {pendingSkinId === skin.id ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Membeli...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5" /> Beli Skin
+                        </>
+                      )}
                     </button>
                   )}
                 </div>

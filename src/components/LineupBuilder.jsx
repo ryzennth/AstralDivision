@@ -555,21 +555,21 @@ export default function LineupBuilder({
                 onContextMenu={(e) => {
                   if (char && !selectionLocked) e.preventDefault();
                 }}
-                className={`group relative flex h-full flex-col overflow-hidden rounded-[2px] border transition lg:-skew-x-[5deg] ${
+                className={`clip-lineup-slant group relative flex h-full flex-col overflow-hidden rounded-[2px] border transition ${
                   char ? 'touch-none select-none' : ''
                 } ${
                   isDropHighlight
-                    ? 'border-[var(--accent-astral)] bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-astral)]'
+                    ? 'border-[#0184FF] bg-[var(--bg-elevated)] ring-1 ring-[#0184FF]'
                     : char
                       ? selectionLocked
                         ? 'border-[var(--accent-sage)]/55 bg-[#111317]'
-                        : 'cursor-grab border-[var(--border-subtle)] bg-[#111317] hover:border-[var(--accent-astral)] active:cursor-grabbing'
-                      : 'border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70'
+                        : 'cursor-grab border-[var(--border-subtle)] bg-[#111317] hover:border-[#0184FF] active:cursor-grabbing'
+                      : 'border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 hover:border-[#C8A97E]/55'
                 }`}
               >
                 {char && visuals ? (
                   <>
-                    {/* Background Full-Height Portrait (counter-skewed horizontally so face proportions stay sharp) */}
+                    {/* Background Full-Height Portrait (zero scale/stretch; crisp brightness hover) */}
                     <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#111317]">
                       <CharacterArt
                         src={visuals.portrait}
@@ -577,19 +577,19 @@ export default function LineupBuilder({
                         alt={char.name}
                         name={char.name}
                         ambientColor={char.ambientColor}
-                        className="h-full w-full object-cover object-top transition duration-200 group-hover:scale-[1.03] lg:skew-x-[5deg] lg:scale-x-[1.12]"
+                        className="h-full w-full object-cover object-top transition duration-200 group-hover:brightness-110"
                       />
                       <div
-                        className="absolute inset-0"
+                        className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-80"
                         style={{
                           background:
-                            'linear-gradient(180deg, rgba(12,14,18,0.52) 0%, transparent 32%, transparent 48%, rgba(12,14,18,0.92) 100%)',
+                            'linear-gradient(180deg, rgba(12,14,18,0.48) 0%, transparent 32%, transparent 48%, rgba(12,14,18,0.92) 100%)',
                         }}
                       />
                     </div>
 
                     {/* Top Bar: Slot index + Detail & Unequip (×) */}
-                    <div className="relative z-10 flex items-start justify-between gap-1 p-1.5 lg:skew-x-[5deg]">
+                    <div className="relative z-10 flex items-start justify-between gap-1 p-1.5 lg:pl-3.5">
                       <div className="flex flex-col items-start gap-0.5">
                         <span className="rounded-[2px] bg-[#111317]/85 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#C8A97E]">
                           0{slotIdx + 1}
@@ -635,7 +635,7 @@ export default function LineupBuilder({
                     </div>
 
                     {/* Bottom Identity: Class Badge + Name */}
-                    <div className="relative z-10 mt-auto space-y-1 p-1.5 sm:p-2 lg:skew-x-[5deg]">
+                    <div className="relative z-10 mt-auto space-y-1 p-1.5 sm:p-2 lg:pr-3.5">
                       <div className="flex flex-wrap items-center gap-1">
                         <ClassBadge character={char} size="xs" />
                         <span
@@ -650,7 +650,7 @@ export default function LineupBuilder({
                     </div>
                   </>
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center lg:skew-x-[5deg]">
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center">
                     <span className="inline-flex h-7 w-7 items-center justify-center rounded-[2px] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
                       <Plus className="h-3.5 w-3.5" />
                     </span>
@@ -777,7 +777,7 @@ export default function LineupBuilder({
                   assignedSlotIdx={assignedSlotIdx}
                   equippedSkins={equippedSkins}
                   selectionLocked={selectionLocked}
-                  compact54={false}
+                  showStatsStrip={false}
                   onStartPointerDrag={startPointerDrag}
                   onToggleSelect={handleToggleCollectionChar}
                   onOpenDetail={(c) => setDetailChar(c)}

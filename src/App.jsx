@@ -71,6 +71,7 @@ function App() {
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [topUpInitialTab, setTopUpInitialTab] = useState('prism');
   const [isProcessingTopUp, setIsProcessingTopUp] = useState(false);
+  const [isBuyingSkin, setIsBuyingSkin] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showPatchNotesModal, setShowPatchNotesModal] = useState(false);
@@ -191,6 +192,7 @@ function App() {
   const txSeqRef = useRef(0);
   const supabaseSaveChainRef = useRef(Promise.resolve());
   const topUpLockRef = useRef(false);
+  const skinTxLockRef = useRef(false);
   const screenRef = useRef(screen);
   screenRef.current = screen;
   const pvpHandlersRef = useRef({
@@ -229,8 +231,12 @@ function App() {
   // Refresh profil terbaru dari Supabase saat startup bila ada sesi tersimpan
   useEffect(() => {
     if (!player?.id) return;
+    const mountSeq = txSeqRef.current;
     fetchPlayerProfile(player.id).then((fresh) => {
-      if (fresh) setPlayer(fresh);
+      if (fresh && txSeqRef.current === mountSeq) {
+        playerRef.current = fresh;
+        setPlayer(fresh);
+      }
     });
   }, []);
 
@@ -731,31 +737,164 @@ function App() {
     return res;
   };
 
-  const handleBuySkin = (skinId) => {
-    const res = buySkinWithPrisms(player, skinId);
-    if (!res.ok) return res;
-    persistProgression(res.nextProgression);
-    return res;
+  const handleBuySkin = async (skinId) => {
+    if (skinTxLockRef.current) {
+      return { ok: false, error: 'Pembelian skin sedang diproses...' };
+    }
+    skinTxLockRef.current = true;
+    setIsBuyingSkin(true);
+
+    try {
+      let txRes = null;
+      let txSeq = 0;
+      let snapshot = null;
+
+      setPlayer((prev) => {
+        if (!prev) return prev;
+        txRes = buySkinWithPrisms(prev, skinId);
+        if (!txRes.ok) return prev;
+        if (txRes.nextProgression.astralPrisms < 0) {
+          txRes = { ok: false, error: 'Astral Prism tidak mencukupi.' };
+          return prev;
+        }
+        txSeq = ++txSeqRef.current;
+        snapshot = { ...prev, ...txRes.nextProgression };
+        playerRef.current = snapshot;
+        return snapshot;
+      });
+
+      if (!txRes?.ok || !snapshot) {
+        return txRes || { ok: false, error: 'Pembelian skin gagal.' };
+      }
+
+      const savePromise = supabaseSaveChainRef.current
+        .catch(() => {})
+        .then(async () => {
+          const synced = await savePlayerProgression(snapshot, txRes.nextProgression);
+          if (snapshot.username) {
+            await updatePlayerCosmeticsByUsername(snapshot.username, txRes.nextProgression);
+          }
+          if (synced && txSeqRef.current === txSeq) {
+            const safeMerged = {
+              ...synced,
+              astralPrisms: txRes.nextProgression.astralPrisms,
+              ownedSkins: Array.from(
+                new Set([
+                  ...(synced.ownedSkins || []),
+                  ...(txRes.nextProgression.ownedSkins || []),
+                ])
+              ),
+              equippedSkins: {
+                ...(synced.equippedSkins || {}),
+                ...(txRes.nextProgression.equippedSkins || {}),
+              },
+            };
+            playerRef.current = safeMerged;
+            setPlayer(safeMerged);
+            return safeMerged;
+          }
+          return synced || snapshot;
+        });
+
+      supabaseSaveChainRef.current = savePromise;
+      await savePromise;
+      return txRes;
+    } finally {
+      skinTxLockRef.current = false;
+      setIsBuyingSkin(false);
+    }
   };
 
-  const handleToggleEquipSkin = (skinId) => {
-    const res = toggleEquipSkin(player, skinId);
-    if (!res.ok) return res;
-    persistProgression(res.nextProgression);
-    if (player?.username) {
-      updatePlayerCosmeticsByUsername(player.username, res.nextProgression);
+  const handleToggleEquipSkin = async (skinId) => {
+    if (skinTxLockRef.current) {
+      return { ok: false, error: 'Perubahan skin sedang diproses...' };
     }
-    return res;
+    skinTxLockRef.current = true;
+    setIsBuyingSkin(true);
+
+    try {
+      let txRes = null;
+      let txSeq = 0;
+      let snapshot = null;
+
+      setPlayer((prev) => {
+        if (!prev) return prev;
+        txRes = toggleEquipSkin(prev, skinId);
+        if (!txRes.ok) return prev;
+        txSeq = ++txSeqRef.current;
+        snapshot = { ...prev, ...txRes.nextProgression };
+        playerRef.current = snapshot;
+        return snapshot;
+      });
+
+      if (!txRes?.ok || !snapshot) {
+        return txRes || { ok: false, error: 'Gagal mengganti skin.' };
+      }
+
+      const savePromise = supabaseSaveChainRef.current
+        .catch(() => {})
+        .then(async () => {
+          const synced = await savePlayerProgression(snapshot, txRes.nextProgression);
+          if (snapshot.username) {
+            await updatePlayerCosmeticsByUsername(snapshot.username, txRes.nextProgression);
+          }
+          if (synced && txSeqRef.current === txSeq) {
+            const safeMerged = {
+              ...synced,
+              equippedSkins: txRes.nextProgression.equippedSkins,
+            };
+            playerRef.current = safeMerged;
+            setPlayer(safeMerged);
+          }
+          return synced || snapshot;
+        });
+
+      supabaseSaveChainRef.current = savePromise;
+      await savePromise;
+      return txRes;
+    } finally {
+      skinTxLockRef.current = false;
+      setIsBuyingSkin(false);
+    }
   };
 
-  const handleSelectCharacterSkin = (characterId, skinId = null) => {
-    const res = selectCharacterSkin(player, characterId, skinId);
-    if (!res.ok) return res;
-    persistProgression(res.nextProgression);
-    if (player?.username) {
-      updatePlayerCosmeticsByUsername(player.username, res.nextProgression);
-    }
-    return res;
+  const handleSelectCharacterSkin = async (characterId, skinId = null) => {
+    let txRes = null;
+    let txSeq = 0;
+    let snapshot = null;
+
+    setPlayer((prev) => {
+      if (!prev) return prev;
+      txRes = selectCharacterSkin(prev, characterId, skinId);
+      if (!txRes.ok) return prev;
+      txSeq = ++txSeqRef.current;
+      snapshot = { ...prev, ...txRes.nextProgression };
+      playerRef.current = snapshot;
+      return snapshot;
+    });
+
+    if (!txRes?.ok || !snapshot) return txRes;
+
+    const savePromise = supabaseSaveChainRef.current
+      .catch(() => {})
+      .then(async () => {
+        const synced = await savePlayerProgression(snapshot, txRes.nextProgression);
+        if (snapshot.username) {
+          await updatePlayerCosmeticsByUsername(snapshot.username, txRes.nextProgression);
+        }
+        if (synced && txSeqRef.current === txSeq) {
+          const safeMerged = {
+            ...synced,
+            equippedSkins: txRes.nextProgression.equippedSkins,
+          };
+          playerRef.current = safeMerged;
+          setPlayer(safeMerged);
+        }
+        return synced || snapshot;
+      });
+    supabaseSaveChainRef.current = savePromise;
+    await savePromise;
+    return txRes;
   };
 
   const handleSaveTeamPreset = (presetIndex, payload) => {
@@ -901,6 +1040,7 @@ function App() {
             setShowTopUpModal(true);
           }}
           isProcessingTopUp={isProcessingTopUp}
+          isBuyingSkin={isBuyingSkin}
           onExchangeTicket={handleExchangeTicket}
           onSummon={handleBannerSummon}
           onClaimMahoraga={handleClaimMahoraga}
@@ -909,8 +1049,12 @@ function App() {
           onJoinPvpRoom={(code) => startPvpConnection(code, 'guest')}
           onCancelPvpRoom={cleanupPvpSession}
           onRefreshStats={async () => {
+            const seq = txSeqRef.current;
             const fresh = await fetchPlayerProfile(player.id);
-            if (fresh) setPlayer(fresh);
+            if (fresh && txSeqRef.current === seq) {
+              playerRef.current = fresh;
+              setPlayer(fresh);
+            }
             await refreshFriendData();
           }}
           onLogout={handleLogout}
@@ -988,6 +1132,7 @@ function App() {
         <SummonScreen
           player={player}
           isProcessingTopUp={isProcessingTopUp}
+          isBuyingSkin={isBuyingSkin}
           onExchangeTicket={handleExchangeTicket}
           onSummon={handleBannerSummon}
           onOpenTopUp={(tab = 'prism') => {

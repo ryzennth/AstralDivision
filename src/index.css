@@ -143,6 +143,17 @@
   );
 }
 
+@media (min-width: 1024px) {
+  .clip-lineup-slant {
+    clip-path: polygon(
+      14px 0%,
+      100% 0%,
+      calc(100% - 14px) 100%,
+      0% 100%
+    );
+  }
+}
+
 /* Slow 60s geometric seal watermark rotation (GPU transform only) */
 @keyframes seal-spin-slow {
   from { transform: translate(-50%, -50%) rotate(0deg); }

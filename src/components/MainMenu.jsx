@@ -84,6 +84,7 @@ export default function MainMenu({
   onSavePreset,
   onOpenTopUp,
   isProcessingTopUp = false,
+  isBuyingSkin = false,
   onExchangeTicket,
   onSummon,
   onCreatePvpRoom,
@@ -644,6 +645,7 @@ export default function MainMenu({
               >
                 <ShopScreen
                   player={player}
+                  isBuyingSkin={isBuyingSkin}
                   onBuySkin={onBuySkin}
                   onToggleEquipSkin={onToggleEquipSkin}
                   onOpenTopUp={() => onOpenTopUp?.('prism')}
