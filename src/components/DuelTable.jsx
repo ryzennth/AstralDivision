@@ -850,8 +850,22 @@ export default function DuelTable({
         );
       } else if (ev.type === 'chaos') {
         pushPopup(targetUid, (ev.label || 'CHAOS!').toUpperCase(), 'chaos');
+      } else if (ev.type === 'execute') {
+        pushPopup(targetUid, 'EXECUTE!', 'execute');
       }
     });
+
+    const executeEv = events.find((ev) => ev.type === 'execute');
+    if (executeEv) {
+      playSfx('break_shatter');
+      triggerHeavyHaptic();
+      setChaosBanner({
+        id: `exec-${Date.now()}`,
+        eyebrow: 'Execution Instinct · Executor',
+        title: 'EXECUTE!',
+        detail: `${executeEv.attackerName || 'Executor'} langsung menghabisi ${executeEv.targetName || 'target'} (<35% HP)!`,
+      });
+    }
 
     if (Object.keys(additions).length === 0) return;
 
@@ -2006,7 +2020,8 @@ export default function DuelTable({
               <X className="h-3.5 w-3.5" />
             </span>
             <p className="pr-6 text-[11px] font-semibold text-[#C8A97E]">
-              Chaos Event · {chaosBanner.playedBy === mySide ? 'Pemain' : 'Enemy'}
+              {chaosBanner.eyebrow ||
+                `Chaos Event · ${chaosBanner.playedBy === mySide ? 'Pemain' : 'Enemy'}`}
             </p>
             <h2 className="mt-1 font-display text-2xl font-bold uppercase tracking-tight text-[#ECEEF2] sm:text-3xl">
               {chaosBanner.title}

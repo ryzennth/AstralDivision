@@ -110,6 +110,30 @@ export const TICKET_TOPUP_BUNDLES = [
 
 export const BANNERS = [
   {
+    id: 'limited_saitama',
+    name: 'Limited Banner — Saitama',
+    shortTitle: 'Saitama',
+    subtitle: 'One-Punch Anomaly • Executor S-Limited',
+    type: 'limited',
+    featuredId: 'saitama',
+    durationBadge: BANNER_DURATION_BADGE,
+    accentHex: '#dc2626',
+    secondaryHex: '#facc15',
+    desc: 'Rate-Up S-Limited Saitama (Class Executor — Execution Instinct 25% EXECUTE! pada HP <35%). Pity 90 & status Rate Off/On dibagikan ke seluruh Limited Banner.',
+  },
+  {
+    id: 'limited_garou',
+    name: 'Limited Banner — Cosmic Garou',
+    shortTitle: 'Cosmic Garou',
+    subtitle: 'Awakened Cosmic Fear • Executor S-Limited',
+    type: 'limited',
+    featuredId: 'cosmic-garou',
+    durationBadge: BANNER_DURATION_BADGE,
+    accentHex: '#6366f1',
+    secondaryHex: '#c084fc',
+    desc: 'Rate-Up S-Limited Cosmic Garou (Class Executor — AoE Nuclear Fission & Gamma Ray Burst). Pity 90 & status Rate Off/On dibagikan ke seluruh Limited Banner.',
+  },
+  {
     id: 'limited_han',
     name: 'Limited Banner — Han',
     shortTitle: 'Han',

@@ -77,13 +77,15 @@ function getCardVisualMeta(card, unit) {
   }
   if (card.kind === 'BASIC') {
     const basicIcon =
-      unit?.roleClass === 'vanguard'
-        ? Shield
-        : unit?.roleClass === 'tactician'
-          ? Crosshair
-          : unit?.roleClass === 'support'
-            ? Sparkles
-            : Swords;
+      unit?.roleClass === 'executor'
+        ? Skull
+        : unit?.roleClass === 'vanguard'
+          ? Shield
+          : unit?.roleClass === 'tactician'
+            ? Crosshair
+            : unit?.roleClass === 'support'
+              ? Sparkles
+              : Swords;
     return {
       icon: basicIcon,
       badgeBg: 'bg-[#6BA384]/15 text-[#6BA384] border-[#6BA384]/40',
@@ -397,6 +399,10 @@ export default function PersonaBattle({
           working = stepRes.state;
           playSfx(stepRes.sfx || 'attack_slash');
           if (stepRes.actionFeed) setActionFeed(stepRes.actionFeed);
+          if (stepRes.executedUids?.length > 0) {
+            triggerBanner('EXECUTION INSTINCT — EXECUTE! INSTANT KO!');
+            triggerHeavyHaptic();
+          }
           spawnPopups(stepRes.events);
           setBattle(working);
         });
@@ -633,6 +639,7 @@ export default function PersonaBattle({
         targetUid: res.resolvedTargetUid || null,
         aeAfter: res.state.playerAe,
         triggeredBreak: res.triggeredBreak,
+        executedUids: res.executedUids || [],
       });
       setTurnSecondsLeft(45);
     }
@@ -641,7 +648,10 @@ export default function PersonaBattle({
     await playUnitAttackMotion(res.animMeta, token, () => {
       playSfx(res.sfx || 'card_drop');
       if (res.actionFeed) setActionFeed(res.actionFeed);
-      if (res.triggeredBreak) {
+      if (res.executedUids?.length > 0) {
+        triggerBanner('EXECUTION INSTINCT — EXECUTE! INSTANT KO!');
+        triggerHeavyHaptic();
+      } else if (res.triggeredBreak) {
         triggerBanner('BREAK!! STUN 1 GILIRAN · 1 MORE! (Swap Card Terbuka)');
         triggerHeavyHaptic();
       }
@@ -798,7 +808,10 @@ export default function PersonaBattle({
               await playUnitAttackMotion(preRes.animMeta, token, () => {
                 playSfx(preRes.sfx || 'attack_slash');
                 if (preRes.actionFeed) setActionFeed(preRes.actionFeed);
-                if (preRes.triggeredBreak) {
+                if (preRes.executedUids?.length > 0) {
+                  triggerBanner('EXECUTION INSTINCT — EXECUTE! INSTANT KO!');
+                  triggerHeavyHaptic();
+                } else if (preRes.triggeredBreak) {
                   triggerBanner(`${opponentName} memicu BREAK!! 1 MORE!`);
                   triggerHeavyHaptic();
                 }
@@ -908,11 +921,13 @@ export default function PersonaBattle({
           <span
             key={p.id}
             className={`animate-float-up rounded-[2px] px-1.5 py-0.5 font-display text-[10px] font-bold shadow-md ${
-              p.type === 'weak'
-                ? 'bg-[#C8A97E] text-[#111317]'
-                : p.type === 'heal' || p.type === 'buff'
-                  ? 'bg-[#6BA384] text-[#111317]'
-                  : 'bg-[#C76D6D] text-white'
+              p.type === 'execute'
+                ? 'border border-[#FCA5A5] bg-[#991B1B] text-white'
+                : p.type === 'weak'
+                  ? 'bg-[#C8A97E] text-[#111317]'
+                  : p.type === 'heal' || p.type === 'buff'
+                    ? 'bg-[#6BA384] text-[#111317]'
+                    : 'bg-[#C76D6D] text-white'
             }`}
           >
             {p.label}

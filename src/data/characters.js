@@ -38,6 +38,7 @@ export const CHARACTER_CLASSES = [
   { id: 'all', label: 'All' },
   { id: 'vanguard', label: 'Vanguard' },
   { id: 'striker', label: 'Striker' },
+  { id: 'executor', label: 'Executor' },
   { id: 'support', label: 'Support' },
   { id: 'tactician', label: 'Tactician' },
 ];
@@ -56,6 +57,13 @@ export const CLASS_META = {
     roleLabel: 'Burst / DPS',
     color: '#C76D6D',
     badgeClass: 'text-[#C76D6D] border-[#C76D6D]/45 bg-[#C76D6D]/12',
+  },
+  executor: {
+    id: 'executor',
+    label: 'Executor',
+    roleLabel: 'Finisher / Execute',
+    color: '#991B1B',
+    badgeClass: 'text-[#FCA5A5] border-[#C76D6D]/55 bg-[#991B1B]/20',
   },
   support: {
     id: 'support',
@@ -87,7 +95,7 @@ export const CHARACTERS = [
     id: 'riku-mugen',
     name: 'Riku Mugen',
     title: 'Ouroboros Sovereign',
-    roleClass: 'striker',
+    roleClass: 'executor',
     rarity: 'S',
     pool: 'standard',
     obtainMethod: 'starter',
@@ -721,6 +729,76 @@ export const CHARACTERS = [
       liteDesc: 'Hancurkan seluruh Shield target lalu tebas keras beserta percikan ke samping.',
     },
   },
+  {
+    id: 'saitama',
+    name: 'Saitama',
+    title: 'One-Punch Anomaly',
+    roleClass: 'executor',
+    rarity: 'S',
+    pool: 'limited',
+    origin: 'Hero Dimension',
+    obtainMethod: 'limited_banner',
+    isAvailable: true,
+    attackType: 'melee',
+    portrait: '/assets/saitama.webp',
+    ultimateArt: '/assets/saitama_ulti.webp',
+    element: 'PUR',
+    ambientColor: {
+      name: 'Crimson Cape',
+      hex: '#dc2626',
+      secondaryHex: '#facc15',
+      glowClass: 'shadow-red-500/60 text-red-400',
+    },
+    maxHp: 2650,
+    baseAtk: 315,
+    speed: 120,
+    passiveKey: 'execution_instinct',
+    passiveDesc:
+      'Execution Instinct (Executor): Memberikan damage ke musuh dengan HP <35% memiliki 25% peluang langsung memicu EXECUTE! (Instant KO).',
+    passiveLite: '25% peluang Instant KO (EXECUTE!) saat menyerang musuh ber-HP <35%.',
+    ultimate: {
+      name: 'Serious Punch',
+      effectKey: 'serious_punch',
+      targetType: 'single_enemy',
+      desc: 'Serious Punch ke 1 target musuh (260% ATK, menembus 50% Shield) serta menyebarkan 40% damage ke unit di sebelahnya.',
+      liteDesc: 'Burst tunggal masif yang menembus 50% Shield + splash ke samping.',
+    },
+  },
+  {
+    id: 'cosmic-garou',
+    name: 'Cosmic Garou',
+    title: 'Awakened Cosmic Fear',
+    roleClass: 'executor',
+    rarity: 'S',
+    pool: 'limited',
+    origin: 'Hero Dimension',
+    obtainMethod: 'limited_banner',
+    isAvailable: true,
+    attackType: 'ranged',
+    portrait: '/assets/cosmic_garou.webp',
+    ultimateArt: '/assets/cosmic_garou_ulti.webp',
+    element: 'ABY',
+    ambientColor: {
+      name: 'Cosmic Void',
+      hex: '#6366f1',
+      secondaryHex: '#c084fc',
+      glowClass: 'shadow-indigo-500/60 text-indigo-300',
+    },
+    maxHp: 2300,
+    baseAtk: 295,
+    speed: 132,
+    passiveKey: 'execution_instinct',
+    passiveDesc:
+      'Execution Instinct (Executor): Memberikan damage ke musuh dengan HP <35% memiliki 25% peluang langsung memicu EXECUTE! (Instant KO).',
+    passiveLite: '25% peluang Instant KO (EXECUTE!) saat menyerang musuh ber-HP <35%.',
+    ultimate: {
+      name: 'Gamma Ray Burst',
+      effectKey: 'gamma_ray_burst',
+      targetType: 'all_enemies',
+      desc: 'Ledakan radiasi kosmik ke seluruh musuh (160% ATK AoE) dan menerapkan DEF Down (-30%) selama 2 ronde.',
+      liteDesc: 'Serangan area kosmik masif ke seluruh musuh + DEF Down 2 ronde.',
+    },
+  },
 ];
 
 const RANGED_CHARACTER_IDS = new Set([
@@ -794,12 +872,14 @@ export const CHARACTER_FACTIONS = [
   { id: 'astral', label: 'Astral Origins' },
   { id: 'jjk', label: 'Jujutsu Kaisen' },
   { id: 'dal', label: 'Date A Live' },
+  { id: 'opm', label: 'OPM' },
 ];
 
 export function getCharacterFaction(char) {
   if (!char) return 'astral';
   if (char.origin === 'Outer Rift') return 'jjk';
   if (char.origin === 'Another Dimension') return 'dal';
+  if (char.origin === 'Hero Dimension') return 'opm';
   return 'astral';
 }
 

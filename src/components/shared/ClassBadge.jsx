@@ -1,9 +1,10 @@
-import { Crosshair, HeartHandshake, Shield, Swords } from 'lucide-react';
+import { Crosshair, HeartHandshake, Shield, Skull, Swords } from 'lucide-react';
 import { getCharacterClass } from '../../data/characters.js';
 
 const CLASS_ICONS = {
   vanguard: Shield,
   striker: Swords,
+  executor: Skull,
   support: HeartHandshake,
   tactician: Crosshair,
 };

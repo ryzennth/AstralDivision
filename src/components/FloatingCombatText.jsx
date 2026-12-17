@@ -13,17 +13,19 @@ export default function FloatingCombatText({ popups = [] }) {
         };
 
         const toneCls =
-          popup.tone === 'heal'
-            ? 'border-[#6BA384]/70 bg-[#1A1C21]/95 text-[#6BA384]'
-            : popup.tone === 'shield'
-              ? 'border-[#5B8FB9]/70 bg-[#1A1C21]/95 text-[#5B8FB9]'
-              : popup.tone === 'passive'
-                ? 'border-white/25 bg-[#23262E]/95 text-[#ECEEF2]'
-                : popup.tone === 'chaos'
-                  ? 'border-[#C8A97E]/75 bg-[#23262E]/95 text-[#C8A97E]'
-                  : popup.tone === 'buff'
-                    ? 'border-[#6BA384]/70 bg-[#23262E]/95 text-[#6BA384]'
-                    : 'border-[#C76D6D]/80 bg-[#23262E]/95 text-[#C76D6D]';
+          popup.tone === 'execute'
+            ? 'border-[#FCA5A5] bg-[#991B1B] text-white'
+            : popup.tone === 'heal'
+              ? 'border-[#6BA384]/70 bg-[#1A1C21]/95 text-[#6BA384]'
+              : popup.tone === 'shield'
+                ? 'border-[#5B8FB9]/70 bg-[#1A1C21]/95 text-[#5B8FB9]'
+                : popup.tone === 'passive'
+                  ? 'border-white/25 bg-[#23262E]/95 text-[#ECEEF2]'
+                  : popup.tone === 'chaos'
+                    ? 'border-[#C8A97E]/75 bg-[#23262E]/95 text-[#C8A97E]'
+                    : popup.tone === 'buff'
+                      ? 'border-[#6BA384]/70 bg-[#23262E]/95 text-[#6BA384]'
+                      : 'border-[#C76D6D]/80 bg-[#23262E]/95 text-[#C76D6D]';
 
         return (
           <div

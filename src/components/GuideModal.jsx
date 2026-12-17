@@ -10,6 +10,7 @@ import {
   Lock,
   Shield,
   Shuffle,
+  Skull,
   Sparkles,
   Swords,
   Users,
@@ -57,8 +58,16 @@ const CLASS_GUIDE = [
     icon: Swords,
     accent: 'text-[#C76D6D]',
     fullDesc:
-      'Penghasil damage utama dan penghancur Shield (Riku, Kaito, Ryan, Gojo, Sukuna, Mio, Tohka). Mengandalkan scaling ATK dan eksekusi.',
+      'Penghasil damage utama dan penghancur Shield (Kaito, Ryan, Gojo, Sukuna, Mio, Tohka). Mengandalkan scaling ATK dan burst damage.',
     liteDesc: 'Penyerang utama untuk memberi burst damage dan menembus Shield lawan.',
+  },
+  {
+    id: 'executor',
+    icon: Skull,
+    accent: 'text-[#FCA5A5]',
+    fullDesc:
+      'Finisher mematikan dengan pasif alami Execution Instinct (Riku, Saitama, Cosmic Garou): memberi damage ke musuh ber-HP <35% memiliki 25% peluang langsung memicu EXECUTE! (Instant KO).',
+    liteDesc: 'Finisher ber-pasif Execution Instinct (25% EXECUTE! ke musuh HP <35%).',
   },
   {
     id: 'support',

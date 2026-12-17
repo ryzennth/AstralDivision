@@ -42,6 +42,7 @@ export function createUnitState(charTemplate, side, slot, equippedSkins = {}) {
     id: charTemplate.id,
     name: charTemplate.name,
     title: charTemplate.title,
+    roleClass: charTemplate.roleClass || 'striker',
     origin: charTemplate.origin || null,
     skinId: visuals.skin?.id || null,
     skinName: visuals.skin?.name || null,
@@ -651,7 +652,24 @@ function applyDamage(
   const hpBefore = targetUnit.hp;
   targetUnit.hp = Math.max(0, targetUnit.hp - remainingDmg);
   const hpDamage = hpBefore - targetUnit.hp;
-  const killed = targetUnit.hp <= 0;
+  let killed = targetUnit.hp <= 0;
+
+  // Pasif Alami Class Executor (Execution Instinct):
+  // Saat memberi damage ke target HP <35%, ada 25% peluang langsung Instant KO (EXECUTE!)
+  let executedByInstinct = false;
+  if (
+    !killed &&
+    attackerUnit?.roleClass === 'executor' &&
+    targetUnit.hp > 0 &&
+    targetUnit.maxHp > 0 &&
+    targetUnit.hp / targetUnit.maxHp < 0.35 &&
+    !hasDebuff(targetUnit, 'terminalia') &&
+    Math.random() < 0.25
+  ) {
+    targetUnit.hp = 0;
+    killed = true;
+    executedByInstinct = true;
+  }
 
   if (killed) {
     targetUnit.alive = false;
@@ -674,10 +692,28 @@ function applyDamage(
     shieldAbsorbed,
     totalHit: hpDamage + shieldAbsorbed,
     killed,
+    executedByInstinct,
     redirectDmg,
     redirectUid,
     label,
   });
+
+  if (executedByInstinct) {
+    events.push({
+      type: 'execute',
+      targetUid: targetUnit.uid,
+      attackerUid: attackerUnit.uid,
+      attackerName: attackerUnit.name,
+      targetName: targetUnit.name,
+      label: 'EXECUTE!',
+    });
+    state.logs = appendLog(
+      state.logs,
+      state.turn,
+      `[EXECUTOR] Execution Instinct! ${attackerUnit.name} langsung meng-EXECUTE ${targetUnit.name} (<35% HP)!`,
+      'ultimate'
+    );
+  }
 
   // Pasif Mahoraga (Last Stand Inheritance — pemicu sekali seumur duel saat seluruh rekan gugur)
   if (killed) {
@@ -2670,6 +2706,89 @@ export function activateUltimate(state, casterUid, targetUid = null) {
           'ultimate'
         );
       }
+      break;
+    }
+
+    case 'serious_punch': {
+      // Saitama: Serious Punch (260% ATK tembus 50% Shield ke target utama + 40% splash ke sebelahnya)
+      const target =
+        aliveEnemies.find((u) => u.uid === targetUid) ||
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next, { preferShield: true })
+          : [...aliveEnemies].sort((a, b) => a.hp - b.hp)[0]);
+
+      if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const mainDmg = Math.round(atk * 2.6);
+        const adjacentEnemies = getAliveUnits(oppState).filter(
+          (u) =>
+            u.uid !== target.uid &&
+            Math.abs(u.slot - target.slot) === 1 &&
+            !hasDebuff(u, 'terminalia')
+        );
+
+        applyDamage(next, target, mainDmg, {
+          attackerUnit: caster,
+          shieldPierceRatio: 0.5,
+          isSingleTarget: true,
+          events,
+          label: 'Serious Punch',
+        });
+
+        adjacentEnemies.forEach((adj) => {
+          const splashDmg = Math.round(mainDmg * 0.4);
+          applyDamage(next, adj, splashDmg, {
+            attackerUnit: caster,
+            isSingleTarget: false,
+            events,
+            label: 'Shockwave Splash',
+          });
+        });
+
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `[ULTIMATE] Saitama melepaskan Serious Punch ke ${target.name} (260% ATK, tembus 50% Shield)${adjacentEnemies.length > 0 ? ` + gelombang kejut ke ${adjacentEnemies.map((u) => u.name).join(' & ')}` : ''}!`,
+          'ultimate'
+        );
+      }
+      break;
+    }
+
+    case 'gamma_ray_burst': {
+      // Cosmic Garou: Gamma Ray Burst (160% ATK AoE + DEF Down -30% 2 ronde)
+      const cosmicTargets = aliveEnemies.filter((u) => !hasDebuff(u, 'terminalia'));
+      cosmicTargets.forEach((enemy) => {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, enemy);
+        const dmg = Math.round(atk * 1.6);
+        applyDamage(next, enemy, dmg, {
+          attackerUnit: caster,
+          isSingleTarget: false,
+          events,
+          label: 'Gamma Ray Burst',
+        });
+        if (enemy.alive) {
+          inflictDebuff(
+            next,
+            side,
+            enemy,
+            {
+              key: 'def_down',
+              name: 'Cosmic Radiation (-30% DEF)',
+              pct: 0.3,
+              duration: 2,
+            },
+            events,
+            caster.element
+          );
+        }
+      });
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `[ULTIMATE] Cosmic Garou memicu Gamma Ray Burst (160% ATK AoE + -30% DEF 2 ronde ke seluruh musuh)!`,
+        'ultimate'
+      );
       break;
     }
 

@@ -185,6 +185,24 @@ const CHARACTER_SKILL_CATALOG = {
     breakDamage: 2,
     shortEffect: '2 AE · 168% · Hancur Shield · -2 BRK',
   },
+  saitama: {
+    name: 'Consecutive Normal Punches',
+    cost: 2,
+    category: 'attack',
+    targetRule: 'enemy',
+    atkMult: 1.65,
+    breakDamage: 3,
+    shortEffect: '2 AE · 165% ATK · -3 Break Tinggi',
+  },
+  'cosmic-garou': {
+    name: 'Nuclear Fission',
+    cost: 2,
+    category: 'aoe_attack',
+    targetRule: 'instant',
+    atkMult: 1.05,
+    breakDamage: 2,
+    shortEffect: '2 AE · AoE 105% Musuh · -2 BRK',
+  },
 };
 
 let seqCounter = 1;
@@ -206,7 +224,7 @@ function shuffleArray(arr) {
 export function getEnemyMaxBreakPips(char) {
   if (!char) return 4;
   if (char.roleClass === 'vanguard') return 5;
-  if (char.roleClass === 'striker') return 3;
+  if (char.roleClass === 'striker' || char.roleClass === 'executor') return 3;
   return 4;
 }
 
@@ -284,6 +302,9 @@ export function createRushUnit(
 
 function getBasicCardName(unit) {
   if (!unit) return 'Basic Strike';
+  if (unit.id === 'saitama') return 'Normal Punch';
+  if (unit.id === 'cosmic-garou') return 'Mode: Cosmic Strike';
+  if (unit.roleClass === 'executor') return 'Execute Strike';
   if (unit.roleClass === 'vanguard') return 'Shield Bash';
   if (unit.roleClass === 'support') return 'Sanctuary Bolt';
   if (unit.roleClass === 'tactician') return 'Seal Burst';
@@ -349,6 +370,24 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
 
   const ultType = unit.ultimate?.targetType || 'single_enemy';
   const ultIsInstant = ultType === 'all_allies' || ultType === 'all_enemies';
+  const ultAtkMult =
+    unit.id === 'saitama'
+      ? 2.5
+      : unit.id === 'cosmic-garou'
+        ? 1.75
+        : ultType === 'all_enemies'
+          ? 1.55
+          : 2.25;
+  const ultBreakDmg =
+    ultType === 'all_allies'
+      ? 0
+      : unit.id === 'saitama'
+        ? 3
+        : unit.id === 'cosmic-garou'
+          ? 2
+          : ultType === 'all_enemies'
+            ? 1
+            : 2;
   const ultCard = {
     uid: `${unit.uid}-ultimate`,
     kind: 'ULTIMATE',
@@ -358,14 +397,14 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
     category: 'ultimate',
     targetRule: ultIsInstant ? 'instant' : 'enemy',
     ultimateTargetType: ultType,
-    breakDamage: ultType === 'all_allies' ? 0 : ultType === 'all_enemies' ? 1 : 2,
-    atkMult: ultType === 'all_enemies' ? 1.55 : 2.25,
+    breakDamage: ultBreakDmg,
+    atkMult: ultAtkMult,
     shortEffect:
       ultType === 'all_allies'
         ? '0 AE · Heal & Shield Seluruh Tim'
         : ultType === 'all_enemies'
-          ? '0 AE · AoE 155% · -1 Break'
-          : '0 AE · 225% ATK · -2 Break',
+          ? `0 AE · AoE ${Math.round(ultAtkMult * 100)}% · -${ultBreakDmg} Break`
+          : `0 AE · ${Math.round(ultAtkMult * 100)}% ATK · -${ultBreakDmg} Break`,
     isUltimate: true,
     ready: (unit.ultimateGauge || 0) >= 100,
     ownerUid: unit.uid,
@@ -659,6 +698,43 @@ function resolveBreakHit(
   return false;
 }
 
+function tryTriggerExecutorExecute(
+  state,
+  actorUnit,
+  target,
+  events,
+  forcedExecuteUids = null
+) {
+  if (
+    !actorUnit ||
+    actorUnit.roleClass !== 'executor' ||
+    !target?.alive ||
+    target.hp <= 0 ||
+    target.maxHp <= 0
+  ) {
+    return false;
+  }
+  if (target.hp / target.maxHp >= 0.35) return false;
+
+  const shouldExecute = Array.isArray(forcedExecuteUids)
+    ? forcedExecuteUids.includes(target.uid)
+    : Math.random() < 0.25;
+  if (!shouldExecute) return false;
+
+  target.hp = 0;
+  target.alive = false;
+  target.shield = 0;
+  target.stunned = false;
+  target.isBroken = false;
+  events.push({ uid: target.uid, type: 'execute', label: 'EXECUTE!' });
+  pushLog(
+    state,
+    `[EXECUTOR] Execution Instinct! ${actorUnit.name.split(' ')[0]} langsung meng-EXECUTE ${target.name} (<35% HP)!`,
+    'ultimate'
+  );
+  return true;
+}
+
 function resolveSideCardExecution(
   next,
   actor,
@@ -668,7 +744,8 @@ function resolveSideCardExecution(
   oneMoreField,
   attackerSideLabel,
   cardKind,
-  targetEnemyUid = null
+  targetEnemyUid = null,
+  forcedExecuteUids = null
 ) {
   const isOneMoreTurn = next[oneMoreField] === actor.uid;
   if (actor.hasActed && !isOneMoreTurn) {
@@ -708,6 +785,7 @@ function resolveSideCardExecution(
   const actorPrefix = attackerSideLabel === 'ai' ? `Enemy ${actorShort}` : actorShort;
   const events = [];
   const targetUids = [];
+  const executedUids = [];
   let triggeredBreak = false;
   let sfx = 'attack_slash';
   let actionFeed = '';
@@ -724,6 +802,9 @@ function resolveSideCardExecution(
       wasBroken
     );
     actor.ultimateGauge = clamp(actor.ultimateGauge + 20, 0, 100);
+    if (tryTriggerExecutorExecute(next, actor, target, events, forcedExecuteUids)) {
+      executedUids.push(target.uid);
+    }
     if (target.alive) {
       triggeredBreak = resolveBreakHit(next, actor, target, 1, events, oneMoreField);
     }
@@ -736,9 +817,9 @@ function resolveSideCardExecution(
     });
     const breakSuffix =
       target.maxBreakPips > 0 ? ` | ${triggeredBreak ? 'BREAK!' : '-1 Break'}` : '';
-    actionFeed = `${actorPrefix} memakai ${card.name} (+1 AE) → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix})`;
-    pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
-    sfx = triggeredBreak ? 'break_shatter' : 'attack_slash';
+    actionFeed = `${actorPrefix} memakai ${card.name} (+1 AE) → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix}${executedUids.length ? ' · EXECUTE!' : ''})`;
+    pushLog(next, actionFeed, executedUids.length || triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
+    sfx = executedUids.length || triggeredBreak ? 'break_shatter' : 'attack_slash';
   } else if (card.kind === 'SKILL') {
     if (card.category === 'shield') {
       const amt = Math.round(
@@ -781,6 +862,9 @@ function resolveSideCardExecution(
         );
         topDmg = Math.max(topDmg, hpDamage);
         events.push({ uid: enemy.uid, type: 'damage', label: `-${hpDamage}` });
+        if (tryTriggerExecutorExecute(next, actor, enemy, events, forcedExecuteUids)) {
+          executedUids.push(enemy.uid);
+        }
         if (
           enemy.alive &&
           resolveBreakHit(next, actor, enemy, card.breakDamage || 1, events, oneMoreField)
@@ -790,11 +874,11 @@ function resolveSideCardExecution(
       }
       actor.ultimateGauge = clamp(actor.ultimateGauge + 28, 0, 100);
       const breakSuffix = aliveEnemies.some((e) => e.maxBreakPips > 0)
-        ? ` | ${triggeredBreak ? 'BREAK!' : '-1 Break'}`
+        ? ` | ${triggeredBreak ? 'BREAK!' : `-${card.breakDamage || 1} Break`}`
         : '';
-      actionFeed = `${actorPrefix} memakai ${card.name} → Semua Lawan (-${topDmg}${breakSuffix})`;
-      pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
-      sfx = triggeredBreak ? 'break_shatter' : 'skill_cast';
+      actionFeed = `${actorPrefix} memakai ${card.name} → Semua Lawan (-${topDmg}${breakSuffix}${executedUids.length ? ' · EXECUTE!' : ''})`;
+      pushLog(next, actionFeed, executedUids.length || triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
+      sfx = executedUids.length || triggeredBreak ? 'break_shatter' : 'skill_cast';
     } else {
       const target = aliveEnemies.find((u) => u.uid === targetEnemyUid) || aliveEnemies[0];
       resolvedTargetUid = target.uid;
@@ -837,6 +921,9 @@ function resolveSideCardExecution(
       }
 
       actor.ultimateGauge = clamp(actor.ultimateGauge + 28 + (card.extraUlt || 0), 0, 100);
+      if (tryTriggerExecutorExecute(next, actor, target, events, forcedExecuteUids)) {
+        executedUids.push(target.uid);
+      }
       if (target.alive && card.breakDamage > 0) {
         triggeredBreak = resolveBreakHit(next, actor, target, card.breakDamage, events, oneMoreField);
       }
@@ -851,9 +938,9 @@ function resolveSideCardExecution(
         target.maxBreakPips > 0
           ? ` | ${triggeredBreak ? 'BREAK!' : `-${card.breakDamage} Break`}`
           : '';
-      actionFeed = `${actorPrefix} memakai ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix})`;
-      pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
-      sfx = triggeredBreak ? 'break_shatter' : 'skill_cast';
+      actionFeed = `${actorPrefix} memakai ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix}${executedUids.length ? ' · EXECUTE!' : ''})`;
+      pushLog(next, actionFeed, executedUids.length || triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
+      sfx = executedUids.length || triggeredBreak ? 'break_shatter' : 'skill_cast';
     }
   } else if (card.kind === 'ULTIMATE') {
     actor.ultimateGauge = 0;
@@ -872,23 +959,28 @@ function resolveSideCardExecution(
       pushLog(next, `[ULTIMATE] ${actionFeed}`, 'ultimate');
     } else if (ultType === 'all_enemies') {
       let topDmg = 0;
+      const ultAoeMult = card.atkMult || 1.55;
+      const ultAoeBreak = card.breakDamage || 1;
       for (const enemy of aliveEnemies) {
         targetUids.push(enemy.uid);
         const { hpDamage } = applyDamageToUnit(
           enemy,
-          actor.atk * 1.55 * atkEffMult,
+          actor.atk * ultAoeMult * atkEffMult,
           enemy.isBroken
         );
         topDmg = Math.max(topDmg, hpDamage);
         events.push({ uid: enemy.uid, type: 'damage', label: `-${hpDamage}` });
-        if (enemy.alive && resolveBreakHit(next, actor, enemy, 1, events, oneMoreField)) {
+        if (tryTriggerExecutorExecute(next, actor, enemy, events, forcedExecuteUids)) {
+          executedUids.push(enemy.uid);
+        }
+        if (enemy.alive && resolveBreakHit(next, actor, enemy, ultAoeBreak, events, oneMoreField)) {
           triggeredBreak = true;
         }
       }
       const breakSuffix = aliveEnemies.some((e) => e.maxBreakPips > 0)
-        ? ` | ${triggeredBreak ? 'BREAK!' : '-1 Break'}`
+        ? ` | ${triggeredBreak ? 'BREAK!' : `-${ultAoeBreak} Break`}`
         : '';
-      actionFeed = `${actorPrefix} melepaskan ${card.name} → Semua Lawan (-${topDmg}${breakSuffix})`;
+      actionFeed = `${actorPrefix} melepaskan ${card.name} → Semua Lawan (-${topDmg}${breakSuffix}${executedUids.length ? ' · EXECUTE!' : ''})`;
       pushLog(next, `[ULTIMATE] ${actionFeed}`, 'ultimate');
     } else {
       const target =
@@ -898,9 +990,11 @@ function resolveSideCardExecution(
       resolvedTargetUid = target.uid;
       targetUids.push(target.uid);
       const wasBroken = target.isBroken;
+      const ultSingleMult = card.atkMult || 2.25;
+      const ultSingleBreak = card.breakDamage || 2;
       const { hpDamage, shieldBlocked } = applyDamageToUnit(
         target,
-        actor.atk * 2.25 * atkEffMult,
+        actor.atk * ultSingleMult * atkEffMult,
         wasBroken
       );
       events.push({
@@ -908,7 +1002,10 @@ function resolveSideCardExecution(
         type: 'weak',
         label: `ULT -${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}`,
       });
-      if (target.alive && resolveBreakHit(next, actor, target, 2, events, oneMoreField)) {
+      if (tryTriggerExecutorExecute(next, actor, target, events, forcedExecuteUids)) {
+        executedUids.push(target.uid);
+      }
+      if (target.alive && resolveBreakHit(next, actor, target, ultSingleBreak, events, oneMoreField)) {
         triggeredBreak = true;
       }
       if (actor.id === 'mio') {
@@ -918,11 +1015,13 @@ function resolveSideCardExecution(
         aliveAllies.forEach((ally) => addUnitShield(ally, 320));
       }
       const breakSuffix =
-        target.maxBreakPips > 0 ? ` | ${triggeredBreak ? 'BREAK!' : '-2 Break'}` : '';
-      actionFeed = `${actorPrefix} melepaskan ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix})`;
+        target.maxBreakPips > 0
+          ? ` | ${triggeredBreak ? 'BREAK!' : `-${ultSingleBreak} Break`}`
+          : '';
+      actionFeed = `${actorPrefix} melepaskan ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix}${executedUids.length ? ' · EXECUTE!' : ''})`;
       pushLog(next, `[ULTIMATE] ${actionFeed}`, 'ultimate');
     }
-    sfx = triggeredBreak ? 'break_shatter' : 'ultimate_cutin';
+    sfx = executedUids.length || triggeredBreak ? 'break_shatter' : 'ultimate_cutin';
   }
 
   actor.swapBuffPct = 0;
@@ -949,6 +1048,7 @@ function resolveSideCardExecution(
     events,
     sfx,
     triggeredBreak,
+    executedUids,
     allActed,
     actionFeed,
     resolvedTargetUid,
@@ -997,6 +1097,7 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
     events: res.events,
     sfx: res.sfx,
     triggeredBreak: res.triggeredBreak,
+    executedUids: res.executedUids || [],
     allPlayerActed: res.allActed,
     actionFeed: res.actionFeed,
     resolvedTargetUid: res.resolvedTargetUid,
@@ -1207,6 +1308,7 @@ export function resolveEnemyStep(state, enemyUid, options = {}) {
       sfx: res.sfx,
       skipped: false,
       triggeredBreak: !options.isOneMoreFollowUp && res.triggeredBreak,
+      executedUids: res.executedUids || [],
       isUltimate: res.card?.kind === 'ULTIMATE',
       actor,
       actionFeed: res.actionFeed,
@@ -1262,24 +1364,30 @@ export function resolveEnemyStep(state, enemyUid, options = {}) {
 
   const { hpDamage, shieldBlocked } = applyDamageToUnit(target, actor.atk * mult, false);
   target.ultimateGauge = clamp(target.ultimateGauge + 12, 0, 100);
+  const events = [
+    {
+      uid: target.uid,
+      type: 'damage',
+      label: `-${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}`,
+    },
+  ];
+  const executedUids = [];
+  if (tryTriggerExecutorExecute(next, actor, target, events, null)) {
+    executedUids.push(target.uid);
+  }
 
   const feed = `Enemy ${actor.name.split(' ')[0]} ${isUlt ? 'Ultimate Strike' : 'menyerang'} → ${
     target.name.split(' ')[0]
-  } (-${hpDamage}${shieldBlocked > 0 ? ` | ${shieldBlocked} SHD` : ''})`;
-  pushLog(next, feed, 'debuff');
+  } (-${hpDamage}${shieldBlocked > 0 ? ` | ${shieldBlocked} SHD` : ''}${executedUids.length ? ' · EXECUTE!' : ''})`;
+  pushLog(next, feed, executedUids.length ? 'ultimate' : 'debuff');
   checkWinner(next);
 
   return {
     ok: true,
     state: next,
-    events: [
-      {
-        uid: target.uid,
-        type: 'damage',
-        label: `-${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}`,
-      },
-    ],
-    sfx: isUlt ? 'ultimate_cutin' : 'attack_slash',
+    events,
+    sfx: executedUids.length ? 'break_shatter' : isUlt ? 'ultimate_cutin' : 'attack_slash',
+    executedUids,
     skipped: false,
     actionFeed: feed,
     animMeta: {
@@ -1483,7 +1591,7 @@ export function applyRemoteRushAction(state, payload = {}) {
     return { ok: false, state, events: [] };
   }
   const next = cloneState(state);
-  const { actorUid, actionType, targetUid, recipientUid, aeAfter } = payload;
+  const { actorUid, actionType, targetUid, recipientUid, aeAfter, executedUids } = payload;
 
   if (actionType === 'swap') {
     const sender = next.enemyUnits.find((u) => u.uid === actorUid) || null;
@@ -1521,7 +1629,8 @@ export function applyRemoteRushAction(state, payload = {}) {
     'enemyOneMoreUid',
     'ai',
     cardKind,
-    targetUid || null
+    targetUid || null,
+    Array.isArray(executedUids) ? executedUids : null
   );
   if (!res.ok) return { ok: false, state: next, events: [] };
 
@@ -1538,6 +1647,7 @@ export function applyRemoteRushAction(state, payload = {}) {
     events: res.events,
     sfx: res.sfx,
     triggeredBreak: res.triggeredBreak,
+    executedUids: res.executedUids || [],
     actionFeed: res.actionFeed,
     animMeta: res.animMeta,
   };
