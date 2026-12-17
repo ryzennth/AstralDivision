@@ -27,6 +27,8 @@ export function createPvpRoomSession({
   roomCode,
   role, // 'host' | 'guest'
   player,
+  pvpMode = 'card_duel',
+  lineup5v5Ids = [],
   onStatus,
   onEvent,
   onOpponentLeave,
@@ -110,7 +112,7 @@ export function createPvpRoomSession({
         });
         handlersRef.current.onStatus?.('SUBSCRIBED');
         if (role === 'guest') {
-          await send('JOIN_HELLO', { player });
+          await send('JOIN_HELLO', { player, pvpMode, lineup5v5Ids });
         }
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         handlersRef.current.onStatus?.('ERROR', status);

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Check,
+  Clock,
   Crosshair,
   HelpCircle,
   Layers,
@@ -23,17 +24,24 @@ import {
 } from 'lucide-react';
 import {
   advanceToNextPlayerRound,
+  advanceToPvpPlayerTurn,
+  applyRemoteRushAction,
+  applyRemoteRushSetupReady,
   buildCharacterDeckCards,
+  confirmLocalPvpSetupReady,
   confirmRushFormation,
+  createRushBreakPvpState,
   createRushBreakState,
   executeCharacterDeckCard,
+  performAiNightmareSwap,
   performRushSwapCard,
   resolveEnemyStep,
   selectPlayerActor,
   startEnemyRushTurn,
+  startPvpOpponentTurn,
   swapRushFormationSlots,
 } from '../engine/personaBattleEngine.js';
-import { DUEL_REWARD_AI_SHARDS } from '../engine/gachaEngine.js';
+import { DUEL_REWARD_AI_SHARDS, DUEL_REWARD_PVP_SHARDS } from '../engine/gachaEngine.js';
 import { recordPlayerMatchResult } from '../lib/supabase.js';
 import {
   isSoundMuted,
@@ -107,26 +115,47 @@ function getSideViewCoords(side, slot) {
 }
 
 export default function PersonaBattle({
+  mode = 'solo',
+  pvpRole = 'host',
+  roomCode = '',
+  opponentName = 'Lawan',
   playerCharIds = [],
+  opponentCharIds = [],
+  opponentSkins = {},
   ownedCharacterIds = [],
   aiDifficulty = 'normal',
   playerProfile = null,
+  opponentLeft = false,
+  onSendPvpEvent,
+  onRegisterPvpHandler,
   onOpenGuide,
   onMatchRecorded,
   onBackToMenu,
 }) {
+  const isPvp = mode === 'pvp';
   const effectiveOwnedIds =
     ownedCharacterIds.length > 0
       ? ownedCharacterIds
       : playerProfile?.ownedCharacters || [];
 
   const [battle, setBattle] = useState(() =>
-    createRushBreakState(
-      playerCharIds,
-      aiDifficulty,
-      playerProfile?.equippedSkins || {},
-      effectiveOwnedIds
-    )
+    isPvp
+      ? createRushBreakPvpState({
+          localIds: playerCharIds,
+          opponentIds: opponentCharIds,
+          localRole: pvpRole,
+          localName: playerProfile?.username || 'Kamu',
+          opponentName,
+          localSkins: playerProfile?.equippedSkins || {},
+          opponentSkins,
+          localOwnedIds: effectiveOwnedIds,
+        })
+      : createRushBreakState(
+          playerCharIds,
+          aiDifficulty,
+          playerProfile?.equippedSkins || {},
+          effectiveOwnedIds
+        )
   );
   const [setupSwapSlot, setSetupSwapSlot] = useState(null);
   const [selectedCardKind, setSelectedCardKind] = useState(null); // 'BASIC' | 'SKILL' | 'ULTIMATE'
@@ -137,11 +166,14 @@ export default function PersonaBattle({
   const [hitUid, setHitUid] = useState(null);
   const [projectile, setProjectile] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [turnSecondsLeft, setTurnSecondsLeft] = useState(45);
   const [ultimateCutIn, setUltimateCutIn] = useState(null);
   const [popupsByUnit, setPopupsByUnit] = useState({});
   const [bannerFlash, setBannerFlash] = useState('');
   const [actionFeed, setActionFeed] = useState(
-    'Setup Formasi 5v5 · Tap 2 unit di kiri untuk tukar Baris Depan & Belakang'
+    isPvp
+      ? `PvP Rush Break 5v5 vs ${opponentName} · Atur formasi lalu tekan Mulai Duel`
+      : 'Setup Formasi 5v5 · Tap 2 unit di kiri untuk tukar Baris Depan & Belakang'
   );
   const [turnTransition, setTurnTransition] = useState(null);
   const [isLogOpen, setIsLogOpen] = useState(false);
@@ -149,6 +181,7 @@ export default function PersonaBattle({
 
   const runTokenRef = useRef(0);
   const recordedMatchRef = useRef(false);
+  const pvpQueueRef = useRef(Promise.resolve());
   const battleRef = useRef(battle);
   battleRef.current = battle;
 
@@ -191,11 +224,11 @@ export default function PersonaBattle({
     recordPlayerMatchResult(playerProfile.id, {
       didWin,
       isDraw: battle.winner === 'draw',
-      mode: 'solo',
-      aiDifficulty: battle.aiDifficulty,
+      mode: isPvp ? 'pvp' : 'solo',
+      aiDifficulty: isPvp ? 'pvp' : battle.aiDifficulty,
       usedOgChar: true,
       ultimatesUsed: 0,
-      opponentName: `Rush Break (${battle.aiDifficulty})`,
+      opponentName: isPvp ? opponentName : `Rush Break (${battle.aiDifficulty})`,
       rounds: battle.round,
       playerTeamIds: battle.playerUnits.map((u) => u.id),
     }).then((updated) => {
@@ -207,6 +240,8 @@ export default function PersonaBattle({
     battle.aiDifficulty,
     battle.round,
     battle.playerUnits,
+    isPvp,
+    opponentName,
     playerProfile?.id,
     onMatchRecorded,
   ]);
@@ -342,6 +377,20 @@ export default function PersonaBattle({
       if (runTokenRef.current !== token) return;
 
       const stepRes = resolveEnemyStep(working, enemyUid);
+      if (stepRes.isUltimate && stepRes.actor && !stepRes.skipped) {
+        setUltimateCutIn({
+          character: stepRes.actor,
+          actorLabel:
+            working.aiDifficulty === 'nightmare' ? 'NIGHTMARE ULTIMATE' : 'ENEMY ULTIMATE',
+          key: `rb-ai-ult-${Date.now()}`,
+        });
+        playSfx('ultimate_cutin');
+        triggerHeavyHaptic();
+        await sleep(2200);
+        if (runTokenRef.current !== token) return;
+        setUltimateCutIn(null);
+      }
+
       if (stepRes.animMeta && !stepRes.skipped) {
         await playUnitAttackMotion(stepRes.animMeta, token, () => {
           working = stepRes.state;
@@ -357,6 +406,54 @@ export default function PersonaBattle({
         if (stepRes.actionFeed) setActionFeed(stepRes.actionFeed);
         spawnPopups(stepRes.events);
         setBattle(working);
+      }
+
+      // Nightmare AI: 1 MORE! -> Swap Card ke rekan AI ber-ATK tertinggi (+20% DMG)
+      if (
+        stepRes.triggeredBreak &&
+        working.aiDifficulty === 'nightmare' &&
+        working.phase !== 'FINISHED' &&
+        working.enemyOneMoreUid === enemyUid
+      ) {
+        await sleep(260);
+        if (runTokenRef.current !== token) return;
+        const swapRes = performAiNightmareSwap(working, enemyUid);
+        if (swapRes.ok) {
+          working = swapRes.state;
+          playSfx('card_pick');
+          triggerBanner(swapRes.actionFeed);
+          if (swapRes.actionFeed) setActionFeed(swapRes.actionFeed);
+          spawnPopups(swapRes.events);
+          setBattle(working);
+          await sleep(320);
+          if (runTokenRef.current !== token) return;
+
+          const followRes = resolveEnemyStep(working, swapRes.recipientUid, {
+            isOneMoreFollowUp: true,
+          });
+          if (followRes.isUltimate && followRes.actor && !followRes.skipped) {
+            setUltimateCutIn({
+              character: followRes.actor,
+              actorLabel: 'NIGHTMARE ULTIMATE',
+              key: `rb-ai-ult-f-${Date.now()}`,
+            });
+            playSfx('ultimate_cutin');
+            triggerHeavyHaptic();
+            await sleep(2200);
+            if (runTokenRef.current !== token) return;
+            setUltimateCutIn(null);
+          }
+          if (followRes.animMeta && !followRes.skipped) {
+            await playUnitAttackMotion(followRes.animMeta, token, () => {
+              working = followRes.state;
+              playSfx(followRes.sfx || 'attack_slash');
+              if (followRes.actionFeed) setActionFeed(followRes.actionFeed);
+              spawnPopups(followRes.events);
+              setBattle(working);
+            });
+            if (runTokenRef.current !== token) return;
+          }
+        }
       }
 
       await sleep(stepRes.skipped ? 220 : 250);
@@ -379,7 +476,7 @@ export default function PersonaBattle({
   };
 
   const handleSetupUnitTap = (slotIdx) => {
-    if (!isSetup || isBusy) return;
+    if (!isSetup || isBusy || (isPvp && battle.localSetupReady)) return;
     playSfx('tab_switch');
     if (setupSwapSlot === null) {
       setSetupSwapSlot(slotIdx);
@@ -396,8 +493,29 @@ export default function PersonaBattle({
 
   const handleConfirmSetup = () => {
     if (!isSetup) return;
+    if (isPvp && battle.localSetupReady) return;
     playSfx('card_drop');
     setSetupSwapSlot(null);
+    if (isPvp) {
+      const next = confirmLocalPvpSetupReady(battleRef.current);
+      setBattle(next);
+      onSendPvpEvent?.('rb_setup_ready', {
+        slotCharIds: next.playerUnits.map((u) => u.id),
+      });
+      if (next.phase === 'ACTIVE') {
+        setTurnSecondsLeft(45);
+        const myFirst = next.activeSide === 'player';
+        setActionFeed(
+          myFirst
+            ? `Ronde 1 dimulai (${next.playerAe}/${next.maxAe} AE) — Giliranmu dahulu!`
+            : `Ronde 1 dimulai — Menunggu giliran ${opponentName}`
+        );
+        triggerTurnTransition(myFirst ? 'GILIRAN KAMU' : 'GILIRAN LAWAN', myFirst ? 'player' : 'ai');
+      } else {
+        setActionFeed(`Formasi terkunci — menunggu ${opponentName} menekan Mulai Duel...`);
+      }
+      return;
+    }
     setBattle((prev) => confirmRushFormation(prev));
     setActionFeed('Ronde 1 dimulai (3/6 AE) — Bebas pilih unit & mainkan kartu');
     triggerTurnTransition('GILIRAN KAMU', 'player');
@@ -415,6 +533,7 @@ export default function PersonaBattle({
         setSwapMode(false);
         return;
       }
+      const senderUnit = battle.playerUnits.find((u) => u.uid === battle.oneMoreUid);
       const res = performRushSwapCard(battle, unit.uid);
       if (!res.ok) {
         triggerBanner(res.error);
@@ -427,6 +546,17 @@ export default function PersonaBattle({
       spawnPopups(res.events);
       triggerBanner(`SWAP → ${unit.name.split(' ')[0]} (+20% DMG/SHD)!`);
       setBattle(res.state);
+      if (isPvp) {
+        onSendPvpEvent?.('rb_play_action', {
+          actorId: senderUnit?.id || null,
+          actorUid: senderUnit?.uid || battle.oneMoreUid,
+          actionType: 'swap',
+          targetId: unit.id,
+          targetUid: unit.uid,
+          recipientUid: unit.uid,
+          aeAfter: res.state.playerAe,
+        });
+      }
       return;
     }
 
@@ -490,6 +620,22 @@ export default function PersonaBattle({
       return;
     }
 
+    if (isPvp) {
+      const targetUnitObj = res.resolvedTargetUid
+        ? battleRef.current.enemyUnits.find((u) => u.uid === res.resolvedTargetUid)
+        : null;
+      onSendPvpEvent?.('rb_play_action', {
+        actorId: activeActor.id,
+        actorUid: activeActor.uid,
+        actionType: card.kind.toLowerCase(),
+        targetId: targetUnitObj?.id || null,
+        targetUid: res.resolvedTargetUid || null,
+        aeAfter: res.state.playerAe,
+        triggeredBreak: res.triggeredBreak,
+      });
+      setTurnSecondsLeft(45);
+    }
+
     let latestState = res.state;
     await playUnitAttackMotion(res.animMeta, token, () => {
       playSfx(res.sfx || 'card_drop');
@@ -506,6 +652,17 @@ export default function PersonaBattle({
     if (res.allPlayerActed) {
       await sleep(320);
       if (runTokenRef.current !== token) return;
+      if (isPvp) {
+        const incrementRound = latestState.pvpRole === 'guest';
+        const nextOpp = startPvpOpponentTurn(latestState, incrementRound);
+        setBattle(nextOpp);
+        setTurnSecondsLeft(45);
+        setActionFeed(`Semua unit selesai — Giliran ${opponentName}`);
+        triggerTurnTransition('GILIRAN LAWAN', 'ai');
+        onSendPvpEvent?.('rb_end_turn', { incrementRound });
+        setIsBusy(false);
+        return;
+      }
       await runEnemyTurnSequence(latestState, token);
       return;
     }
@@ -558,14 +715,162 @@ export default function PersonaBattle({
     executeCardPlay(selectedCard, enemy.uid);
   };
 
-  const handleEndTurn = async () => {
-    if (!isPlayerTurn || isBusy) return;
+  const handleEndTurn = async (autoTimeout = false) => {
+    const curr = battleRef.current;
+    if (curr.phase !== 'ACTIVE' || curr.activeSide !== 'player') return;
+    if (!autoTimeout && isBusy) return;
     playSfx('tab_switch');
     setSelectedCardKind(null);
     setSwapMode(false);
+    if (isPvp) {
+      const incrementRound = curr.pvpRole === 'guest';
+      const nextOpp = startPvpOpponentTurn(curr, incrementRound);
+      setBattle(nextOpp);
+      setTurnSecondsLeft(45);
+      setActionFeed(
+        autoTimeout
+          ? `Waktu habis (45d) — Giliran beralih ke ${opponentName}`
+          : `Giliran berakhir — menunggu aksi ${opponentName}`
+      );
+      triggerTurnTransition('GILIRAN LAWAN', 'ai');
+      onSendPvpEvent?.('rb_end_turn', { incrementRound });
+      return;
+    }
     const token = ++runTokenRef.current;
-    await runEnemyTurnSequence(battleRef.current, token);
+    await runEnemyTurnSequence(curr, token);
   };
+
+  // Sinkronisasi PvP Realtime: rb_setup_ready, rb_play_action, rb_end_turn
+  useEffect(() => {
+    if (!isPvp || !onRegisterPvpHandler) return undefined;
+    const handler = (msg) => {
+      const { type, payload } = msg || {};
+      if (!type) return;
+
+      if (type === 'rb_setup_ready') {
+        const next = applyRemoteRushSetupReady(battleRef.current, payload?.slotCharIds);
+        setBattle(next);
+        if (next.phase === 'ACTIVE') {
+          setTurnSecondsLeft(45);
+          const myFirst = next.activeSide === 'player';
+          setActionFeed(
+            myFirst
+              ? `Ronde 1 dimulai (${next.playerAe}/${next.maxAe} AE) — Giliranmu dahulu!`
+              : `Ronde 1 dimulai — Menunggu giliran ${opponentName}`
+          );
+          triggerTurnTransition(myFirst ? 'GILIRAN KAMU' : 'GILIRAN LAWAN', myFirst ? 'player' : 'ai');
+        } else {
+          setActionFeed(`${opponentName} siap! Tekan Mulai Duel untuk masuk Ronde 1.`);
+        }
+        return;
+      }
+
+      if (type === 'rb_play_action' || type === 'rb_end_turn') {
+        pvpQueueRef.current = pvpQueueRef.current.then(async () => {
+          const token = runTokenRef.current;
+          if (type === 'rb_play_action') {
+            const preRes = applyRemoteRushAction(battleRef.current, payload);
+            if (!preRes.ok) return;
+
+            if (preRes.isUltimate && preRes.actor) {
+              setUltimateCutIn({
+                character: preRes.actor,
+                actorLabel: `${opponentName.toUpperCase()} ULTIMATE`,
+                key: `rb-pvp-ult-${Date.now()}`,
+              });
+              playSfx('ultimate_cutin');
+              triggerHeavyHaptic();
+              await sleep(2200);
+              if (runTokenRef.current !== token) return;
+              setUltimateCutIn(null);
+            }
+
+            if (preRes.isSwap || !preRes.animMeta) {
+              playSfx(preRes.sfx || 'card_pick');
+              if (preRes.actionFeed) setActionFeed(preRes.actionFeed);
+              spawnPopups(preRes.events);
+              triggerBanner(preRes.actionFeed);
+              setBattle(preRes.state);
+              setTurnSecondsLeft(45);
+            } else {
+              setIsBusy(true);
+              await playUnitAttackMotion(preRes.animMeta, token, () => {
+                playSfx(preRes.sfx || 'attack_slash');
+                if (preRes.actionFeed) setActionFeed(preRes.actionFeed);
+                if (preRes.triggeredBreak) {
+                  triggerBanner(`${opponentName} memicu BREAK!! 1 MORE!`);
+                  triggerHeavyHaptic();
+                }
+                spawnPopups(preRes.events);
+                setBattle(preRes.state);
+              });
+              if (runTokenRef.current !== token) return;
+              setIsBusy(false);
+              setTurnSecondsLeft(45);
+            }
+          } else if (type === 'rb_end_turn') {
+            const nextPlayerState = advanceToPvpPlayerTurn(battleRef.current, payload);
+            playSfx('card_pick');
+            setBattle(nextPlayerState);
+            setTurnSecondsLeft(45);
+            setActionFeed(
+              payload?.incrementRound
+                ? `Ronde ${nextPlayerState.round} (+2 AE → ${nextPlayerState.playerAe}/${nextPlayerState.maxAe} AE) · Giliranmu!`
+                : `Giliranmu dimulai (${nextPlayerState.playerAe}/${nextPlayerState.maxAe} AE)!`
+            );
+            triggerTurnTransition('GILIRAN KAMU', 'player');
+          }
+        });
+      }
+    };
+
+    onRegisterPvpHandler(handler);
+    return () => {
+      onRegisterPvpHandler(null);
+    };
+  }, [isPvp, opponentName, onRegisterPvpHandler]);
+
+  // Turn Timer 45 detik di mode PvP (auto End Turn jika habis pada giliran pemain)
+  useEffect(() => {
+    if (!isPvp || battle.phase !== 'ACTIVE') return undefined;
+    const timer = window.setInterval(() => {
+      setTurnSecondsLeft((prev) => {
+        if (prev <= 1) {
+          if (battleRef.current.activeSide === 'player' && !isBusy) {
+            handleEndTurn(true);
+          }
+          return 45;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isPvp, battle.phase, battle.activeSide, isBusy]);
+
+  // Tangani disconnect lawan di PvP -> layar kemenangan bersih
+  useEffect(() => {
+    if (!isPvp || !opponentLeft) return;
+    setUltimateCutIn(null);
+    setIsBusy(false);
+    setBattle((prev) => {
+      if (prev.phase === 'FINISHED') return prev;
+      return {
+        ...prev,
+        phase: 'FINISHED',
+        winner: 'player',
+        victoryReason: 'disconnect',
+        logs: [
+          ...prev.logs,
+          {
+            id: `disc-${Date.now()}`,
+            round: prev.round,
+            tone: 'system',
+            text: `${opponentName} terputus dari arena — Kemenangan PvP diberikan!`,
+          },
+        ],
+      };
+    });
+  }, [isPvp, opponentLeft, opponentName]);
 
   const handleRestart = () => {
     runTokenRef.current += 1;
@@ -727,7 +1032,7 @@ export default function PersonaBattle({
         )}
 
         {/* Top Strip */}
-        {!isPlayer ? (
+        {!isPlayer || unit.maxBreakPips > 0 ? (
           <div className="flex shrink-0 items-center justify-between gap-1">
             {unit.isBroken && unit.alive ? (
               <span className="w-full rounded-[2px] bg-[#C8A97E] px-1 py-0 text-center font-display text-[9px] font-bold text-[#111317]">
@@ -741,14 +1046,20 @@ export default function PersonaBattle({
                       key={`brk-${unit.uid}-${idx}`}
                       className={`h-2 w-1.5 rounded-[1px] border sm:h-2.5 sm:w-2 [@media(max-height:520px)]:h-1.5 [@media(max-height:520px)]:w-1 ${
                         idx < unit.breakPips
-                          ? 'border-white/80 bg-[#ECEEF2]'
+                          ? unit.breakPips <= 2
+                            ? 'border-[#E05252] bg-[#E05252]'
+                            : 'border-white/80 bg-[#ECEEF2]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] opacity-45'
                       }`}
                     />
                   ))}
                 </div>
-                <span className="inline-flex items-center gap-0.5 font-display text-[10.5px] font-bold tabular-nums text-[var(--text-primary)] [@media(max-height:520px)]:text-[8.5px]">
-                  <Shield className="h-2.5 w-2.5 text-[#ECEEF2]" />
+                <span
+                  className={`inline-flex items-center gap-0.5 font-display text-[10.5px] font-bold tabular-nums [@media(max-height:520px)]:text-[8.5px] ${
+                    unit.breakPips <= 2 ? 'text-[#E05252]' : 'text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Shield className="h-2.5 w-2.5" />
                   {unit.breakPips}
                 </span>
               </>
@@ -882,6 +1193,16 @@ export default function PersonaBattle({
           <span className="rounded-[2px] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-bold tabular-nums">
             R{battle.round}
           </span>
+          {battle.aiDifficulty === 'nightmare' && (
+            <span className="rounded-[2px] border border-[#C76D6D]/60 bg-[#991B1B] px-2 py-0.5 font-display text-[10px] font-bold tracking-wider text-white">
+              NIGHTMARE
+            </span>
+          )}
+          {isPvp && (
+            <span className="hidden rounded-[2px] border border-[#0184FF]/40 bg-[#0184FF]/15 px-2 py-0.5 text-[10px] font-bold text-[#0184FF] sm:inline-flex">
+              PvP · {roomCode || 'LIVE'}
+            </span>
+          )}
           <span
             className={`inline-flex items-center gap-1.5 rounded-[2px] px-2.5 py-0.5 font-display text-[10.5px] font-bold tracking-wide ${
               isSetup
@@ -892,8 +1213,28 @@ export default function PersonaBattle({
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${isSetup ? 'bg-[#111317]' : 'bg-white'}`} />
-            {isSetup ? 'SETUP 5v5' : isPlayerTurn ? 'GILIRAN KAMU' : 'GILIRAN MUSUH'}
+            {isSetup
+              ? isPvp && battle.localSetupReady
+                ? 'MENUNGGU LAWAN'
+                : 'SETUP 5v5'
+              : isPlayerTurn
+                ? 'GILIRAN KAMU'
+                : isPvp
+                  ? `GILIRAN ${opponentName.toUpperCase()}`
+                  : 'GILIRAN MUSUH'}
           </span>
+          {isPvp && battle.phase === 'ACTIVE' && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-[2px] px-2 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                turnSecondsLeft <= 10
+                  ? 'bg-[#991B1B] text-white'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+              }`}
+            >
+              <Clock className="h-3 w-3" />
+              {turnSecondsLeft}s
+            </span>
+          )}
         </div>
 
         {/* Tab Menonjol RUSH BREAK */}
@@ -1326,26 +1667,33 @@ export default function PersonaBattle({
           {isSetup ? (
             <button
               type="button"
+              disabled={isPvp && battle.localSetupReady}
               onClick={handleConfirmSetup}
-              className="flex h-[54px] -skew-x-6 cursor-pointer items-center justify-center rounded-[2px] bg-[#0184FF] px-4 font-display text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-[0.97] sm:h-[62px] [@media(max-height:520px)]:h-[44px]"
+              className="flex h-[54px] -skew-x-6 cursor-pointer items-center justify-center rounded-[2px] bg-[#0184FF] px-4 font-display text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55 sm:h-[62px] [@media(max-height:520px)]:h-[44px]"
             >
               <span className="inline-flex skew-x-6 items-center gap-1.5">
                 <Play className="h-3.5 w-3.5" />
-                MULAI DUEL
+                {isPvp && battle.localSetupReady ? 'MENUNGGU...' : 'MULAI DUEL'}
               </span>
             </button>
           ) : (
             <button
               type="button"
               disabled={!isPlayerTurn || isBusy}
-              onClick={handleEndTurn}
+              onClick={() => handleEndTurn(false)}
               className="flex h-[54px] -skew-x-6 cursor-pointer flex-col items-center justify-center rounded-[2px] bg-[var(--cta-bg)] px-3.5 text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 sm:h-[62px] sm:px-5 [@media(max-height:520px)]:h-[44px] [@media(max-height:520px)]:px-3"
             >
               <span className="skew-x-6 font-display text-[12.5px] font-bold tracking-wide sm:text-[13.5px] [@media(max-height:520px)]:text-[11px]">
                 END TURN
               </span>
               <span className="skew-x-6 text-[9px] opacity-75">
-                {isPlayerTurn ? 'Akhiri giliran' : 'Musuh beraksi'}
+                {isPlayerTurn
+                  ? isPvp
+                    ? `Akhiri (${turnSecondsLeft}s)`
+                    : 'Akhiri giliran'
+                  : isPvp
+                    ? `${opponentName} beraksi`
+                    : 'Musuh beraksi'}
               </span>
             </button>
           )}
@@ -1415,25 +1763,33 @@ export default function PersonaBattle({
                 )}
               </div>
               <h2 className="font-display text-[22px] font-bold">
-                {battle.winner === 'player' ? 'Victory · Rush Break!' : 'Defeat · Party Wiped'}
+                {battle.victoryReason === 'disconnect'
+                  ? 'Lawan Terputus · Victory!'
+                  : battle.winner === 'player'
+                    ? 'Victory · Rush Break!'
+                    : 'Defeat · Party Wiped'}
               </h2>
               <p className="mt-1.5 text-[13px] tabular-nums text-[var(--text-secondary)]">
-                Selesai pada Ronde {battle.round}.
+                {battle.victoryReason === 'disconnect'
+                  ? `${opponentName} meninggalkan arena pada Ronde ${battle.round}.`
+                  : `Selesai pada Ronde ${battle.round}.`}
                 {battle.winner === 'player' && (
                   <span className="mt-1 block font-bold text-[#C8A97E]">
-                    +{DUEL_REWARD_AI_SHARDS} Astral Shard
+                    +{isPvp ? DUEL_REWARD_PVP_SHARDS : DUEL_REWARD_AI_SHARDS} Astral Shard
                   </span>
                 )}
               </p>
               <div className="mt-5 flex justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleRestart}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#0184FF] px-4 py-2 font-display text-[13px] font-bold text-white"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Main Lagi
-                </button>
+                {!isPvp && (
+                  <button
+                    type="button"
+                    onClick={handleRestart}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#0184FF] px-4 py-2 font-display text-[13px] font-bold text-white"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Main Lagi
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onBackToMenu}

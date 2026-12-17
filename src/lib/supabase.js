@@ -54,7 +54,77 @@ export const supabase = createClient(
 
 const SESSION_STORAGE_KEY = 'astral_division_player_v1';
 const PROGRESSION_KEY_PREFIX = 'astral_division_progression_v1_2_';
+const LEGACY_PROGRESSION_KEY_PREFIXES = [
+  'astral_division_progression_v1_',
+  'astral_division_progression_',
+];
 const SUMMON_HISTORY_KEY_PREFIX = 'astral_division_summon_history_v1_';
+
+// Menandai ID akun yang sudah terverifikasi dimuat dari Supabase (atau offline non-Supabase)
+const verifiedLoadedAccountIds = new Set();
+
+export function markAccountAsLoaded(playerId) {
+  if (playerId) verifiedLoadedAccountIds.add(String(playerId));
+}
+
+export function clearAccountLoadedFlag(playerId) {
+  if (playerId) {
+    verifiedLoadedAccountIds.delete(String(playerId));
+  } else {
+    verifiedLoadedAccountIds.clear();
+  }
+}
+
+export function isAccountMarkedLoaded(playerId) {
+  if (!playerId) return false;
+  if (!isSupabaseConfigured) return true;
+  return verifiedLoadedAccountIds.has(String(playerId));
+}
+
+function hasMeaningfulProgression(prog) {
+  if (!prog || typeof prog !== 'object') return false;
+  const owned = Array.isArray(prog.ownedCharacters)
+    ? prog.ownedCharacters
+    : Array.isArray(prog.owned_characters)
+      ? prog.owned_characters
+      : [];
+  const skins = Array.isArray(prog.ownedSkins)
+    ? prog.ownedSkins
+    : Array.isArray(prog.owned_skins)
+      ? prog.owned_skins
+      : [];
+  const equipped = prog.equippedSkins || prog.equipped_skins || {};
+  const summonHist = Array.isArray(prog.summonHistory)
+    ? prog.summonHistory
+    : Array.isArray(prog.summon_history)
+      ? prog.summon_history
+      : [];
+  const matchHist = Array.isArray(prog.matchHistory)
+    ? prog.matchHistory
+    : Array.isArray(prog.match_history)
+      ? prog.match_history
+      : [];
+  const shards = Number(prog.astralShards ?? prog.astral_shards ?? 0) || 0;
+  const prisms = Number(prog.astralPrisms ?? prog.astral_prisms ?? 0) || 0;
+  const f2p = Number(prog.f2pTickets ?? prog.f2p_tickets ?? prog.tickets ?? 0) || 0;
+  const paid = Number(prog.paidTickets ?? prog.paid_tickets ?? 0) || 0;
+  const pity = Number(prog.pityCounter ?? prog.pity_counter ?? 0) || 0;
+  const stdPity = Number(prog.standardPityCounter ?? prog.standard_pity_counter ?? 0) || 0;
+
+  return (
+    owned.length > 4 ||
+    skins.length > 0 ||
+    Object.keys(equipped).length > 0 ||
+    summonHist.length > 0 ||
+    matchHist.length > 0 ||
+    shards > 0 ||
+    prisms > 0 ||
+    f2p > 0 ||
+    paid > 0 ||
+    pity > 0 ||
+    stdPity > 0
+  );
+}
 
 const BASE_SELECT_COLUMNS = 'id, username, wins, losses';
 const V12_SELECT_COLUMNS =
@@ -72,17 +142,33 @@ function isMissingColumnError(err) {
   );
 }
 
+function getRawLocalProgression(playerId) {
+  if (typeof window === 'undefined' || !playerId) return null;
+  const candidateKeys = [
+    `${PROGRESSION_KEY_PREFIX}${playerId}`,
+    ...LEGACY_PROGRESSION_KEY_PREFIXES.map((p) => `${p}${playerId}`),
+  ];
+  for (const key of candidateKeys) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return normalizeProgression({
+            ...createDefaultProgression(),
+            ...parsed,
+          });
+        }
+      }
+    } catch {
+      // Abaikan parse error pada key kandidat dan lanjut ke key berikutnya
+    }
+  }
+  return null;
+}
+
 function getLocalProgression(playerId) {
-  if (typeof window === 'undefined' || !playerId) {
-    return createDefaultProgression();
-  }
-  try {
-    const raw = window.localStorage.getItem(`${PROGRESSION_KEY_PREFIX}${playerId}`);
-    if (!raw) return createDefaultProgression();
-    return normalizeProgression(JSON.parse(raw));
-  } catch {
-    return createDefaultProgression();
-  }
+  return getRawLocalProgression(playerId) || createDefaultProgression();
 }
 
 function saveLocalProgression(playerId, progression) {
@@ -223,12 +309,12 @@ function buildPlayerObject(row, fallbackProgression = null) {
     return null;
   }
   const defaultState = createDefaultProgression();
-  const localProg = getLocalProgression(row.id);
+  const localProg = getRawLocalProgression(row.id) || {};
   const sessionPlayer = getStoredPlayerSession();
   const sessionFallback =
     sessionPlayer?.id === row.id ? normalizeProgression(sessionPlayer) : null;
 
-  // Safe merge per field: Default -> LocalStorage -> Session -> Remote DB fields yang valid (non-null)
+  // Safe merge per field: Default -> LocalStorage (jika ada) -> Session -> Remote DB fields yang valid (non-null)
   const mergedBase = {
     ...defaultState,
     ...localProg,
@@ -304,6 +390,7 @@ export function savePlayerSession(player) {
 
 export function clearPlayerSession() {
   if (typeof window === 'undefined') return;
+  clearAccountLoadedFlag();
   window.localStorage.removeItem(SESSION_STORAGE_KEY);
 }
 
@@ -386,6 +473,7 @@ export async function registerPlayer(username, password) {
   }
 
   const built = buildPlayerObject(data, defaultProg);
+  markAccountAsLoaded(built?.id);
   const saved = savePlayerSession(built);
   return { ok: true, player: saved };
 }
@@ -419,6 +507,7 @@ export async function loginPlayer(username, password) {
   }
 
   const built = buildPlayerObject(data);
+  markAccountAsLoaded(built?.id);
   const saved = savePlayerSession(built);
   return { ok: true, player: saved };
 }
@@ -451,6 +540,7 @@ export async function fetchPlayerProfile(playerId) {
   }
   const built = buildPlayerObject(data);
   if (!built) return null;
+  markAccountAsLoaded(built.id);
   return savePlayerSession(built);
 }
 
@@ -580,7 +670,8 @@ export async function savePlayerProgression(playerOrId, nextProgression) {
   }
 
   const currentSession = getStoredPlayerSession();
-  const storedLocal = getLocalProgression(playerId);
+  const rawStoredLocal = getRawLocalProgression(playerId);
+  const storedLocal = rawStoredLocal || {};
   const basePlayer =
     typeof playerOrId === 'object' && playerOrId
       ? playerOrId
@@ -593,6 +684,13 @@ export async function savePlayerProgression(playerOrId, nextProgression) {
     return null;
   }
 
+  if (isSupabaseConfigured && !isAccountMarkedLoaded(playerId)) {
+    console.error('[Supabase] Guard savePlayerProgression: akun belum selesai di-load/verifikasi dari Supabase — membatalkan penimpaan data.', {
+      playerId,
+    });
+    return null;
+  }
+
   // CRITICAL: Gabungkan state existing (Default -> Local -> BasePlayer -> Patch baru) agar update parsial tidak menimpa saldo/karakter/skin menjadi 0!
   const normProg = normalizeProgression({
     ...createDefaultProgression(),
@@ -600,6 +698,20 @@ export async function savePlayerProgression(playerOrId, nextProgression) {
     ...basePlayer,
     ...(nextProgression && typeof nextProgression === 'object' ? nextProgression : {}),
   });
+
+  // Guard anti-reset: tolak menimpa progres yang sudah ada dengan state default kosong
+  const hadPriorProgress =
+    hasMeaningfulProgression(rawStoredLocal) ||
+    hasMeaningfulProgression(currentSession) ||
+    hasMeaningfulProgression(basePlayer);
+  if (hadPriorProgress && !hasMeaningfulProgression(normProg)) {
+    console.error('[Supabase] Guard savePlayerProgression: terdeteksi state kosong default saat akun sebelumnya sudah memiliki progres — penimpaan dibatalkan.', {
+      playerId,
+      normProg,
+    });
+    return null;
+  }
+
   saveLocalProgression(playerId, normProg);
 
   const localUpdated = savePlayerSession({
@@ -763,11 +875,21 @@ export async function recordPlayerMatchResult(playerId, matchMeta) {
     }
   }
 
+  if (isSupabaseConfigured && !currentRow && !isAccountMarkedLoaded(playerId)) {
+    console.error('[Supabase] recordPlayerMatchResult: gagal membaca row pemain dari Supabase dan akun belum terhidrasi — write dibatalkan demi keamanan progres.');
+    return null;
+  }
+
   const basePlayer = currentRow
     ? buildPlayerObject(currentRow)
     : session?.id === playerId
       ? session
-      : { id: playerId, username: 'Operative', wins: 0, losses: 0, ...getLocalProgression(playerId) };
+      : null;
+
+  if (!basePlayer) {
+    console.error('[Supabase] recordPlayerMatchResult dibatalkan: profil pemain belum tersedia.');
+    return null;
+  }
 
   const nextWins =
     Number(basePlayer.wins || 0) + (!normalizedMeta.isDraw && normalizedMeta.didWin ? 1 : 0);
@@ -856,6 +978,15 @@ function quoteFilterValue(val) {
   return `"${String(val || '').replace(/"/g, '\\"')}"`;
 }
 
+function extractSafeUsername(input) {
+  if (typeof input === 'string') return input.trim();
+  if (input && typeof input === 'object') {
+    const raw = input.username ?? input.name ?? input.display_name ?? '';
+    return String(raw || '').trim();
+  }
+  return '';
+}
+
 /**
  * Cari pemain berdasarkan username (mengecualikan diri sendiri).
  */
@@ -864,7 +995,7 @@ export async function searchPlayersByUsername(query, currentUsername) {
     return { ok: false, players: [], error: supabaseConfigError };
   }
   const cleanQuery = String(query || '').trim();
-  const cleanSelf = String(currentUsername || '').trim();
+  const cleanSelf = extractSafeUsername(currentUsername);
   if (!cleanQuery) {
     return { ok: true, players: [] };
   }
@@ -882,12 +1013,20 @@ export async function searchPlayersByUsername(query, currentUsername) {
 
   const { data, error } = await q;
   if (error) {
+    console.error('[Friends] searchPlayersByUsername error:', error);
     return { ok: false, players: [], error: formatFriendError(error) };
   }
 
-  const filtered = (data || []).filter(
-    (row) => row.username.toLowerCase() !== cleanSelf.toLowerCase()
-  );
+  const filtered = (data || [])
+    .map((row) => ({
+      ...row,
+      username: extractSafeUsername(row),
+    }))
+    .filter(
+      (row) =>
+        Boolean(row.username) &&
+        row.username.toLowerCase() !== cleanSelf.toLowerCase()
+    );
   return { ok: true, players: filtered };
 }
 
@@ -898,10 +1037,22 @@ export async function sendFriendRequest(requesterUsername, addresseeUsername) {
   if (!isSupabaseConfigured) {
     return { ok: false, error: supabaseConfigError };
   }
-  const reqUser = String(requesterUsername || '').trim();
-  const addUser = String(addresseeUsername || '').trim();
+  const reqUser = extractSafeUsername(requesterUsername);
+  const addUser = extractSafeUsername(addresseeUsername);
   if (!reqUser || !addUser) {
-    return { ok: false, error: 'Username pengirim atau penerima tidak valid.' };
+    console.warn('[Friends] sendFriendRequest validasi username gagal:', {
+      missingRequester: !reqUser,
+      missingAddressee: !addUser,
+      requesterInput: requesterUsername,
+      addresseeInput: addresseeUsername,
+    });
+    if (!reqUser && !addUser) {
+      return { ok: false, error: 'Username pengirim dan penerima tidak valid atau kosong.' };
+    }
+    if (!reqUser) {
+      return { ok: false, error: 'Username pengirim (akunmu) kosong atau belum dimuat.' };
+    }
+    return { ok: false, error: 'Username penerima tidak valid atau kosong.' };
   }
   if (reqUser.toLowerCase() === addUser.toLowerCase()) {
     return { ok: false, error: 'Tidak dapat menambahkan diri sendiri.' };
@@ -1166,7 +1317,12 @@ export function subscribeToDuelInvites(username, onInvite) {
 /**
  * Kirim undangan Tantang PvP langsung ke channel Realtime teman.
  */
-export async function sendDuelInvite(fromUsername, toUsername, roomCode) {
+export async function sendDuelInvite(
+  fromUsername,
+  toUsername,
+  roomCode,
+  mode = 'card_duel'
+) {
   if (!isSupabaseConfigured || !fromUsername || !toUsername || !roomCode) {
     return { ok: false };
   }
@@ -1198,6 +1354,7 @@ export async function sendDuelInvite(fromUsername, toUsername, roomCode) {
         fromUsername,
         toUsername,
         roomCode,
+        mode,
         sentAt: Date.now(),
       },
     });

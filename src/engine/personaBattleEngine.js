@@ -210,18 +210,45 @@ export function getEnemyMaxBreakPips(char) {
   return 4;
 }
 
-export function createRushUnit(char, side, slotIdx, equippedSkins = {}, aiDifficulty = 'normal') {
-  const visuals =
-    side === 'player'
-      ? resolveCharacterVisuals(char, equippedSkins)
-      : resolveCharacterVisuals(char, {});
-  const mult = side === 'ai' && aiDifficulty === 'hard' ? 1.15 : 1;
-  const maxHp = Math.round(char.maxHp * mult);
-  const atk = Math.round(char.baseAtk * mult);
-  const maxBreakPips = side === 'ai' ? getEnemyMaxBreakPips(char) : 0;
+export function createRushUnit(
+  char,
+  side,
+  slotIdx,
+  equippedSkins = {},
+  aiDifficulty = 'normal',
+  options = {}
+) {
+  const visuals = resolveCharacterVisuals(char, equippedSkins);
+  const hpMult =
+    side === 'ai'
+      ? aiDifficulty === 'nightmare'
+        ? 1.65
+        : aiDifficulty === 'hard'
+          ? 1.15
+          : 1
+      : 1;
+  const atkMult =
+    side === 'ai'
+      ? aiDifficulty === 'nightmare'
+        ? 1.45
+        : aiDifficulty === 'hard'
+          ? 1.15
+          : 1
+      : 1;
+  const maxHp = Math.round(char.maxHp * hpMult);
+  const atk = Math.round(char.baseAtk * atkMult);
+  const basePips = getEnemyMaxBreakPips(char);
+  const enableBreakForUnit =
+    side === 'ai' ||
+    Boolean(options.enablePlayerBreak) ||
+    aiDifficulty === 'nightmare';
+  const breakBonus =
+    side === 'ai' && aiDifficulty === 'nightmare' ? (slotIdx < 2 ? 2 : 1) : 0;
+  const maxBreakPips = enableBreakForUnit ? basePips + breakBonus : 0;
+  const uidPrefix = options.uidPrefix || side;
 
   return {
-    uid: `${side}-${char.id}-${slotIdx}`,
+    uid: `${uidPrefix}-${char.id}-${slotIdx}`,
     id: char.id,
     side,
     slot: slotIdx,
@@ -506,6 +533,8 @@ export function createRushBreakState(
     createRushUnit(c, 'ai', idx, {}, aiDifficulty)
   );
 
+  const startEnemyAe = aiDifficulty === 'nightmare' ? 4 : RUSH_START_AE;
+
   return {
     mode: 'rush_break',
     aiDifficulty,
@@ -514,9 +543,11 @@ export function createRushBreakState(
     phase: 'SETUP', // 'SETUP' | 'ACTIVE' | 'FINISHED'
     winner: null,
     playerAe: RUSH_START_AE,
+    enemyAe: startEnemyAe,
     maxAe: RUSH_MAX_AE,
     selectedActorUid: playerUnits[0]?.uid || null,
     oneMoreUid: null,
+    enemyOneMoreUid: null,
     playerUnits,
     enemyUnits,
     enemyHitsInRound: {},
@@ -525,7 +556,10 @@ export function createRushBreakState(
         id: nextUid('log'),
         round: 1,
         tone: 'system',
-        text: 'Fase Setup 5v5: atur formasi 2 Depan & 3 Belakang lalu tekan Mulai Duel.',
+        text:
+          aiDifficulty === 'nightmare'
+            ? 'NIGHTMARE MODE: Musuh diperkuat (+65% HP, +45% ATK, +Break, 4 AE awal). Atur formasi lalu tekan Mulai Duel!'
+            : 'Fase Setup 5v5: atur formasi 2 Depan & 3 Belakang lalu tekan Mulai Duel.',
       },
     ],
   };
@@ -545,13 +579,25 @@ export function swapRushFormationSlots(state, indexA, indexB) {
   const next = cloneState(state);
   const unitA = next.playerUnits[indexA];
   const unitB = next.playerUnits[indexB];
+  const prefixA = unitA.uid.startsWith('host-')
+    ? 'host'
+    : unitA.uid.startsWith('guest-')
+      ? 'guest'
+      : unitA.side || 'player';
+  const prefixB = unitB.uid.startsWith('host-')
+    ? 'host'
+    : unitB.uid.startsWith('guest-')
+      ? 'guest'
+      : unitB.side || 'player';
   next.playerUnits[indexA] = {
     ...unitB,
+    uid: `${prefixB}-${unitB.id}-${indexA}`,
     slot: indexA,
     line: indexA < 2 ? 'front' : 'back',
   };
   next.playerUnits[indexB] = {
     ...unitA,
+    uid: `${prefixA}-${unitA.id}-${indexB}`,
     slot: indexB,
     line: indexB < 2 ? 'front' : 'back',
   };
@@ -584,14 +630,23 @@ export function selectPlayerActor(state, unitUid) {
   return next;
 }
 
-function resolveEnemyBreakHit(state, actorUnit, target, breakAmount, events) {
-  if (!target.alive || target.isBroken || breakAmount <= 0) return false;
+function resolveBreakHit(
+  state,
+  actorUnit,
+  target,
+  breakAmount,
+  events,
+  oneMoreField = 'oneMoreUid'
+) {
+  if (!target.alive || target.isBroken || target.maxBreakPips <= 0 || breakAmount <= 0) {
+    return false;
+  }
   target.breakPips = Math.max(0, target.breakPips - breakAmount);
   if (target.breakPips === 0) {
     target.isBroken = true;
     target.stunned = true;
     target.shield = 0;
-    state.oneMoreUid = actorUnit.uid;
+    state[oneMoreField] = actorUnit.uid;
     events.push({ uid: target.uid, type: 'weak', label: 'BREAK! · 1 MORE!' });
     pushLog(
       state,
@@ -604,21 +659,18 @@ function resolveEnemyBreakHit(state, actorUnit, target, breakAmount, events) {
   return false;
 }
 
-/**
- * Jalankan kartu Basic / Skill / Ultimate milik unit yang dipilih (`selectedActorUid`).
- */
-export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyUid = null) {
-  if (!state || state.phase !== 'ACTIVE' || state.activeSide !== 'player') {
-    return { ok: false, error: 'Bukan giliran tim pemain.' };
-  }
-
-  const next = cloneState(state);
-  const actor = next.playerUnits.find((u) => u.uid === (actorUid || next.selectedActorUid));
-  if (!actor || !actor.alive) {
-    return { ok: false, error: 'Unit penyerang tidak valid.' };
-  }
-
-  const isOneMoreTurn = next.oneMoreUid === actor.uid;
+function resolveSideCardExecution(
+  next,
+  actor,
+  alliedUnits,
+  enemyUnits,
+  aeField,
+  oneMoreField,
+  attackerSideLabel,
+  cardKind,
+  targetEnemyUid = null
+) {
+  const isOneMoreTurn = next[oneMoreField] === actor.uid;
   if (actor.hasActed && !isOneMoreTurn) {
     return { ok: false, error: `${actor.name.split(' ')[0]} sudah beraksi ronde ini.` };
   }
@@ -633,39 +685,47 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
     return { ok: false, error: 'Ultimate Gauge belum 100%.' };
   }
 
-  if (card.cost > 0 && next.playerAe < card.cost) {
+  const currentAe = next[aeField] ?? 0;
+  if (card.cost > 0 && currentAe < card.cost) {
     return { ok: false, error: `AE tidak cukup (butuh ${card.cost} AE).` };
   }
 
-  const aliveAllies = next.playerUnits.filter((u) => u.alive);
-  const aliveEnemies = next.enemyUnits.filter((u) => u.alive);
+  const aliveAllies = alliedUnits.filter((u) => u.alive);
+  const aliveEnemies = enemyUnits.filter((u) => u.alive);
   if (aliveEnemies.length === 0) {
     return { ok: false, error: 'Semua musuh sudah tumbang.' };
   }
 
-  // Bayar atau tambah AE
-  next.playerAe = clamp(next.playerAe - card.cost + (card.aeGain || 0), 0, next.maxAe);
+  next[aeField] = clamp(currentAe - card.cost + (card.aeGain || 0), 0, next.maxAe);
 
   const buffMult = 1 + (actor.swapBuffPct || 0) / 100;
+  const debuffFactor = actor.atkDebuffTurns > 0 ? 0.85 : 1;
+  if (actor.atkDebuffTurns > 0 && card.category !== 'heal' && card.category !== 'shield') {
+    actor.atkDebuffTurns -= 1;
+  }
+  const atkEffMult = buffMult * debuffFactor;
   const actorShort = actor.name.split(' ')[0];
+  const actorPrefix = attackerSideLabel === 'ai' ? `Enemy ${actorShort}` : actorShort;
   const events = [];
   const targetUids = [];
   let triggeredBreak = false;
   let sfx = 'attack_slash';
   let actionFeed = '';
+  let resolvedTargetUid = targetEnemyUid || null;
 
   if (card.kind === 'BASIC') {
     const target = aliveEnemies.find((u) => u.uid === targetEnemyUid) || aliveEnemies[0];
+    resolvedTargetUid = target.uid;
     targetUids.push(target.uid);
     const wasBroken = target.isBroken;
     const { hpDamage, shieldBlocked } = applyDamageToUnit(
       target,
-      actor.atk * card.atkMult * buffMult,
+      actor.atk * card.atkMult * atkEffMult,
       wasBroken
     );
     actor.ultimateGauge = clamp(actor.ultimateGauge + 20, 0, 100);
     if (target.alive) {
-      triggeredBreak = resolveEnemyBreakHit(next, actor, target, 1, events);
+      triggeredBreak = resolveBreakHit(next, actor, target, 1, events, oneMoreField);
     }
     events.unshift({
       uid: target.uid,
@@ -674,10 +734,10 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
         wasBroken ? ' +40%' : ''
       }`,
     });
-    actionFeed = `${actorShort} memakai ${card.name} (+1 AE) → ${target.name.split(' ')[0]} (-${hpDamage} | ${
-      triggeredBreak ? 'BREAK!' : '-1 Break'
-    })`;
-    pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : 'clash');
+    const breakSuffix =
+      target.maxBreakPips > 0 ? ` | ${triggeredBreak ? 'BREAK!' : '-1 Break'}` : '';
+    actionFeed = `${actorPrefix} memakai ${card.name} (+1 AE) → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix})`;
+    pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
     sfx = triggeredBreak ? 'break_shatter' : 'attack_slash';
   } else if (card.kind === 'SKILL') {
     if (card.category === 'shield') {
@@ -691,7 +751,7 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
         if (g > 0) events.push({ uid: ally.uid, type: 'buff', label: `+${g} SHD` });
       });
       actor.ultimateGauge = clamp(actor.ultimateGauge + 25, 0, 100);
-      actionFeed = `${actorShort} memakai ${card.name} → Tim (+${amt} Shield)`;
+      actionFeed = `${actorPrefix} memakai ${card.name} → Tim (+${amt} Shield)`;
       pushLog(next, actionFeed, 'buff');
       sfx = 'shield_buff';
     } else if (card.category === 'heal') {
@@ -706,7 +766,7 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
         }
       });
       actor.ultimateGauge = clamp(actor.ultimateGauge + 25, 0, 100);
-      actionFeed = `${actorShort} memakai ${card.name} → Tim (+${maxHealed || '16%'} HP)`;
+      actionFeed = `${actorPrefix} memakai ${card.name} → Tim (+${maxHealed || '16%'} HP)`;
       pushLog(next, actionFeed, 'heal');
       sfx = 'heal';
     } else if (card.category === 'aoe_attack') {
@@ -716,23 +776,28 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
         const wasBroken = enemy.isBroken;
         const { hpDamage } = applyDamageToUnit(
           enemy,
-          actor.atk * (card.atkMult || 1.0) * buffMult,
+          actor.atk * (card.atkMult || 1.0) * atkEffMult,
           wasBroken
         );
         topDmg = Math.max(topDmg, hpDamage);
         events.push({ uid: enemy.uid, type: 'damage', label: `-${hpDamage}` });
-        if (enemy.alive && resolveEnemyBreakHit(next, actor, enemy, card.breakDamage || 1, events)) {
+        if (
+          enemy.alive &&
+          resolveBreakHit(next, actor, enemy, card.breakDamage || 1, events, oneMoreField)
+        ) {
           triggeredBreak = true;
         }
       }
       actor.ultimateGauge = clamp(actor.ultimateGauge + 28, 0, 100);
-      actionFeed = `${actorShort} memakai ${card.name} → Semua Musuh (-${topDmg} | ${
-        triggeredBreak ? 'BREAK!' : '-1 Break'
-      })`;
-      pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : 'clash');
+      const breakSuffix = aliveEnemies.some((e) => e.maxBreakPips > 0)
+        ? ` | ${triggeredBreak ? 'BREAK!' : '-1 Break'}`
+        : '';
+      actionFeed = `${actorPrefix} memakai ${card.name} → Semua Lawan (-${topDmg}${breakSuffix})`;
+      pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
       sfx = triggeredBreak ? 'break_shatter' : 'skill_cast';
     } else {
       const target = aliveEnemies.find((u) => u.uid === targetEnemyUid) || aliveEnemies[0];
+      resolvedTargetUid = target.uid;
       targetUids.push(target.uid);
       const wasBroken = target.isBroken;
       let skillMult = card.atkMult || 1.35;
@@ -748,7 +813,7 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
 
       const { hpDamage, shieldBlocked } = applyDamageToUnit(
         target,
-        actor.atk * skillMult * buffMult,
+        actor.atk * skillMult * atkEffMult,
         wasBroken
       );
 
@@ -773,7 +838,7 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
 
       actor.ultimateGauge = clamp(actor.ultimateGauge + 28 + (card.extraUlt || 0), 0, 100);
       if (target.alive && card.breakDamage > 0) {
-        triggeredBreak = resolveEnemyBreakHit(next, actor, target, card.breakDamage, events);
+        triggeredBreak = resolveBreakHit(next, actor, target, card.breakDamage, events, oneMoreField);
       }
       events.unshift({
         uid: target.uid,
@@ -782,10 +847,12 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
           wasBroken ? ' +40%' : ''
         }`,
       });
-      actionFeed = `${actorShort} memakai ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage} | ${
-        triggeredBreak ? 'BREAK!' : `-${card.breakDamage} Break`
-      })`;
-      pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : 'clash');
+      const breakSuffix =
+        target.maxBreakPips > 0
+          ? ` | ${triggeredBreak ? 'BREAK!' : `-${card.breakDamage} Break`}`
+          : '';
+      actionFeed = `${actorPrefix} memakai ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix})`;
+      pushLog(next, actionFeed, triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
       sfx = triggeredBreak ? 'break_shatter' : 'skill_cast';
     }
   } else if (card.kind === 'ULTIMATE') {
@@ -801,7 +868,7 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
           label: `${h > 0 ? `+${h} HP ` : ''}${s > 0 ? `+${s} SHD` : ''}`.trim() || 'BUFF',
         });
       });
-      actionFeed = `${actorShort} melepaskan ${card.name} → Tim (Heal & Shield)`;
+      actionFeed = `${actorPrefix} melepaskan ${card.name} → Tim (Heal & Shield)`;
       pushLog(next, `[ULTIMATE] ${actionFeed}`, 'ultimate');
     } else if (ultType === 'all_enemies') {
       let topDmg = 0;
@@ -809,29 +876,31 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
         targetUids.push(enemy.uid);
         const { hpDamage } = applyDamageToUnit(
           enemy,
-          actor.atk * 1.55 * buffMult,
+          actor.atk * 1.55 * atkEffMult,
           enemy.isBroken
         );
         topDmg = Math.max(topDmg, hpDamage);
         events.push({ uid: enemy.uid, type: 'damage', label: `-${hpDamage}` });
-        if (enemy.alive && resolveEnemyBreakHit(next, actor, enemy, 1, events)) {
+        if (enemy.alive && resolveBreakHit(next, actor, enemy, 1, events, oneMoreField)) {
           triggeredBreak = true;
         }
       }
-      actionFeed = `${actorShort} melepaskan ${card.name} → Semua Musuh (-${topDmg} | ${
-        triggeredBreak ? 'BREAK!' : '-1 Break'
-      })`;
+      const breakSuffix = aliveEnemies.some((e) => e.maxBreakPips > 0)
+        ? ` | ${triggeredBreak ? 'BREAK!' : '-1 Break'}`
+        : '';
+      actionFeed = `${actorPrefix} melepaskan ${card.name} → Semua Lawan (-${topDmg}${breakSuffix})`;
       pushLog(next, `[ULTIMATE] ${actionFeed}`, 'ultimate');
     } else {
       const target =
         ultType === 'lowest_enemy'
           ? [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
           : aliveEnemies.find((u) => u.uid === targetEnemyUid) || aliveEnemies[0];
+      resolvedTargetUid = target.uid;
       targetUids.push(target.uid);
       const wasBroken = target.isBroken;
       const { hpDamage, shieldBlocked } = applyDamageToUnit(
         target,
-        actor.atk * 2.25 * buffMult,
+        actor.atk * 2.25 * atkEffMult,
         wasBroken
       );
       events.push({
@@ -839,7 +908,7 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
         type: 'weak',
         label: `ULT -${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}`,
       });
-      if (target.alive && resolveEnemyBreakHit(next, actor, target, 2, events)) {
+      if (target.alive && resolveBreakHit(next, actor, target, 2, events, oneMoreField)) {
         triggeredBreak = true;
       }
       if (actor.id === 'mio') {
@@ -848,28 +917,31 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
       if (actor.id === 'origami') {
         aliveAllies.forEach((ally) => addUnitShield(ally, 320));
       }
-      actionFeed = `${actorShort} melepaskan ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage} | ${
-        triggeredBreak ? 'BREAK!' : '-2 Break'
-      })`;
+      const breakSuffix =
+        target.maxBreakPips > 0 ? ` | ${triggeredBreak ? 'BREAK!' : '-2 Break'}` : '';
+      actionFeed = `${actorPrefix} melepaskan ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix})`;
       pushLog(next, `[ULTIMATE] ${actionFeed}`, 'ultimate');
     }
     sfx = triggeredBreak ? 'break_shatter' : 'ultimate_cutin';
   }
 
-  // Konsumsi status aksi & swapBuffPct; bila triggeredBreak maka pertahankan oneMoreUid pada actor!
   actor.swapBuffPct = 0;
   actor.hasActed = true;
   if (!triggeredBreak) {
-    next.oneMoreUid = null;
-    next.selectedActorUid = resolveFirstPendingPlayerUid(next);
+    next[oneMoreField] = null;
+    if (oneMoreField === 'oneMoreUid') {
+      next.selectedActorUid = resolveFirstPendingPlayerUid(next);
+    }
   } else {
-    next.oneMoreUid = actor.uid;
-    next.selectedActorUid = actor.uid;
+    next[oneMoreField] = actor.uid;
+    if (oneMoreField === 'oneMoreUid') {
+      next.selectedActorUid = actor.uid;
+    }
   }
 
   const ended = checkWinner(next);
-  const allPlayerActed =
-    !ended && !next.oneMoreUid && next.playerUnits.every((u) => !u.alive || u.hasActed);
+  const allActed =
+    !ended && !next[oneMoreField] && alliedUnits.every((u) => !u.alive || u.hasActed);
 
   return {
     ok: true,
@@ -877,16 +949,59 @@ export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyU
     events,
     sfx,
     triggeredBreak,
-    allPlayerActed,
+    allActed,
     actionFeed,
+    resolvedTargetUid,
+    card,
     animMeta: {
       attackerUid: actor.uid,
-      attackerSide: 'player',
+      attackerSide: attackerSideLabel,
       attackType: actor.attackType || 'melee',
       targetUids,
       cardCategory: card.category,
-      elementColor: actor.ambientColor?.hex || '#0184FF',
+      elementColor: actor.ambientColor?.hex || (attackerSideLabel === 'ai' ? '#C76D6D' : '#0184FF'),
     },
+  };
+}
+
+/**
+ * Jalankan kartu Basic / Skill / Ultimate milik unit yang dipilih (`selectedActorUid`).
+ */
+export function executeCharacterDeckCard(state, actorUid, cardKind, targetEnemyUid = null) {
+  if (!state || state.phase !== 'ACTIVE' || state.activeSide !== 'player') {
+    return { ok: false, error: 'Bukan giliran tim pemain.' };
+  }
+
+  const next = cloneState(state);
+  const actor = next.playerUnits.find((u) => u.uid === (actorUid || next.selectedActorUid));
+  if (!actor || !actor.alive) {
+    return { ok: false, error: 'Unit penyerang tidak valid.' };
+  }
+
+  const res = resolveSideCardExecution(
+    next,
+    actor,
+    next.playerUnits,
+    next.enemyUnits,
+    'playerAe',
+    'oneMoreUid',
+    'player',
+    cardKind,
+    targetEnemyUid
+  );
+  if (!res.ok) return res;
+
+  return {
+    ok: true,
+    state: res.state,
+    events: res.events,
+    sfx: res.sfx,
+    triggeredBreak: res.triggeredBreak,
+    allPlayerActed: res.allActed,
+    actionFeed: res.actionFeed,
+    resolvedTargetUid: res.resolvedTargetUid,
+    card: res.card,
+    animMeta: res.animMeta,
   };
 }
 
@@ -925,13 +1040,114 @@ export function startEnemyRushTurn(state) {
   const next = cloneState(state);
   next.activeSide = 'ai';
   next.oneMoreUid = null;
+  next.enemyOneMoreUid = null;
   next.selectedActorUid = null;
   next.enemyHitsInRound = {};
+  if (next.round > 1) {
+    next.enemyAe = clamp((next.enemyAe ?? RUSH_START_AE) + 2, 0, next.maxEnemyAe || RUSH_MAX_AE);
+  }
+  for (const u of next.enemyUnits) {
+    if (!u.alive) continue;
+    u.hasActed = false;
+  }
   pushLog(next, 'Giliran Tim Pemain berakhir. Giliran Tim Musuh dimulai.', 'system');
   return next;
 }
 
-export function resolveEnemyStep(state, enemyUid) {
+function pickNightmareTarget(actor, alivePlayers, cardKind) {
+  if (!alivePlayers || alivePlayers.length === 0) return null;
+
+  // Ranged AI menembus Backline apabila ada target Backline ber-HP kritis (<= 35%)
+  if (actor.attackType === 'ranged') {
+    const criticalBack = alivePlayers
+      .filter((u) => u.line === 'back' && u.hp / u.maxHp <= 0.35)
+      .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+    if (criticalBack.length > 0) {
+      return criticalBack[0];
+    }
+  }
+
+  // Saat Ultimate, manfaatkan target Broken (+40% DMG) bila tersedia
+  if (cardKind === 'ULTIMATE') {
+    const brokenTargets = alivePlayers
+      .filter((u) => u.isBroken)
+      .sort((a, b) => a.hp - b.hp);
+    if (brokenTargets.length > 0) return brokenTargets[0];
+  }
+
+  // Prioritaskan unit pemain dengan sisa Break terendah (terutama DANGER 1-2 pip)
+  const unbroken = alivePlayers.filter((u) => !u.isBroken && u.maxBreakPips > 0);
+  if (unbroken.length > 0) {
+    return [...unbroken].sort((a, b) => {
+      if (a.breakPips !== b.breakPips) return a.breakPips - b.breakPips;
+      return a.hp / a.maxHp - b.hp / b.maxHp;
+    })[0];
+  }
+
+  return [...alivePlayers].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+}
+
+function chooseNightmareAiAction(next, actor, alivePlayers) {
+  const deck = buildCharacterDeckCards(actor, false);
+  const skillCard = deck.find((c) => c.kind === 'SKILL');
+  const ultCard = deck.find((c) => c.kind === 'ULTIMATE');
+  const currentAe = next.enemyAe ?? 0;
+
+  let chosenKind = 'BASIC';
+  if (actor.ultimateGauge >= 100 && ultCard) {
+    chosenKind = 'ULTIMATE';
+  } else if (skillCard && skillCard.cost <= currentAe) {
+    if (skillCard.category === 'heal') {
+      const injured = next.enemyUnits.some((u) => u.alive && u.hp / u.maxHp < 0.85);
+      if (injured) chosenKind = 'SKILL';
+    } else if (skillCard.category === 'shield') {
+      const avgShield =
+        next.enemyUnits.filter((u) => u.alive).reduce((s, u) => s + u.shield, 0) /
+        Math.max(1, next.enemyUnits.filter((u) => u.alive).length);
+      if (avgShield < 180 || currentAe >= 2) chosenKind = 'SKILL';
+    } else {
+      chosenKind = 'SKILL';
+    }
+  }
+
+  const target = pickNightmareTarget(actor, alivePlayers, chosenKind);
+  return { chosenKind, target };
+}
+
+/**
+ * Nightmare AI: oper 1 MORE! lewat Swap Card ke rekan AI ber-ATK tertinggi (+20% DMG)
+ */
+export function performAiNightmareSwap(state, senderUid) {
+  if (!state || state.phase !== 'ACTIVE' || state.enemyOneMoreUid !== senderUid) {
+    return { ok: false };
+  }
+  const next = cloneState(state);
+  const sender = next.enemyUnits.find((u) => u.uid === senderUid);
+  const candidates = next.enemyUnits
+    .filter((u) => u.alive && u.uid !== senderUid)
+    .sort((a, b) => b.atk - a.atk);
+  const recipient = candidates[0] || (sender?.alive ? sender : null);
+  if (!recipient) return { ok: false };
+
+  recipient.swapBuffPct = 20;
+  next.enemyOneMoreUid = recipient.uid;
+  const isSelfFollowUp = recipient.uid === senderUid;
+  const feed = isSelfFollowUp
+    ? `NIGHTMARE 1 MORE! Enemy ${recipient.name.split(' ')[0]} lanjut menyerang (+20% DMG)`
+    : `NIGHTMARE SWAP CARD! Enemy ${sender?.name.split(' ')[0] || 'AI'} → ${
+        recipient.name.split(' ')[0]
+      } (+20% DMG)`;
+  pushLog(next, feed, 'debuff');
+  return {
+    ok: true,
+    recipientUid: recipient.uid,
+    state: next,
+    actionFeed: feed,
+    events: [{ uid: recipient.uid, type: 'buff', label: '1 MORE! +20%' }],
+  };
+}
+
+export function resolveEnemyStep(state, enemyUid, options = {}) {
   if (!state || state.phase === 'FINISHED') {
     return { ok: false, state, events: [], skipped: true, animMeta: null };
   }
@@ -941,7 +1157,7 @@ export function resolveEnemyStep(state, enemyUid) {
     return { ok: false, state: next, events: [], skipped: true, animMeta: null };
   }
 
-  if (actor.stunned) {
+  if (actor.stunned && !options.isOneMoreFollowUp) {
     actor.stunned = false;
     actor.isBroken = false;
     actor.breakPips = actor.maxBreakPips;
@@ -962,6 +1178,40 @@ export function resolveEnemyStep(state, enemyUid) {
   if (alivePlayers.length === 0) {
     checkWinner(next);
     return { ok: true, state: next, events: [], sfx: 'attack_slash', skipped: true, animMeta: null };
+  }
+
+  // Nightmare Tactical AI (AE, Break targeting, Ultimate, dan 1 MORE! Swap Card)
+  if (next.aiDifficulty === 'nightmare') {
+    const { chosenKind, target } = chooseNightmareAiAction(next, actor, alivePlayers);
+    const res = resolveSideCardExecution(
+      next,
+      actor,
+      next.enemyUnits,
+      next.playerUnits,
+      'enemyAe',
+      'enemyOneMoreUid',
+      'ai',
+      chosenKind,
+      target?.uid || null
+    );
+    if (!res.ok) {
+      return { ok: false, state: next, events: [], skipped: true, animMeta: null };
+    }
+    if (options.isOneMoreFollowUp) {
+      res.state.enemyOneMoreUid = null;
+    }
+    return {
+      ok: true,
+      state: res.state,
+      events: res.events,
+      sfx: res.sfx,
+      skipped: false,
+      triggeredBreak: !options.isOneMoreFollowUp && res.triggeredBreak,
+      isUltimate: res.card?.kind === 'ULTIMATE',
+      actor,
+      actionFeed: res.actionFeed,
+      animMeta: res.animMeta,
+    };
   }
 
   if (
@@ -1049,15 +1299,28 @@ export function advanceToNextPlayerRound(state) {
   next.round += 1;
   next.activeSide = 'player';
   next.oneMoreUid = null;
+  next.enemyOneMoreUid = null;
   next.playerAe = Math.min(next.maxAe, next.playerAe + 2);
   next.enemyHitsInRound = {};
 
   for (const u of [...next.playerUnits, ...next.enemyUnits]) {
     if (!u.alive) continue;
-    u.hasActed = false;
     u.swapBuffPct = 0;
     if (u.shield > 0) {
       u.shield = Math.floor(u.shield * 0.75);
+    }
+    if (u.side === 'player' && u.stunned) {
+      u.stunned = false;
+      u.isBroken = false;
+      u.breakPips = u.maxBreakPips;
+      u.hasActed = true;
+      pushLog(
+        next,
+        `${u.name.split(' ')[0]} pulih dari BREAK dan melewatkan giliran ronde ini.`,
+        'debuff'
+      );
+    } else {
+      u.hasActed = false;
     }
   }
   next.selectedActorUid = resolveFirstPendingPlayerUid(next);
@@ -1065,6 +1328,304 @@ export function advanceToNextPlayerRound(state) {
   pushLog(
     next,
     `Ronde ${next.round} dimulai (+2 AE → ${next.playerAe}/${next.maxAe} AE). Pilih unit untuk beraksi.`,
+    'system'
+  );
+  return next;
+}
+
+// =====================================================================
+// RUSH BREAK 5v5 — REALTIME PVP ENGINE HELPERS (CANONICAL HOST / GUEST)
+// =====================================================================
+
+function resolveFiveCharIds(ids, fallbackPool = []) {
+  const validIds = Array.isArray(ids)
+    ? Array.from(new Set(ids.filter((id) => Boolean(getCharacterById(id))))).slice(0, 5)
+    : [];
+  const pool = Array.isArray(fallbackPool)
+    ? fallbackPool.filter((id) => Boolean(getCharacterById(id)) && !validIds.includes(id))
+    : [];
+  for (const id of pool) {
+    if (validIds.length >= 5) break;
+    validIds.push(id);
+  }
+  for (const c of AVAILABLE_CHARACTERS) {
+    if (validIds.length >= 5) break;
+    if (!validIds.includes(c.id)) validIds.push(c.id);
+  }
+  return validIds.slice(0, 5);
+}
+
+/**
+ * Buat state awal Rush Break 5v5 PvP dari perspektif lokal (tim sendiri selalu di kiri).
+ * UID unit memakai prefix canonical `host-` / `guest-` agar sinkron 1-to-1 di kedua klien.
+ */
+export function createRushBreakPvpState({
+  localIds = [],
+  opponentIds = [],
+  localRole = 'host',
+  localName = 'Pemain',
+  opponentName = 'Lawan',
+  localSkins = {},
+  opponentSkins = {},
+  localOwnedIds = [],
+}) {
+  const opponentRole = localRole === 'host' ? 'guest' : 'host';
+  const resolvedLocalIds = resolveFiveCharIds(localIds, localOwnedIds);
+  const resolvedOpponentIds = resolveFiveCharIds(opponentIds, []);
+
+  const playerUnits = resolvedLocalIds.map((id, idx) =>
+    createRushUnit(getCharacterById(id), 'player', idx, localSkins, 'pvp', {
+      uidPrefix: localRole,
+      enablePlayerBreak: true,
+    })
+  );
+  const enemyUnits = resolvedOpponentIds.map((id, idx) =>
+    createRushUnit(getCharacterById(id), 'ai', idx, opponentSkins, 'pvp', {
+      uidPrefix: opponentRole,
+      enablePlayerBreak: true,
+    })
+  );
+
+  return {
+    mode: 'pvp_rush_break',
+    pvpRole: localRole,
+    localName,
+    opponentName,
+    opponentSkins,
+    aiDifficulty: 'pvp',
+    round: 1,
+    activeSide: localRole === 'host' ? 'player' : 'enemy',
+    phase: 'SETUP',
+    localSetupReady: false,
+    opponentSetupReady: false,
+    winner: null,
+    victoryReason: null,
+    playerAe: RUSH_START_AE,
+    enemyAe: RUSH_START_AE,
+    maxAe: RUSH_MAX_AE,
+    maxEnemyAe: RUSH_MAX_AE,
+    selectedActorUid: playerUnits[0]?.uid || null,
+    oneMoreUid: null,
+    enemyOneMoreUid: null,
+    playerUnits,
+    enemyUnits,
+    enemyHitsInRound: {},
+    logs: [
+      {
+        id: nextUid('log'),
+        round: 1,
+        tone: 'system',
+        text: `PvP Rush Break 5v5 vs ${opponentName}: atur formasi 2 Depan & 3 Belakang lalu tekan Mulai Duel.`,
+      },
+    ],
+  };
+}
+
+export function confirmLocalPvpSetupReady(state) {
+  if (!state || state.phase !== 'SETUP') return state;
+  const next = cloneState(state);
+  next.localSetupReady = true;
+  if (next.opponentSetupReady) {
+    next.phase = 'ACTIVE';
+    next.activeSide = next.pvpRole === 'host' ? 'player' : 'enemy';
+    next.selectedActorUid =
+      next.activeSide === 'player' ? resolveFirstPendingPlayerUid(next) : null;
+    pushLog(
+      next,
+      next.activeSide === 'player'
+        ? `Kedua pemain siap! Ronde 1 dimulai — giliran ${next.localName} dahulu.`
+        : `Kedua pemain siap! Ronde 1 dimulai — giliran ${next.opponentName} dahulu.`,
+      'system'
+    );
+  } else {
+    pushLog(next, 'Formasimu terkunci! Menunggu lawan menyelesaikan setup...', 'system');
+  }
+  return next;
+}
+
+export function applyRemoteRushSetupReady(state, slotCharIds = []) {
+  if (!state) return state;
+  const next = cloneState(state);
+  const opponentRole = next.pvpRole === 'host' ? 'guest' : 'host';
+  if (Array.isArray(slotCharIds) && slotCharIds.length > 0) {
+    const valid = resolveFiveCharIds(slotCharIds, []);
+    next.enemyUnits = valid.map((id, idx) =>
+      createRushUnit(getCharacterById(id), 'ai', idx, next.opponentSkins || {}, 'pvp', {
+        uidPrefix: opponentRole,
+        enablePlayerBreak: true,
+      })
+    );
+  }
+  next.opponentSetupReady = true;
+  if (next.localSetupReady && next.phase === 'SETUP') {
+    next.phase = 'ACTIVE';
+    next.activeSide = next.pvpRole === 'host' ? 'player' : 'enemy';
+    next.selectedActorUid =
+      next.activeSide === 'player' ? resolveFirstPendingPlayerUid(next) : null;
+    pushLog(
+      next,
+      next.activeSide === 'player'
+        ? `Kedua pemain siap! Ronde 1 dimulai — giliran ${next.localName} dahulu.`
+        : `Kedua pemain siap! Ronde 1 dimulai — giliran ${next.opponentName} dahulu.`,
+      'system'
+    );
+  } else {
+    pushLog(next, `${next.opponentName} sudah siap bertarung!`, 'system');
+  }
+  return next;
+}
+
+/**
+ * Terapkan payload `rb_play_action` dari lawan secara simetris (enemyUnits -> playerUnits).
+ */
+export function applyRemoteRushAction(state, payload = {}) {
+  if (!state || state.phase === 'FINISHED') {
+    return { ok: false, state, events: [] };
+  }
+  const next = cloneState(state);
+  const { actorUid, actionType, targetUid, recipientUid, aeAfter } = payload;
+
+  if (actionType === 'swap') {
+    const sender = next.enemyUnits.find((u) => u.uid === actorUid) || null;
+    const recipient = next.enemyUnits.find((u) => u.uid === recipientUid && u.alive);
+    if (!recipient) {
+      return { ok: false, state: next, events: [] };
+    }
+    recipient.swapBuffPct = 20;
+    next.enemyOneMoreUid = recipient.uid;
+    const feed = `SWAP CARD! ${sender?.name.split(' ')[0] || 'Lawan'} mengoper 1 MORE! → ${
+      recipient.name.split(' ')[0]
+    } (+20% DMG/Shield)`;
+    pushLog(next, feed, 'debuff');
+    return {
+      ok: true,
+      isSwap: true,
+      state: next,
+      actionFeed: feed,
+      events: [{ uid: recipient.uid, type: 'buff', label: '1 MORE! +20%' }],
+      sfx: 'card_pick',
+    };
+  }
+
+  const actor = next.enemyUnits.find((u) => u.uid === actorUid && u.alive);
+  if (!actor) {
+    return { ok: false, state: next, events: [] };
+  }
+  const cardKind = String(actionType || 'basic').toUpperCase();
+  const res = resolveSideCardExecution(
+    next,
+    actor,
+    next.enemyUnits,
+    next.playerUnits,
+    'enemyAe',
+    'enemyOneMoreUid',
+    'ai',
+    cardKind,
+    targetUid || null
+  );
+  if (!res.ok) return { ok: false, state: next, events: [] };
+
+  if (typeof aeAfter === 'number') {
+    res.state.enemyAe = clamp(aeAfter, 0, res.state.maxAe);
+  }
+
+  return {
+    ok: true,
+    isSwap: false,
+    isUltimate: cardKind === 'ULTIMATE',
+    actor,
+    state: res.state,
+    events: res.events,
+    sfx: res.sfx,
+    triggeredBreak: res.triggeredBreak,
+    actionFeed: res.actionFeed,
+    animMeta: res.animMeta,
+  };
+}
+
+export function startPvpOpponentTurn(state, incrementRound = false) {
+  if (!state || state.phase !== 'ACTIVE') return state;
+  const next = cloneState(state);
+  next.activeSide = 'enemy';
+  next.oneMoreUid = null;
+  next.enemyOneMoreUid = null;
+  next.selectedActorUid = null;
+  if (incrementRound) {
+    next.round += 1;
+    next.playerAe = Math.min(next.maxAe, next.playerAe + 2);
+    next.enemyAe = Math.min(next.maxAe, (next.enemyAe ?? RUSH_START_AE) + 2);
+    for (const u of [...next.playerUnits, ...next.enemyUnits]) {
+      if (!u.alive) continue;
+      if (u.shield > 0) {
+        u.shield = Math.floor(u.shield * 0.75);
+      }
+    }
+  }
+  for (const u of next.enemyUnits) {
+    if (!u.alive) continue;
+    u.swapBuffPct = 0;
+    if (u.stunned) {
+      u.stunned = false;
+      u.isBroken = false;
+      u.breakPips = u.maxBreakPips;
+      u.hasActed = true;
+    } else {
+      u.hasActed = false;
+    }
+  }
+  pushLog(
+    next,
+    incrementRound
+      ? `Ronde ${next.round} dimulai! Giliran ${next.opponentName}.`
+      : `Giliran ${next.opponentName} dimulai.`,
+    'system'
+  );
+  return next;
+}
+
+export function advanceToPvpPlayerTurn(state, payload = {}) {
+  if (!state || state.phase === 'FINISHED') return state;
+  const next = cloneState(state);
+  next.activeSide = 'player';
+  next.oneMoreUid = null;
+  next.enemyOneMoreUid = null;
+
+  if (payload?.incrementRound) {
+    next.round += 1;
+    next.playerAe = Math.min(next.maxAe, next.playerAe + 2);
+    next.enemyAe = Math.min(next.maxAe, (next.enemyAe ?? RUSH_START_AE) + 2);
+    for (const u of [...next.playerUnits, ...next.enemyUnits]) {
+      if (!u.alive) continue;
+      if (u.shield > 0) {
+        u.shield = Math.floor(u.shield * 0.75);
+      }
+    }
+  }
+
+  for (const u of next.playerUnits) {
+    if (!u.alive) continue;
+    u.swapBuffPct = 0;
+    if (u.stunned) {
+      u.stunned = false;
+      u.isBroken = false;
+      u.breakPips = u.maxBreakPips;
+      u.hasActed = true;
+      pushLog(
+        next,
+        `${u.name.split(' ')[0]} pulih dari BREAK dan melewatkan giliran ronde ini.`,
+        'debuff'
+      );
+    } else {
+      u.hasActed = false;
+    }
+  }
+  next.selectedActorUid = resolveFirstPendingPlayerUid(next);
+
+  pushLog(
+    next,
+    payload?.incrementRound
+      ? `Ronde ${next.round} dimulai (+2 AE → ${next.playerAe}/${next.maxAe} AE). Giliran ${next.localName}!`
+      : `Giliran ${next.localName} dimulai (${next.playerAe}/${next.maxAe} AE).`,
     'system'
   );
   return next;

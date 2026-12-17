@@ -15,6 +15,7 @@ import PatchNotesModal, { PATCH_NOTES_SEEN_KEY } from './components/PatchNotesMo
 import ProfileModal from './components/ProfileModal.jsx';
 import OrientationPrompt from './components/shared/OrientationPrompt.jsx';
 import {
+  clearAccountLoadedFlag,
   clearPlayerSession,
   fetchPlayerProfile,
   fetchPublicPlayerProfile,
@@ -25,6 +26,7 @@ import {
   getUnreadCount,
   insertSummonHistoryRecords,
   isSupabaseConfigured,
+  markAccountAsLoaded,
   savePlayerProgression,
   sendDuelInvite,
   subscribeToDuelInvites,
@@ -61,7 +63,7 @@ function App() {
     return initial;
   });
   const [player, setPlayer] = useState(() => getStoredPlayerSession());
-  const [isHydrated, setIsHydrated] = useState(() => !isSupabaseConfigured || !getStoredPlayerSession()?.id);
+  const [isAccountLoaded, setIsAccountLoaded] = useState(false);
   const [screen, setScreen] = useState(() =>
     getStoredPlayerSession() ? 'MENU' : 'AUTH'
   );
@@ -179,8 +181,8 @@ function App() {
         // ignore storage errors
       }
     }
-    if (!current?.id || !isHydratedRef.current) {
-      console.warn('[App] lineup5v5 diperbarui lokal saja (menunggu hidrasi akun selesai).');
+    if (!current?.id || !isAccountLoadedRef.current) {
+      console.warn('[App] lineup5v5 diperbarui lokal saja (menunggu isAccountLoaded === true).');
       return;
     }
     if (!Array.isArray(current.ownedCharacters) || current.ownedCharacters.length === 0) {
@@ -202,10 +204,12 @@ function App() {
       let resolved4 = [];
       if (raw === null) {
         const seeded = (player.ownedCharacters || STARTER_CHARACTER_IDS).slice(0, 4);
-        window.localStorage.setItem(
-          `astral_division_active_squad_${player.id}`,
-          JSON.stringify(seeded)
-        );
+        if (isAccountLoadedRef.current) {
+          window.localStorage.setItem(
+            `astral_division_active_squad_${player.id}`,
+            JSON.stringify(seeded)
+          );
+        }
         resolved4 = seeded;
         setActiveSquadIds(seeded);
       } else {
@@ -236,10 +240,12 @@ function App() {
     connecting: false,
     role: null, // 'host' | 'guest'
     roomCode: '',
+    pvpMode: 'card_duel', // 'card_duel' | 'rush_break'
     opponentName: 'Lawan',
     opponentLeft: false,
     error: '',
   });
+  const [pvpRushMatch, setPvpRushMatch] = useState(null);
   const [pvpDraft, setPvpDraft] = useState({
     localIds: [],
     localReady: false,
@@ -257,10 +263,12 @@ function App() {
   pvpDraftRef.current = pvpDraft;
   const pvpRoomRef = useRef(pvpRoom);
   pvpRoomRef.current = pvpRoom;
+  const lineup5v5IdsRef = useRef(lineup5v5Ids);
+  lineup5v5IdsRef.current = lineup5v5Ids;
   const playerRef = useRef(player);
   playerRef.current = player;
-  const isHydratedRef = useRef(isHydrated);
-  isHydratedRef.current = isHydrated;
+  const isAccountLoadedRef = useRef(isAccountLoaded);
+  isAccountLoadedRef.current = isAccountLoaded;
   const txSeqRef = useRef(0);
   const supabaseSaveChainRef = useRef(Promise.resolve());
   const topUpLockRef = useRef(false);
@@ -300,31 +308,36 @@ function App() {
     }
   }, []);
 
-  // Refresh profil terbaru dari Supabase saat startup bila ada sesi tersimpan (jangan overwrite bila gagal)
+  // Refresh profil terbaru dari Supabase saat startup bila ada sesi tersimpan (blokir semua save sebelum fetch sukses)
   useEffect(() => {
     if (!player?.id) {
-      isHydratedRef.current = false;
-      setIsHydrated(false);
+      isAccountLoadedRef.current = false;
+      setIsAccountLoaded(false);
+      return;
+    }
+    if (!isSupabaseConfigured) {
+      markAccountAsLoaded(player.id);
+      isAccountLoadedRef.current = true;
+      setIsAccountLoaded(true);
       return;
     }
     const mountSeq = txSeqRef.current;
     fetchPlayerProfile(player.id)
       .then((fresh) => {
         if (!fresh) {
-          console.error('[App] Gagal memuat profil terbaru dari Supabase — mempertahankan sesi lokal yang aman.');
+          console.error('[App] Gagal memuat profil terbaru dari Supabase — mempertahankan sesi lokal aman & memblokir auto-save agar tidak menimpa progres.');
           return;
         }
+        markAccountAsLoaded(fresh.id);
+        isAccountLoadedRef.current = true;
+        setIsAccountLoaded(true);
         if (txSeqRef.current === mountSeq) {
           playerRef.current = fresh;
           setPlayer(fresh);
         }
       })
       .catch((err) => {
-        console.error('[App] Exception saat refresh profil startup:', err);
-      })
-      .finally(() => {
-        isHydratedRef.current = true;
-        setIsHydrated(true);
+        console.error('[App] Exception saat refresh profil startup — memblokir auto-save:', err);
       });
   }, []);
 
@@ -338,10 +351,13 @@ function App() {
       connecting: false,
       role: null,
       roomCode: '',
+      pvpMode: 'card_duel',
       opponentName: 'Lawan',
       opponentLeft: false,
       error: '',
     });
+    setPvpRushMatch(null);
+    duelHandlerRef.current = null;
     setPvpDraft({
       localIds: [],
       localReady: false,
@@ -394,6 +410,7 @@ function App() {
       const currentRole = pvpRoomRef.current.role;
       const activeSession = pvpSessionRef.current;
       if (status === 'PEER_CONNECTED') {
+        const currentMode = pvpRoomRef.current.pvpMode || 'card_duel';
         setPvpRoom((prev) => ({
           ...prev,
           connecting: false,
@@ -401,9 +418,15 @@ function App() {
           opponentLeft: false,
         }));
         if (currentRole === 'host' && activeSession) {
-          activeSession.send('JOIN_ACK', { hostPlayer: playerRef.current });
+          activeSession.send('JOIN_ACK', {
+            hostPlayer: playerRef.current,
+            pvpMode: currentMode,
+            lineup5v5Ids: lineup5v5IdsRef.current,
+          });
         }
-        setScreen((curr) => (curr === 'MENU' ? 'PVP_DRAFT' : curr));
+        if (currentMode !== 'rush_break') {
+          setScreen((curr) => (curr === 'MENU' ? 'PVP_DRAFT' : curr));
+        }
       } else if (status === 'ERROR') {
         setPvpRoom((prev) => ({
           ...prev,
@@ -418,22 +441,56 @@ function App() {
       const activeSession = pvpSessionRef.current;
 
       if (type === 'JOIN_HELLO' && currentRole === 'host') {
+        const hostMode = pvpRoomRef.current.pvpMode || 'card_duel';
+        const oppName = payload?.player?.username || senderName || 'Guest';
         setPvpRoom((prev) => ({
           ...prev,
           connecting: false,
-          opponentName: payload?.player?.username || senderName || 'Guest',
+          opponentName: oppName,
           opponentLeft: false,
         }));
-        activeSession?.send('JOIN_ACK', { hostPlayer: playerRef.current });
-        setScreen('PVP_DRAFT');
+        activeSession?.send('JOIN_ACK', {
+          hostPlayer: playerRef.current,
+          pvpMode: hostMode,
+          lineup5v5Ids: lineup5v5IdsRef.current,
+        });
+        if (hostMode === 'rush_break') {
+          setPvpRushMatch({
+            localIds: lineup5v5IdsRef.current,
+            opponentIds: payload?.lineup5v5Ids || [],
+            opponentSkins: payload?.player?.equippedSkins || {},
+          });
+          setScreen((curr) => (curr === 'PVP_RUSH_BREAK' ? curr : 'PVP_RUSH_BREAK'));
+        } else {
+          setScreen('PVP_DRAFT');
+        }
       } else if (type === 'JOIN_ACK' && currentRole === 'guest') {
+        const agreedMode = payload?.pvpMode || pvpRoomRef.current.pvpMode || 'card_duel';
+        const oppName = payload?.hostPlayer?.username || senderName || 'Host';
         setPvpRoom((prev) => ({
           ...prev,
           connecting: false,
-          opponentName: payload?.hostPlayer?.username || senderName || 'Host',
+          pvpMode: agreedMode,
+          opponentName: oppName,
           opponentLeft: false,
         }));
-        setScreen('PVP_DRAFT');
+        if (agreedMode === 'rush_break') {
+          if (screenRef.current !== 'PVP_RUSH_BREAK') {
+            activeSession?.send('JOIN_HELLO', {
+              player: playerRef.current,
+              pvpMode: 'rush_break',
+              lineup5v5Ids: lineup5v5IdsRef.current,
+            });
+            setPvpRushMatch({
+              localIds: lineup5v5IdsRef.current,
+              opponentIds: payload?.lineup5v5Ids || [],
+              opponentSkins: payload?.hostPlayer?.equippedSkins || {},
+            });
+            setScreen('PVP_RUSH_BREAK');
+          }
+        } else {
+          setScreen('PVP_DRAFT');
+        }
       } else if (type === 'DRAFT_PROGRESS') {
         setPvpDraft((prev) => ({
           ...prev,
@@ -467,7 +524,7 @@ function App() {
   }, [screen, pvpRoom, pvpDraft, player]);
 
   const startPvpConnection = useCallback(
-    async (roomCode, role) => {
+    async (roomCode, role, pvpMode = 'card_duel') => {
       await cleanupPvpSession();
 
       const nextRoom = {
@@ -475,6 +532,7 @@ function App() {
         connecting: role === 'guest',
         role,
         roomCode,
+        pvpMode: pvpMode === 'rush_break' ? 'rush_break' : 'card_duel',
         opponentName: 'Lawan',
         opponentLeft: false,
         error: '',
@@ -486,6 +544,8 @@ function App() {
         roomCode,
         role,
         player: playerRef.current,
+        pvpMode: nextRoom.pvpMode,
+        lineup5v5Ids: lineup5v5IdsRef.current,
         onStatus: (status, info) => pvpHandlersRef.current.onStatus?.(status, info),
         onEvent: (msg) => pvpHandlersRef.current.onEvent?.(msg),
         onOpponentLeave: () => pvpHandlersRef.current.onOpponentLeave?.(),
@@ -614,8 +674,8 @@ function App() {
   const handleLogout = async () => {
     await cleanupPvpSession();
     clearPlayerSession();
-    isHydratedRef.current = false;
-    setIsHydrated(false);
+    isAccountLoadedRef.current = false;
+    setIsAccountLoaded(false);
     playerRef.current = null;
     setPlayer(null);
     setSoloDraftedIds(null);
@@ -638,8 +698,8 @@ function App() {
 
   const persistProgression = (nextProg) => {
     const base = playerRef.current || player;
-    if (!base?.id || !isHydratedRef.current) {
-      console.warn('[App] persistProgression dibatalkan: profil belum selesai di-load (!isHydrated).');
+    if (!base?.id || !isAccountLoadedRef.current) {
+      console.warn('[App] persistProgression dibatalkan: akun belum selesai di-load (!isAccountLoaded).');
       return null;
     }
     const mergedOwned = Array.isArray(nextProg?.ownedCharacters)
@@ -696,6 +756,10 @@ function App() {
   const applyPlayerTransaction = (computeFn, defaultError) => {
     const base = playerRef.current || player;
     if (!base) return { ok: false, error: 'Sesi pemain belum siap.' };
+    if (!isAccountLoadedRef.current) {
+      console.warn('[App] Transaksi dibatalkan: akun belum selesai dimuat dari server (!isAccountLoaded).');
+      return { ok: false, error: 'Akun masih menyinkronkan data dari server. Tunggu sebentar lalu coba lagi.' };
+    }
     const txRes = computeFn(base);
     if (!txRes?.ok || !txRes.nextProgression) {
       return { ok: false, error: txRes?.error || defaultError };
@@ -834,6 +898,9 @@ function App() {
   };
 
   const handleBannerSummon = (bannerId, ticketType, count) => {
+    if (!isAccountLoadedRef.current) {
+      return { ok: false, error: 'Akun masih menyinkronkan data dari server. Tunggu sebentar.' };
+    }
     const res = performBannerSummon(
       playerRef.current || player,
       bannerId,
@@ -983,6 +1050,9 @@ function App() {
   };
 
   const handleSaveTeamPreset = (presetIndex, payload) => {
+    if (!isAccountLoadedRef.current) {
+      return { ok: false, error: 'Akun masih menyinkronkan data dari server.' };
+    }
     const res = saveTeamPresetSlot(player, presetIndex, payload);
     if (!res.ok) return res;
     persistProgression(res.nextProgression);
@@ -990,6 +1060,10 @@ function App() {
   };
 
   const handleSaveProfileCustomization = (customization) => {
+    if (!isAccountLoadedRef.current) {
+      console.warn('[App] Simpan profil ditolak: akun belum selesai di-load (!isAccountLoaded).');
+      return;
+    }
     const res = updatePlayerProfileCustomization(player, customization);
     if (!res.ok) return;
     persistProgression(res.nextProgression);
@@ -1051,12 +1125,13 @@ function App() {
     );
   };
 
-  const handleChallengeFriendPvp = async (friendUsername) => {
+  const handleChallengeFriendPvp = async (friendUsername, mode = 'card_duel') => {
     if (!player?.username || !friendUsername) return;
     const code = generateRoomCode();
+    const resolvedMode = mode === 'rush_break' ? 'rush_break' : 'card_duel';
     setShowFriendsModal(false);
-    await startPvpConnection(code, 'host');
-    sendDuelInvite(player.username, friendUsername, code);
+    await startPvpConnection(code, 'host', resolvedMode);
+    sendDuelInvite(player.username, friendUsername, code, resolvedMode);
     let copiedToClipboard = false;
     try {
       await navigator.clipboard.writeText(code);
@@ -1064,8 +1139,9 @@ function App() {
     } catch {
       // ignore clipboard error
     }
+    const modeText = resolvedMode === 'rush_break' ? 'Rush Break 5v5' : 'Card Duel 4v4';
     setChallengeToast(
-      `Room ${code} dibuat & undangan PvP dikirim ke ${friendUsername}${copiedToClipboard ? ' (kode disalin ke clipboard)' : ''}!`
+      `Room ${modeText} (${code}) dibuat & undangan dikirim ke ${friendUsername}${copiedToClipboard ? ' (kode disalin ke clipboard)' : ''}!`
     );
   };
 
@@ -1076,9 +1152,10 @@ function App() {
         themeMode={themeMode}
         onChangeTheme={setThemeMode}
         onAuthenticated={(authPlayer) => {
+          markAccountAsLoaded(authPlayer.id);
           playerRef.current = authPlayer;
-          isHydratedRef.current = true;
-          setIsHydrated(true);
+          isAccountLoadedRef.current = true;
+          setIsAccountLoaded(true);
           setPlayer(authPlayer);
           setScreen('MENU');
         }}
@@ -1105,7 +1182,9 @@ function App() {
           onDismissDuelInvite={() => setDuelInviteBanner(null)}
           onAcceptDuelInvite={(invite) => {
             setDuelInviteBanner(null);
-            if (invite?.roomCode) startPvpConnection(invite.roomCode, 'guest');
+            if (invite?.roomCode) {
+              startPvpConnection(invite.roomCode, 'guest', invite.mode || 'card_duel');
+            }
           }}
           onUpdateActiveSquad={handleUpdateActiveSquad}
           onUpdateLineup5v5={handleUpdateLineup5v5}
@@ -1140,15 +1219,20 @@ function App() {
           onSummon={handleBannerSummon}
           onClaimMahoraga={handleClaimMahoraga}
           questFeedback={questFeedback}
-          onCreatePvpRoom={(code) => startPvpConnection(code, 'host')}
-          onJoinPvpRoom={(code) => startPvpConnection(code, 'guest')}
+          onCreatePvpRoom={(code, mode = 'card_duel') => startPvpConnection(code, 'host', mode)}
+          onJoinPvpRoom={(code, mode = 'card_duel') => startPvpConnection(code, 'guest', mode)}
           onCancelPvpRoom={cleanupPvpSession}
           onRefreshStats={async () => {
             const seq = txSeqRef.current;
             const fresh = await fetchPlayerProfile(player.id);
-            if (fresh && txSeqRef.current === seq) {
-              playerRef.current = fresh;
-              setPlayer(fresh);
+            if (fresh) {
+              markAccountAsLoaded(fresh.id);
+              isAccountLoadedRef.current = true;
+              setIsAccountLoaded(true);
+              if (txSeqRef.current === seq) {
+                playerRef.current = fresh;
+                setPlayer(fresh);
+              }
             }
             await refreshFriendData();
           }}
@@ -1157,6 +1241,7 @@ function App() {
         <FriendsModal
           isOpen={showFriendsModal}
           currentUsername={player.username}
+          currentUser={player}
           friends={friendData.friends}
           incomingRequests={friendData.incomingRequests}
           outgoingRequests={friendData.outgoingRequests}
@@ -1325,6 +1410,40 @@ function App() {
           onMatchRecorded={(updated) => setPlayer(updated)}
           onBackToMenu={() => {
             setRushBreakConfig(null);
+            setScreen('MENU');
+          }}
+        />
+        <GuideModal
+          isOpen={showGuideModal}
+          ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
+          onClose={() => setShowGuideModal(false)}
+        />
+      </>
+    );
+  }
+
+  if (screen === 'PVP_RUSH_BREAK' && pvpRushMatch) {
+    return (
+      <>
+        <PersonaBattle
+          mode="pvp"
+          pvpRole={pvpRoom.role}
+          roomCode={pvpRoom.roomCode}
+          opponentName={pvpRoom.opponentName}
+          playerCharIds={pvpRushMatch.localIds}
+          opponentCharIds={pvpRushMatch.opponentIds}
+          opponentSkins={pvpRushMatch.opponentSkins}
+          ownedCharacterIds={player.ownedCharacters}
+          aiDifficulty="pvp"
+          playerProfile={player}
+          opponentLeft={pvpRoom.opponentLeft}
+          onSendPvpEvent={(type, payload) => pvpSessionRef.current?.send(type, payload)}
+          onRegisterPvpHandler={registerDuelHandler}
+          onOpenGuide={() => setShowGuideModal(true)}
+          onMatchRecorded={(updated) => setPlayer(updated)}
+          onBackToMenu={async () => {
+            await cleanupPvpSession();
             setScreen('MENU');
           }}
         />

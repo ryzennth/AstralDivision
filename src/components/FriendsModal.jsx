@@ -20,6 +20,7 @@ import {
 import {
   acceptFriendRequest,
   getFriendConversation,
+  getStoredPlayerSession,
   markMessagesAsRead,
   rejectFriendRequest,
   removeFriend,
@@ -41,6 +42,7 @@ const SUB_TABS = [
 export default function FriendsModal({
   isOpen,
   currentUsername,
+  currentUser = null,
   friends = [],
   incomingRequests = [],
   outgoingRequests = [],
@@ -61,6 +63,7 @@ export default function FriendsModal({
   const [busyKey, setBusyKey] = useState('');
   const [feedback, setFeedback] = useState({ tone: '', text: '' });
   const [confirmRemoveId, setConfirmRemoveId] = useState(null);
+  const [challengeTargetFriend, setChallengeTargetFriend] = useState(null);
 
   const [activeChatFriend, setActiveChatFriend] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
@@ -74,6 +77,7 @@ export default function FriendsModal({
   useEffect(() => {
     if (!isOpen) {
       setActiveChatFriend(null);
+      setChallengeTargetFriend(null);
       setChatMessages([]);
       setChatInput('');
       setChatError('');
@@ -86,11 +90,20 @@ export default function FriendsModal({
     return () => clearInterval(timer);
   }, [isOpen, onRefresh]);
 
+  const resolvedCurrentUsername = String(
+    currentUsername ||
+      currentUser?.username ||
+      currentUser?.name ||
+      currentUser?.display_name ||
+      getStoredPlayerSession()?.username ||
+      ''
+  ).trim();
+
   const loadConversation = useCallback(
     async (friendUsername, silent = false) => {
-      if (!currentUsername || !friendUsername) return;
+      if (!resolvedCurrentUsername || !friendUsername) return;
       if (!silent) setChatLoading(true);
-      const res = await getFriendConversation(currentUsername, friendUsername);
+      const res = await getFriendConversation(resolvedCurrentUsername, friendUsername);
       if (!silent) setChatLoading(false);
       if (!res.ok) {
         setChatError(res.error || 'Gagal memuat riwayat chat.');
@@ -98,18 +111,18 @@ export default function FriendsModal({
       }
       setChatError('');
       setChatMessages(res.messages || []);
-      await markMessagesAsRead(currentUsername, friendUsername);
+      await markMessagesAsRead(resolvedCurrentUsername, friendUsername);
       onUnreadChange?.();
     },
-    [currentUsername, onUnreadChange]
+    [resolvedCurrentUsername, onUnreadChange]
   );
 
   useEffect(() => {
-    if (!isOpen || !activeChatFriend?.username) return undefined;
+    if (!isOpen || !activeChatFriend?.username || !resolvedCurrentUsername) return undefined;
     const friendName = activeChatFriend.username;
     loadConversation(friendName, false);
 
-    const unsub = subscribeToFriendMessages(currentUsername, (payload) => {
+    const unsub = subscribeToFriendMessages(resolvedCurrentUsername, (payload) => {
       const rec = payload?.new || payload?.old || {};
       const sender = String(rec.sender_username || '').toLowerCase();
       const receiver = String(rec.receiver_username || '').toLowerCase();
@@ -130,7 +143,7 @@ export default function FriendsModal({
       unsub();
       clearInterval(pollId);
     };
-  }, [isOpen, activeChatFriend?.username, currentUsername, loadConversation]);
+  }, [isOpen, activeChatFriend?.username, resolvedCurrentUsername, loadConversation]);
 
   useEffect(() => {
     if (chatScrollRef.current) {
@@ -159,7 +172,7 @@ export default function FriendsModal({
     setChatError('');
     playCardSelect();
     const res = await sendFriendMessage(
-      currentUsername,
+      resolvedCurrentUsername,
       activeChatFriend.username,
       clean
     );
@@ -191,7 +204,7 @@ export default function FriendsModal({
     setSearching(true);
     setHasSearched(true);
     setFeedback({ tone: '', text: '' });
-    const res = await searchPlayersByUsername(q, currentUsername);
+    const res = await searchPlayersByUsername(q, resolvedCurrentUsername);
     setSearching(false);
     if (!res.ok) {
       setFeedback({ tone: 'error', text: res.error || 'Pencarian gagal.' });
@@ -201,13 +214,37 @@ export default function FriendsModal({
     setSearchResults(res.players || []);
   };
 
-  const handleSendRequest = async (targetUsername) => {
+  const handleSendRequest = async (targetPlayerOrName) => {
+    const targetUsername =
+      typeof targetPlayerOrName === 'string'
+        ? targetPlayerOrName.trim()
+        : String(
+            targetPlayerOrName?.username ||
+              targetPlayerOrName?.name ||
+              targetPlayerOrName?.display_name ||
+              ''
+          ).trim();
+    const senderUsername = resolvedCurrentUsername;
+    if (!senderUsername || !targetUsername) {
+      console.warn('[Friends] Add Friend dibatalkan — username kosong:', {
+        senderUsername,
+        targetUsername,
+        targetPlayerOrName,
+      });
+      setFeedback({
+        tone: 'error',
+        text: !senderUsername
+          ? 'Username pengirim (akunmu) kosong / belum siap.'
+          : 'Username pemain tujuan tidak valid.',
+      });
+      return;
+    }
     const key = `add-${targetUsername}`;
     if (busyKey) return;
     setBusyKey(key);
     setFeedback({ tone: '', text: '' });
     playCardSelect();
-    const res = await sendFriendRequest(currentUsername, targetUsername);
+    const res = await sendFriendRequest(senderUsername, targetUsername);
     setBusyKey('');
     if (!res.ok) {
       setFeedback({ tone: 'error', text: res.error || 'Gagal mengirim permintaan.' });
@@ -226,7 +263,7 @@ export default function FriendsModal({
     setBusyKey(`acc-${reqRow.id}`);
     setFeedback({ tone: '', text: '' });
     playCardDrop();
-    const res = await acceptFriendRequest(reqRow.id, currentUsername);
+    const res = await acceptFriendRequest(reqRow.id, resolvedCurrentUsername);
     setBusyKey('');
     if (!res.ok) {
       setFeedback({ tone: 'error', text: res.error || 'Gagal menerima permintaan.' });
@@ -585,18 +622,54 @@ export default function FriendsModal({
                                 </span>
                               )}
                             </button>
-                            <button
-                              type="button"
-                              onMouseEnter={playMenuHover}
-                              onClick={() => {
-                                playCardDrop();
-                                onChallengePvp?.(friend.username);
-                              }}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[var(--cta-bg)] px-3 py-1.5 font-display text-[13px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
-                            >
-                              <Swords className="h-3.5 w-3.5" />
-                              Tantang
-                            </button>
+                            {challengeTargetFriend === friend.username ? (
+                              <div className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1">
+                                <button
+                                  type="button"
+                                  onMouseEnter={playMenuHover}
+                                  onClick={() => {
+                                    playCardDrop();
+                                    setChallengeTargetFriend(null);
+                                    onChallengePvp?.(friend.username, 'card_duel');
+                                  }}
+                                  className="cursor-pointer rounded-[2px] bg-[var(--cta-bg)] px-2 py-1 font-display text-[11px] font-bold text-[var(--cta-text)] transition hover:opacity-90"
+                                >
+                                  Card Duel (4v4)
+                                </button>
+                                <button
+                                  type="button"
+                                  onMouseEnter={playMenuHover}
+                                  onClick={() => {
+                                    playCardDrop();
+                                    setChallengeTargetFriend(null);
+                                    onChallengePvp?.(friend.username, 'rush_break');
+                                  }}
+                                  className="cursor-pointer rounded-[2px] bg-[#0184FF] px-2 py-1 font-display text-[11px] font-bold text-white transition hover:brightness-110"
+                                >
+                                  Rush Break (5v5)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setChallengeTargetFriend(null)}
+                                  className="cursor-pointer px-1.5 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                                >
+                                  Batal
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onMouseEnter={playMenuHover}
+                                onClick={() => {
+                                  playCardSelect();
+                                  setChallengeTargetFriend(friend.username);
+                                }}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[var(--cta-bg)] px-3 py-1.5 font-display text-[13px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
+                              >
+                                <Swords className="h-3.5 w-3.5" />
+                                Tantang
+                              </button>
+                            )}
                             <button
                               type="button"
                               disabled={busyKey === `rem-${friend.friendshipId}`}
@@ -751,20 +824,23 @@ export default function FriendsModal({
 
                   <div className="space-y-2">
                     {searchResults.map((p) => {
-                      const lower = p.username.toLowerCase();
-                      const isFriend = friendNameSet.has(lower);
-                      const isOutgoingPending = Boolean(outgoingMap[lower]);
-                      const incomingReq = incomingMap[lower];
-                      const isBusy = busyKey === `add-${p.username}`;
+                      const targetUsername = String(
+                        p?.username || p?.name || p?.display_name || ''
+                      ).trim();
+                      const lower = targetUsername.toLowerCase();
+                      const isFriend = lower ? friendNameSet.has(lower) : false;
+                      const isOutgoingPending = lower ? Boolean(outgoingMap[lower]) : false;
+                      const incomingReq = lower ? incomingMap[lower] : null;
+                      const isBusy = busyKey === `add-${targetUsername}`;
 
                       return (
                         <div
-                          key={p.id}
+                          key={p.id || p.user_id || targetUsername}
                           className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] bg-[var(--bg-surface)] p-3.5"
                         >
                           <div className="min-w-0">
                             <p className="truncate font-display text-[15px] font-bold text-[var(--text-primary)]">
-                              {p.username}
+                              {targetUsername || '(Tanpa Username)'}
                             </p>
                             <p className="text-[12px] tabular-nums text-[var(--text-secondary)]">
                               {Number(p.wins || 0)}W / {Number(p.losses || 0)}L
@@ -777,7 +853,7 @@ export default function FriendsModal({
                               onMouseEnter={playMenuHover}
                               onClick={() => {
                                 playCardSelect();
-                                onViewProfile?.(p.username);
+                                if (targetUsername) onViewProfile?.(targetUsername);
                               }}
                               title="Lihat Profil & Pajangan Pemain"
                               className="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-[var(--bg-canvas)] px-2.5 py-1.5 font-display text-[13px] font-semibold text-[var(--text-primary)] transition hover:text-[var(--accent-gold)] active:scale-[0.97]"
@@ -809,8 +885,8 @@ export default function FriendsModal({
                             ) : (
                               <button
                                 type="button"
-                                disabled={isBusy || Boolean(busyKey)}
-                                onClick={() => handleSendRequest(p.username)}
+                                disabled={!targetUsername || isBusy || Boolean(busyKey)}
+                                onClick={() => handleSendRequest(p)}
                                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[var(--cta-bg)] px-3 py-1.5 font-display text-[13px] font-bold text-[var(--cta-text)] hover:opacity-90 disabled:opacity-50 active:scale-[0.97]"
                               >
                                 {isBusy ? (
