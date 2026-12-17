@@ -396,28 +396,68 @@ function addUltimateGauge(unit, amount) {
   return unit.ultimateGauge !== before;
 }
 
-function addShield(unit, amount, timedTurns = null, timedLabel = '') {
+/**
+ * Hitung status Sudden Death / Astral Fatigue (aktif mulai Ronde 12).
+ * - stacks = round - 11
+ * - Bonus Damage serangan unit: +15% per stack
+ * - Efektivitas Heal & Shield: -12% per stack (min 10% efektivitas)
+ */
+export function getAstralFatigueInfo(turn = 1) {
+  const round = turn || 1;
+  const stacks = round >= 12 ? round - 11 : 0;
+  const damageMultiplier = 1 + stacks * 0.15;
+  const healShieldMultiplier = Math.max(0.1, 1 - stacks * 0.12);
+  return {
+    active: stacks > 0,
+    stacks,
+    damageBonusPct: Math.round(stacks * 15),
+    healShieldReductionPct: Math.round((1 - healShieldMultiplier) * 100),
+    damageMultiplier,
+    healShieldMultiplier,
+  };
+}
+
+/**
+ * Tambahkan Shield ke unit dengan batas maksimal 100% Max HP dan penyesuaian Astral Fatigue.
+ */
+export function addShield(
+  unit,
+  amount,
+  timedTurns = null,
+  timedLabel = '',
+  state = null
+) {
   if (!unit?.alive || amount <= 0 || hasDebuff(unit, 'terminalia')) return 0;
-  const gain = Math.round(amount);
-  unit.shield += gain;
+  const fatigue = getAstralFatigueInfo(state?.turn);
+  const scaledAmount = Math.round(amount * fatigue.healShieldMultiplier);
+  if (scaledAmount <= 0) return 0;
+
+  const maxShield = Math.max(0, unit.maxHp || 0);
+  const currentShield = Math.max(0, unit.shield || 0);
+  const headroom = Math.max(0, maxShield - currentShield);
+  const actualGain = Math.min(headroom, scaledAmount);
+  if (actualGain <= 0) return 0;
+
+  unit.shield = Math.min(maxShield, currentShield + actualGain);
   if (timedTurns && timedTurns > 0) {
     unit.buffs.push({
       id: `buf-${uidSuffix()}`,
       key: 'timed_shield',
-      label: timedLabel || `+${gain} Shield (${timedTurns}R)`,
-      amount: gain,
+      label: timedLabel || `+${actualGain} Shield (${timedTurns}R)`,
+      amount: actualGain,
       turnsLeft: timedTurns,
     });
   }
-  return gain;
+  return actualGain;
 }
 
 /**
- * Berikan heal dengan memperhatikan debuff Terminalia & Parasite Tether.
+ * Berikan heal dengan memperhatikan Astral Fatigue, debuff Terminalia, & Parasite Tether.
  */
 function applyHeal(state, targetUnit, rawHeal, events, sourceLabel = '') {
   if (!targetUnit.alive || rawHeal <= 0 || hasDebuff(targetUnit, 'terminalia')) return 0;
-  const amount = Math.round(rawHeal);
+  const fatigue = getAstralFatigueInfo(state?.turn);
+  const amount = Math.max(1, Math.round(rawHeal * fatigue.healShieldMultiplier));
 
   const tetherDebuff = targetUnit.debuffs.find((d) => d.key === 'parasite_tether');
   if (tetherDebuff) {
@@ -505,6 +545,10 @@ function applyDamage(
 
   let finalDmg = rawDamage;
   const elem = damageElement || attackerUnit?.element || null;
+  const fatigue = getAstralFatigueInfo(state?.turn);
+  if (fatigue.active && attackerUnit) {
+    finalDmg *= fatigue.damageMultiplier;
+  }
 
   const armorFracture = targetUnit.debuffs.find(
     (d) => d.key === 'armor_fracture'
@@ -1077,7 +1121,13 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
         break;
 
       case 'shield_25_max_hp': {
-        const shieldGain = addShield(target, Math.round(target.maxHp * 0.25));
+        const shieldGain = addShield(
+          target,
+          Math.round(target.maxHp * 0.25),
+          null,
+          '',
+          next
+        );
         events.push({
           type: 'shield',
           targetUid: target.uid,
@@ -1370,7 +1420,7 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
 
         for (const ally of aliveAllies) {
           const shieldAmt = Math.max(180, Math.round(ally.maxHp * 0.18));
-          const gained = addShield(ally, shieldAmt);
+          const gained = addShield(ally, shieldAmt, null, '', next);
           if (gained > 0) {
             events.push({
               type: 'shield',
@@ -1708,13 +1758,16 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
         if (isDouble) {
           aliveAllies.forEach((u) => {
             if (u.shield > 0) {
-              u.shield *= 2;
+              const bonusShield = Math.round(u.shield * 0.5);
+              addShield(u, bonusShield, null, '', next);
             }
-            const clonedBuffs = u.buffs.map((b) => ({
-              ...b,
-              id: `buf-${uidSuffix()}`,
-              turnsLeft: b.turnsLeft + 1,
-            }));
+            const clonedBuffs = u.buffs
+              .filter((b) => b.key !== 'timed_shield')
+              .map((b) => ({
+                ...b,
+                id: `buf-${uidSuffix()}`,
+                turnsLeft: b.turnsLeft + 1,
+              }));
             u.buffs = [...u.buffs, ...clonedBuffs];
             if (u.buffs.length === 0 && u.shield === 0) {
               // Tetap beri blessing kecil agar terasa berlipat jika belum ada buff
@@ -1725,9 +1778,9 @@ export function playCard(state, side, cardInstanceId, targets = {}) {
                 turnsLeft: 1,
               });
             }
-            events.push({ type: 'buff', targetUid: u.uid, label: 'JACKPOT x2!' });
+            events.push({ type: 'buff', targetUid: u.uid, label: 'JACKPOT!' });
           });
-          chaosDetail = `JACKPOT! ${sideLabel} menggandakan seluruh Buff & Shield timnya!`;
+          chaosDetail = `JACKPOT! ${sideLabel} menggandakan seluruh Buff & menambah +50% Shield timnya (maks 100% Max HP)!`;
         } else {
           aliveAllies.forEach((u) => {
             u.buffs = [];
@@ -1937,13 +1990,15 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       // Arthur: Unbreakable Rampart
       const shieldAmt = Math.round(caster.maxHp * 0.45);
       aliveAllies.forEach((ally) => {
-        ally.shield += shieldAmt;
-        events.push({
-          type: 'shield',
-          targetUid: ally.uid,
-          amount: shieldAmt,
-          label: `+${shieldAmt} Shield`,
-        });
+        const gained = addShield(ally, shieldAmt, null, '', next);
+        if (gained > 0) {
+          events.push({
+            type: 'shield',
+            targetUid: ally.uid,
+            amount: gained,
+            label: `+${gained} Shield`,
+          });
+        }
       });
       next.logs = appendLog(
         next.logs,
@@ -2167,18 +2222,20 @@ export function activateUltimate(state, casterUid, targetUid = null) {
         if (target.shield > 0) {
           const stolenShield = target.shield;
           target.shield = 0;
-          caster.shield += stolenShield;
+          const gainedSelf = addShield(caster, stolenShield, null, '', next);
           events.push({
             type: 'debuff',
             targetUid: target.uid,
             label: `-${stolenShield} Shield`,
           });
-          events.push({
-            type: 'shield',
-            targetUid: caster.uid,
-            amount: stolenShield,
-            label: `+${stolenShield} Shield`,
-          });
+          if (gainedSelf > 0) {
+            events.push({
+              type: 'shield',
+              targetUid: caster.uid,
+              amount: gainedSelf,
+              label: `+${gainedSelf} Shield`,
+            });
+          }
 
           const bonusAllyShield = Math.round(stolenShield * 0.35);
           const teammates = aliveAllies.filter(
@@ -2186,13 +2243,15 @@ export function activateUltimate(state, casterUid, targetUid = null) {
           );
           if (bonusAllyShield > 0 && teammates.length > 0) {
             teammates.forEach((ally) => {
-              ally.shield += bonusAllyShield;
-              events.push({
-                type: 'shield',
-                targetUid: ally.uid,
-                amount: bonusAllyShield,
-                label: `+${bonusAllyShield} Shield`,
-              });
+              const gainedAlly = addShield(ally, bonusAllyShield, null, '', next);
+              if (gainedAlly > 0) {
+                events.push({
+                  type: 'shield',
+                  targetUid: ally.uid,
+                  amount: gainedAlly,
+                  label: `+${gainedAlly} Shield`,
+                });
+              }
             });
           }
 
@@ -2207,18 +2266,25 @@ export function activateUltimate(state, casterUid, targetUid = null) {
           next.logs = appendLog(
             next.logs,
             next.turn,
-            `[ULTIMATE] Mahoraga menebas ${target.name} dengan Sword of Extermination: menghapus Buff/Debuff, mencuri 100% Shield (${stolenShield})${bonusAllyShield > 0 && teammates.length > 0 ? ` + distribusi +${bonusAllyShield} Shield (35%) ke setiap rekan hidup` : ''}, lalu memberi ${hitRes.hpDamage} damage!`,
+            `[ULTIMATE] Mahoraga menebas ${target.name} dengan Sword of Extermination: menghapus Buff/Debuff, mencuri 100% Shield (${stolenShield}, diterima +${gainedSelf})${bonusAllyShield > 0 && teammates.length > 0 ? ` + distribusi bonus 35% Shield ke tiap rekan hidup` : ''}, lalu memberi ${hitRes.hpDamage} damage!`,
             'ultimate'
           );
         } else {
-          const shieldGain = Math.max(1, Math.round(caster.hp * 0.15));
-          caster.shield += shieldGain;
-          events.push({
-            type: 'shield',
-            targetUid: caster.uid,
-            amount: shieldGain,
-            label: `+${shieldGain} Shield`,
-          });
+          const shieldGain = addShield(
+            caster,
+            Math.max(1, Math.round(caster.hp * 0.15)),
+            null,
+            '',
+            next
+          );
+          if (shieldGain > 0) {
+            events.push({
+              type: 'shield',
+              targetUid: caster.uid,
+              amount: shieldGain,
+              label: `+${shieldGain} Shield`,
+            });
+          }
 
           const dmg = Math.round(atk * 1.8);
           const hitRes = applyDamage(next, target, dmg, {
@@ -2342,13 +2408,15 @@ export function activateUltimate(state, casterUid, targetUid = null) {
       const shieldAmt = 350;
       const spdBonus = 25;
       aliveAllies.forEach((ally) => {
-        ally.shield += shieldAmt;
-        events.push({
-          type: 'shield',
-          targetUid: ally.uid,
-          amount: shieldAmt,
-          label: `+${shieldAmt} Shield`,
-        });
+        const gained = addShield(ally, shieldAmt, null, '', next);
+        if (gained > 0) {
+          events.push({
+            type: 'shield',
+            targetUid: ally.uid,
+            amount: gained,
+            label: `+${gained} Shield`,
+          });
+        }
 
         const existingSpd = ally.buffs.find((b) => b.key === 'speed_up');
         if (existingSpd) {
@@ -2485,7 +2553,7 @@ export function activateUltimate(state, casterUid, targetUid = null) {
         affectCount += 1;
         ally.debuffs = [];
         applyHeal(next, ally, 650, events, 'Covenant of Purity');
-        const gained = addShield(ally, 300, 2, 'Covenant Shield (2R)');
+        const gained = addShield(ally, 300, 2, 'Covenant Shield (2R)', next);
         if (gained > 0) {
           events.push({
             type: 'shield',
@@ -2917,6 +2985,21 @@ export function resolveEndTurnPhase(state) {
   next.turn += 1;
   next.phase = 'PLAYER_ACTION';
   next.aiTurnTargetCounts = {};
+
+  // Shield Decay per Ronde: kurangi sisa Shield seluruh unit hidup sebesar 25%
+  for (const unit of [...next.player.units, ...next.ai.units]) {
+    if (!unit.alive || unit.shield <= 0) continue;
+    unit.shield = Math.floor(unit.shield * 0.75);
+    if (unit.buffs?.length > 0) {
+      unit.buffs = unit.buffs
+        .map((b) =>
+          b.key === 'timed_shield'
+            ? { ...b, amount: Math.floor((b.amount || 0) * 0.75) }
+            : b
+        )
+        .filter((b) => b.key !== 'timed_shield' || b.amount > 0);
+    }
+  }
   if (next.mode === 'pvp') {
     next.pvpTurnSide = 'player';
     next.activeTurn = 'HOST';
@@ -3029,6 +3112,18 @@ export function resolveEndTurnPhase(state) {
       : `Ronde ${next.turn} dimulai! Pemain (${next.player.ap} AP) vs Enemy (${next.ai.ap} AP).${chaosNote}`,
     'system'
   );
+
+  const fatigueInfo = getAstralFatigueInfo(next.turn);
+  if (fatigueInfo.active) {
+    next.logs = appendLog(
+      next.logs,
+      next.turn,
+      fatigueInfo.stacks === 1
+        ? `⚡ ASTRAL FATIGUE AKTIF (Ronde ${next.turn} · x1): Sudden Death dimulai! +15% Damage serangan semua unit & -12% efektivitas Heal/Shield (menumpuk tiap ronde).`
+        : `⚡ Astral Fatigue x${fatigueInfo.stacks}: +${fatigueInfo.damageBonusPct}% Damage serangan unit, -${fatigueInfo.healShieldReductionPct}% efektivitas Heal & Shield.`,
+      'chaos'
+    );
+  }
 
   return { state: next, events };
 }

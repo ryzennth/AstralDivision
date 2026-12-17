@@ -235,7 +235,7 @@ export const CARDS = [
     apCost: 1,
     targetType: 'all_allies',
     effectKey: 'coinflip_double_or_wipe_buffs',
-    desc: '50% peluang menggandakan seluruh Buff di timmu, 50% peluang malah menghapusnya.',
+    desc: '50% peluang menggandakan seluruh Buff & menambah +50% Shield saat ini (maks 100% Max HP), 50% peluang malah menghapus semuanya.',
   },
 
   // ==========================================

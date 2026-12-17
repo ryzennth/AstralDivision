@@ -56,6 +56,7 @@ import {
   buildClashQueue,
   createDuelState,
   executeHostAuthoritativeAction,
+  getAstralFatigueInfo,
   getClashOrderPreview,
   getEffectiveApCost,
   getEffectiveAtk,
@@ -1815,6 +1816,7 @@ export default function DuelTable({
   const enemyEl = ELEMENTS[leadEnemyUnit?.element] || ELEMENTS.DARK;
   const activeStageShowcase = aiShowcase || playedCardShowcase;
   const clashOrderPreview = getClashOrderPreview(gameState);
+  const fatigueInfo = getAstralFatigueInfo(gameState.turn);
 
   return (
     <div
@@ -2106,6 +2108,14 @@ export default function DuelTable({
             <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[8.5px] font-bold tabular-nums text-[#ECEEF2]">
               R{gameState.turn}
             </span>
+            {fatigueInfo.active && (
+              <span
+                title={`Astral Fatigue x${fatigueInfo.stacks}: +${fatigueInfo.damageBonusPct}% DMG, -${fatigueInfo.healShieldReductionPct}% Heal/Shield`}
+                className="rounded-[2px] border border-[#C76D6D]/55 bg-[#C76D6D]/15 px-1.5 py-0.5 text-[8px] font-bold tabular-nums text-[#C76D6D]"
+              >
+                FATIGUE x{fatigueInfo.stacks}
+              </span>
+            )}
             <span
               className={`rounded-[2px] border px-1.5 py-0.5 text-[7.5px] font-bold uppercase ${
                 isMyTurn
@@ -2299,6 +2309,14 @@ export default function DuelTable({
               <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums text-[#ECEEF2]">
                 R{gameState.turn}
               </span>
+              {fatigueInfo.active && (
+                <span
+                  title={`Astral Fatigue x${fatigueInfo.stacks}: +${fatigueInfo.damageBonusPct}% Damage serangan unit, -${fatigueInfo.healShieldReductionPct}% efektivitas Heal & Shield`}
+                  className="rounded-[2px] border border-[#C76D6D]/55 bg-[#C76D6D]/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#C76D6D]"
+                >
+                  FATIGUE x{fatigueInfo.stacks}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-[#9499A6]">
                 <Layers className="h-3 w-3 text-[#5B8FB9]" />
                 {gameState.deck.length}
