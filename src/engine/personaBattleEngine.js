@@ -524,7 +524,7 @@ function resolveEnemyBreakHit(state, target, breakAmount, events) {
     target.shield = 0;
     state.playerAp += 1;
     drawCardsIntoHand(state, 1);
-    events.push({ uid: target.uid, type: 'weak', label: 'BREAK! · RUSH +1 AP/CARD' });
+    events.push({ uid: target.uid, type: 'weak', label: 'BREAK! · RUSH +1 AP/+1 Kartu' });
     pushLog(
       state,
       `BREAK!! ${target.name} Stagger/Stun 1 giliran (+40% Damage)! RUSH aktif: +1 AP & tarik +1 Kartu!`,
@@ -532,7 +532,17 @@ function resolveEnemyBreakHit(state, target, breakAmount, events) {
     );
     return true;
   }
+  events.push({ uid: target.uid, type: 'weak', label: `-${breakAmount} Break` });
   return false;
+}
+
+/**
+ * Tentukan unit pemain hidup yang mengeksekusi kartu Rush Break.
+ */
+export function resolveRushCardActor(state, card) {
+  const aliveAllies = (state?.playerUnits || []).filter((u) => u.alive);
+  if (aliveAllies.length === 0) return null;
+  return aliveAllies.find((u) => u.uid === card?.ownerUid) || aliveAllies[0];
 }
 
 /**
@@ -565,8 +575,7 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
 
   const avgTeamAtk =
     aliveAllies.reduce((sum, u) => sum + u.atk, 0) / aliveAllies.length;
-  const ownerUnit =
-    aliveAllies.find((u) => u.uid === card.ownerUid) || aliveAllies[0];
+  const ownerUnit = resolveRushCardActor(next, card) || aliveAllies[0];
   const atkPower = card.isUltimate
     ? ownerUnit.atk
     : Math.round((ownerUnit.atk + avgTeamAtk) / 2);
@@ -582,6 +591,8 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
   let triggeredBreak = false;
   let sfx = 'attack_slash';
   const targetUids = [];
+  let actionFeed = '';
+  const actorShort = ownerUnit.name.split(' ')[0];
 
   if (card.category === 'attack') {
     const target =
@@ -617,9 +628,17 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
         wasBroken ? ' +40%' : ''
       }`,
     });
+    const breakPart = triggeredBreak
+      ? 'BREAK!'
+      : card.breakDamage > 0
+        ? `-${card.breakDamage} Break`
+        : '';
+    actionFeed = `${actorShort} menggunakan ${card.name} → ${target.name.split(' ')[0]} (-${totalHpDmg}${
+      breakPart ? ` | ${breakPart}` : ''
+    })`;
     pushLog(
       next,
-      `${ownerUnit.name.split(' ')[0]} (${ownerUnit.attackType.toUpperCase()}) memainkan ${card.name} ke ${target.name} (${totalHpDmg} damage${
+      `${actorShort} (${ownerUnit.attackType.toUpperCase()}) memainkan ${card.name} ke ${target.name} (${totalHpDmg} damage${
         card.breakDamage > 0 ? `, -${card.breakDamage} Break` : ''
       }).`,
       triggeredBreak ? 'ultimate' : 'clash'
@@ -634,14 +653,20 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
       if (gained > 0) events.push({ uid: ally.uid, type: 'buff', label: `+${gained} SHD` });
     });
     chargeTeamUltimates(next.playerUnits, card.ultGain);
+    actionFeed = `${actorShort} menggunakan ${card.name} → Tim (+${shieldAmount} Shield)`;
     pushLog(next, `Aegis Shield memberi +${shieldAmount} Shield ke seluruh tim.`, 'buff');
     sfx = 'shield_buff';
   } else if (card.category === 'heal') {
+    let sampleHeal = 0;
     aliveAllies.forEach((ally) => {
       const healed = healUnit(ally, ally.maxHp * 0.16);
-      if (healed > 0) events.push({ uid: ally.uid, type: 'heal', label: `+${healed} HP` });
+      if (healed > 0) {
+        sampleHeal = Math.max(sampleHeal, healed);
+        events.push({ uid: ally.uid, type: 'heal', label: `+${healed} HP` });
+      }
       ally.ultimateGauge = clamp(ally.ultimateGauge + 12, 0, 100);
     });
+    actionFeed = `${actorShort} menggunakan ${card.name} → Tim (+${sampleHeal || '16%'} HP)`;
     pushLog(next, 'Heal Pulse memulihkan HP seluruh operatif tim.', 'buff');
     sfx = 'heal';
   } else if (card.category === 'utility') {
@@ -650,6 +675,7 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
     const drawnActual = next.hand.length - prevCount;
     chargeTeamUltimates(next.playerUnits, card.ultGain);
     events.push({ uid: ownerUnit.uid, type: 'buff', label: `DRAW +${drawnActual}` });
+    actionFeed = `${actorShort} menggunakan ${card.name} (+${drawnActual} Kartu · +${card.ultGain}% Ult)`;
     pushLog(
       next,
       `Draw Rush menarik +${drawnActual} kartu dan mengisi +${card.ultGain}% Ult.`,
@@ -668,12 +694,14 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
           label: `${h > 0 ? `+${h} HP ` : ''}${s > 0 ? `+${s} SHD` : ''}`.trim() || 'BUFF',
         });
       });
+      actionFeed = `${actorShort} mengaktifkan ${card.name} → Seluruh Tim (Heal & Shield)`;
       pushLog(
         next,
         `[ULTIMATE] ${ownerUnit.name} mengaktifkan ${card.name}: pemulihan & Shield seluruh tim!`,
         'ultimate'
       );
     } else if (ultType === 'all_enemies') {
+      let sampleDmg = 0;
       for (const enemy of aliveEnemies) {
         targetUids.push(enemy.uid);
         const { hpDamage } = applyDamageToUnit(
@@ -681,11 +709,13 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
           ownerUnit.atk * 1.5,
           enemy.isBroken
         );
+        sampleDmg = Math.max(sampleDmg, hpDamage);
         events.push({ uid: enemy.uid, type: 'damage', label: `-${hpDamage}` });
         if (enemy.alive && resolveEnemyBreakHit(next, enemy, 1, events)) {
           triggeredBreak = true;
         }
       }
+      actionFeed = `${actorShort} mengaktifkan ${card.name} → Semua Musuh (-${sampleDmg} | -1 Break)`;
       pushLog(
         next,
         `[ULTIMATE] ${ownerUnit.name} melancarkan ${card.name} ke seluruh musuh!`,
@@ -717,6 +747,9 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
       if (ownerUnit.id === 'origami') {
         aliveAllies.forEach((ally) => addUnitShield(ally, 320));
       }
+      actionFeed = `${actorShort} mengaktifkan ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage} | ${
+        triggeredBreak ? 'BREAK!' : '-2 Break'
+      })`;
       pushLog(
         next,
         `[ULTIMATE] ${ownerUnit.name} menghantam ${target.name} dengan ${card.name} (${hpDamage} damage)!`,
@@ -735,6 +768,7 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
     events,
     sfx,
     triggeredBreak,
+    actionFeed,
     animMeta: {
       attackerUid: ownerUnit.uid,
       attackerSide: 'player',
@@ -786,6 +820,7 @@ export function resolveEnemyStep(state, enemyUid) {
       events: [{ uid: actor.uid, type: 'buff', label: 'RECOVER BREAK' }],
       sfx: 'tab_switch',
       skipped: true,
+      actionFeed: `${actor.name.split(' ')[0]} terkena STUN — melewatkan giliran`,
       animMeta: null,
     };
   }
@@ -793,7 +828,15 @@ export function resolveEnemyStep(state, enemyUid) {
   const alivePlayers = next.playerUnits.filter((u) => u.alive);
   if (alivePlayers.length === 0) {
     checkWinner(next);
-    return { ok: true, state: next, events: [], sfx: 'attack_slash', skipped: true, animMeta: null };
+    return {
+      ok: true,
+      state: next,
+      events: [],
+      sfx: 'attack_slash',
+      skipped: true,
+      actionFeed: '',
+      animMeta: null,
+    };
   }
 
   if (
@@ -810,6 +853,7 @@ export function resolveEnemyStep(state, enemyUid) {
       events: [{ uid: actor.uid, type: 'buff', label: `+${gained} SHD` }],
       sfx: 'shield_buff',
       skipped: false,
+      actionFeed: `Enemy ${actor.name.split(' ')[0]} mengaktifkan Guard Shield (+${gained} SHD)`,
       animMeta: {
         attackerUid: actor.uid,
         attackerSide: 'ai',
@@ -864,6 +908,11 @@ export function resolveEnemyStep(state, enemyUid) {
     ],
     sfx: isUlt ? 'ultimate_cutin' : 'attack_slash',
     skipped: false,
+    actionFeed: `Enemy ${actor.name.split(' ')[0]} ${
+      isUlt ? 'Serangan Penuh' : 'menyerang'
+    } → ${target.name.split(' ')[0]} (-${hpDamage}${
+      shieldBlocked > 0 ? ` | ${shieldBlocked} SHD` : ''
+    })`,
     animMeta: {
       attackerUid: actor.uid,
       attackerSide: 'ai',
