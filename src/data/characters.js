@@ -723,9 +723,48 @@ export const CHARACTERS = [
   },
 ];
 
+const RANGED_CHARACTER_IDS = new Set([
+  'hannah',
+  'rihan',
+  'laura',
+  'reina',
+  'aileen',
+  'karin',
+  'gojo',
+  'sukuna',
+  'kurumi',
+  'mio',
+  'origami',
+]);
+
+for (const char of CHARACTERS) {
+  if (!char.attackType) {
+    char.attackType =
+      RANGED_CHARACTER_IDS.has(char.id) ||
+      char.roleClass === 'support' ||
+      char.roleClass === 'tactician'
+        ? 'ranged'
+        : 'melee';
+  }
+}
+
 export const CHARACTER_MAP = Object.fromEntries(
   CHARACTERS.map((char) => [char.id, char])
 );
+
+export function getCharacterAttackType(charOrId) {
+  const char =
+    typeof charOrId === 'string' ? CHARACTER_MAP[charOrId] : charOrId;
+  if (!char) return 'melee';
+  return (
+    char.attackType ||
+    (RANGED_CHARACTER_IDS.has(char.id) ||
+    char.roleClass === 'support' ||
+    char.roleClass === 'tactician'
+      ? 'ranged'
+      : 'melee')
+  );
+}
 
 export const AVAILABLE_CHARACTERS = CHARACTERS.filter(
   (char) => char.isAvailable !== false

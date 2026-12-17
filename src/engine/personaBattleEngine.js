@@ -1,4 +1,8 @@
-import { AVAILABLE_CHARACTERS, getCharacterById } from '../data/characters.js';
+import {
+  AVAILABLE_CHARACTERS,
+  getCharacterAttackType,
+  getCharacterById,
+} from '../data/characters.js';
 import { resolveCharacterVisuals } from '../data/skins.js';
 
 export const RUSH_START_AP = 3;
@@ -131,6 +135,8 @@ export function createRushUnit(char, side, slotIdx, equippedSkins = {}, aiDiffic
     id: char.id,
     side,
     slot: slotIdx,
+    line: slotIdx < 2 ? 'front' : 'back',
+    attackType: getCharacterAttackType(char),
     name: char.name,
     title: char.title,
     roleClass: char.roleClass || 'striker',
@@ -238,7 +244,6 @@ function syncReadyUltimatesToHand(state) {
     );
     if (!alreadyInHand) {
       if (state.hand.length >= RUSH_HAND_CAP) {
-        // Ganti 1 kartu non-ultimate paling kiri jika tangan penuh agar Ultimate emas tetap masuk
         const replaceableIdx = state.hand.findIndex((c) => !c.isUltimate);
         if (replaceableIdx >= 0) {
           state.hand.splice(replaceableIdx, 1);
@@ -357,7 +362,7 @@ function chargeTeamUltimates(units, amount, specificUid = null) {
 }
 
 /**
- * Buat state awal mode Rush Break (Card-Driven Turn-Based)
+ * Buat state awal mode Rush Break (mulai di fase 'SETUP' formasi Depan/Belakang)
  */
 export function createRushBreakState(
   playerCharIds,
@@ -372,26 +377,52 @@ export function createRushBreakState(
       ? validIds
       : AVAILABLE_CHARACTERS.slice(0, 4).map((c) => c.id);
 
+  // Urutan default cerdas saat setup: Vanguard/Striker melee di Baris Depan (0,1), Support/Ranged di Belakang (2,3)
+  const orderedPlayerChars = [...finalPlayerIds.map((id) => getCharacterById(id))].sort(
+    (a, b) => {
+      const rank = (c) =>
+        c.roleClass === 'vanguard'
+          ? 0
+          : getCharacterAttackType(c) === 'melee'
+            ? 1
+            : c.roleClass === 'tactician'
+              ? 2
+              : 3;
+      return rank(a) - rank(b);
+    }
+  );
+
   const enemyPool = shuffleArray(
     AVAILABLE_CHARACTERS.filter((c) => !finalPlayerIds.includes(c.id))
   );
   const enemyIds = (enemyPool.length >= 4 ? enemyPool : AVAILABLE_CHARACTERS)
     .slice(0, 4)
     .map((c) => c.id);
-
-  const playerUnits = finalPlayerIds.map((id, idx) =>
-    createRushUnit(getCharacterById(id), 'player', idx, equippedSkins, aiDifficulty)
+  const orderedEnemyChars = [...enemyIds.map((id) => getCharacterById(id))].sort(
+    (a, b) => {
+      const rank = (c) =>
+        c.roleClass === 'vanguard'
+          ? 0
+          : getCharacterAttackType(c) === 'melee'
+            ? 1
+            : 2;
+      return rank(a) - rank(b);
+    }
   );
-  const enemyUnits = enemyIds.map((id, idx) =>
-    createRushUnit(getCharacterById(id), 'ai', idx, {}, aiDifficulty)
+
+  const playerUnits = orderedPlayerChars.map((c, idx) =>
+    createRushUnit(c, 'player', idx, equippedSkins, aiDifficulty)
+  );
+  const enemyUnits = orderedEnemyChars.map((c, idx) =>
+    createRushUnit(c, 'ai', idx, {}, aiDifficulty)
   );
 
   const state = {
     mode: 'rush_break',
     aiDifficulty,
     round: 1,
-    activeSide: 'player', // 'player' | 'ai'
-    phase: 'ACTIVE', // 'ACTIVE' | 'FINISHED'
+    activeSide: 'player',
+    phase: 'SETUP', // 'SETUP' | 'ACTIVE' | 'FINISHED'
     winner: null,
     playerAp: RUSH_START_AP,
     roundMaxAp: RUSH_START_AP,
@@ -406,13 +437,58 @@ export function createRushBreakState(
         id: nextUid('log'),
         round: 1,
         tone: 'system',
-        text: 'Rush Break dimulai! Hancurkan Break Pip musuh untuk memicu STUN (+40% DMG) dan RUSH (+1 AP & +1 Kartu).',
+        text: 'Fase Setup: atur posisi Baris Depan & Baris Belakang lalu tekan Mulai Duel.',
       },
     ],
   };
 
   drawCardsIntoHand(state, 4);
   return state;
+}
+
+/**
+ * Tukar posisi 2 unit pemain selama fase SETUP (Baris Depan <-> Baris Belakang)
+ */
+export function swapRushFormationSlots(state, indexA, indexB) {
+  if (!state || state.phase !== 'SETUP') return state;
+  if (
+    indexA === indexB ||
+    indexA < 0 ||
+    indexB < 0 ||
+    indexA >= state.playerUnits.length ||
+    indexB >= state.playerUnits.length
+  ) {
+    return state;
+  }
+  const next = cloneState(state);
+  const unitA = next.playerUnits[indexA];
+  const unitB = next.playerUnits[indexB];
+  next.playerUnits[indexA] = {
+    ...unitB,
+    slot: indexA,
+    line: indexA < 2 ? 'front' : 'back',
+  };
+  next.playerUnits[indexB] = {
+    ...unitA,
+    slot: indexB,
+    line: indexB < 2 ? 'front' : 'back',
+  };
+  return next;
+}
+
+/**
+ * Kunci formasi Baris Depan / Belakang dan mulai Ronde 1.
+ */
+export function confirmRushFormation(state) {
+  if (!state || state.phase !== 'SETUP') return state;
+  const next = cloneState(state);
+  next.phase = 'ACTIVE';
+  pushLog(
+    next,
+    'Formasi terkunci! Ronde 1 dimulai (3 AP). Hancurkan Break Pip musuh untuk Stun (+40% DMG) & RUSH!',
+    'system'
+  );
+  return next;
 }
 
 function resolveEnemyBreakHit(state, target, breakAmount, events) {
@@ -422,7 +498,6 @@ function resolveEnemyBreakHit(state, target, breakAmount, events) {
     target.isBroken = true;
     target.stunned = true;
     target.shield = 0;
-    // Efek RUSH: +1 AP & +1 Kartu
     state.playerAp += 1;
     drawCardsIntoHand(state, 1);
     events.push({ uid: target.uid, type: 'weak', label: 'BREAK! · RUSH +1 AP/CARD' });
@@ -440,8 +515,8 @@ function resolveEnemyBreakHit(state, target, breakAmount, events) {
  * Mainkan 1 kartu dari tangan pemain pada giliran pemain.
  */
 export function playRushCard(state, cardUid, targetEnemyUid = null) {
-  if (!state || state.phase === 'FINISHED') {
-    return { ok: false, error: 'Pertempuran sudah selesai.' };
+  if (!state || state.phase !== 'ACTIVE') {
+    return { ok: false, error: 'Selesaikan fase setup atau duel sudah berakhir.' };
   }
   if (state.activeSide !== 'player') {
     return { ok: false, error: 'Tunggu giliran tim lawan selesai.' };
@@ -468,9 +543,10 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
     aliveAllies.reduce((sum, u) => sum + u.atk, 0) / aliveAllies.length;
   const ownerUnit =
     aliveAllies.find((u) => u.uid === card.ownerUid) || aliveAllies[0];
-  const atkPower = card.isUltimate ? ownerUnit.atk : Math.round((ownerUnit.atk + avgTeamAtk) / 2);
+  const atkPower = card.isUltimate
+    ? ownerUnit.atk
+    : Math.round((ownerUnit.atk + avgTeamAtk) / 2);
 
-  // Hapus kartu dari tangan dan kurangi AP
   next.hand.splice(cardIndex, 1);
   if (!card.isUltimate) {
     next.playerAp = Math.max(0, next.playerAp - card.cost);
@@ -481,10 +557,12 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
   const events = [];
   let triggeredBreak = false;
   let sfx = 'attack_slash';
+  const targetUids = [];
 
   if (card.category === 'attack') {
     const target =
       aliveEnemies.find((u) => u.uid === targetEnemyUid) || aliveEnemies[0];
+    targetUids.push(target.uid);
     const wasBroken = target.isBroken;
     const rawTotal = atkPower * card.atkMult;
     const hits = card.hits || 1;
@@ -517,7 +595,7 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
     });
     pushLog(
       next,
-      `${ownerUnit.name.split(' ')[0]} memainkan ${card.name} ke ${target.name} (${totalHpDmg} damage${
+      `${ownerUnit.name.split(' ')[0]} (${ownerUnit.attackType.toUpperCase()}) memainkan ${card.name} ke ${target.name} (${totalHpDmg} damage${
         card.breakDamage > 0 ? `, -${card.breakDamage} Break` : ''
       }).`,
       triggeredBreak ? 'ultimate' : 'clash'
@@ -525,7 +603,7 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
     sfx = triggeredBreak ? 'break_shatter' : 'attack_slash';
   } else if (card.category === 'shield') {
     const shieldAmount = Math.round(
-      aliveAllies.reduce((s, u) => s + u.maxHp, 0) / aliveAllies.length * 0.14
+      (aliveAllies.reduce((s, u) => s + u.maxHp, 0) / aliveAllies.length) * 0.14
     );
     aliveAllies.forEach((ally) => {
       const gained = addUnitShield(ally, shieldAmount);
@@ -548,7 +626,11 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
     const drawnActual = next.hand.length - prevCount;
     chargeTeamUltimates(next.playerUnits, card.ultGain);
     events.push({ uid: ownerUnit.uid, type: 'buff', label: `DRAW +${drawnActual}` });
-    pushLog(next, `Draw Rush menarik +${drawnActual} kartu dan mengisi +${card.ultGain}% Ult.`, 'buff');
+    pushLog(
+      next,
+      `Draw Rush menarik +${drawnActual} kartu dan mengisi +${card.ultGain}% Ult.`,
+      'buff'
+    );
     sfx = 'energy_surge';
   } else if (card.category === 'ultimate') {
     const ultType = card.ultimateTargetType || 'single_enemy';
@@ -569,6 +651,7 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
       );
     } else if (ultType === 'all_enemies') {
       for (const enemy of aliveEnemies) {
+        targetUids.push(enemy.uid);
         const { hpDamage } = applyDamageToUnit(
           enemy,
           ownerUnit.atk * 1.5,
@@ -589,6 +672,7 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
         ultType === 'lowest_enemy'
           ? [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
           : aliveEnemies.find((u) => u.uid === targetEnemyUid) || aliveEnemies[0];
+      targetUids.push(target.uid);
       const wasBroken = target.isBroken;
       const { hpDamage, shieldBlocked } = applyDamageToUnit(
         target,
@@ -627,6 +711,14 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
     events,
     sfx,
     triggeredBreak,
+    animMeta: {
+      attackerUid: ownerUnit.uid,
+      attackerSide: 'player',
+      attackType: ownerUnit.attackType || 'melee',
+      targetUids,
+      cardCategory: card.category,
+      elementColor: ownerUnit.ambientColor?.hex || '#0184FF',
+    },
   };
 }
 
@@ -634,28 +726,27 @@ export function playRushCard(state, cardUid, targetEnemyUid = null) {
  * Pemain menekan END TURN -> masuk fase giliran Enemy Team.
  */
 export function startEnemyRushTurn(state) {
-  if (!state || state.phase === 'FINISHED') return state;
+  if (!state || state.phase !== 'ACTIVE') return state;
   const next = cloneState(state);
   next.activeSide = 'ai';
   next.enemyHitsInRound = {};
-  pushLog(next, `Giliran Tim Pemain berakhir. Giliran Tim Musuh dimulai.`, 'system');
+  pushLog(next, 'Giliran Tim Pemain berakhir. Giliran Tim Musuh dimulai.', 'system');
   return next;
 }
 
 /**
- * Jalankan aksi seluruh musuh yang hidup dan tidak Stun, lalu siapkan Ronde Pemain baru.
+ * Jalankan aksi 1 musuh (melee memprioritaskan Baris Depan pemain lebih sering).
  */
 export function resolveEnemyStep(state, enemyUid) {
   if (!state || state.phase === 'FINISHED') {
-    return { ok: false, state, events: [], skipped: true };
+    return { ok: false, state, events: [], skipped: true, animMeta: null };
   }
   const next = cloneState(state);
   const actor = next.enemyUnits.find((u) => u.uid === enemyUid);
   if (!actor || !actor.alive) {
-    return { ok: false, state: next, events: [], skipped: true };
+    return { ok: false, state: next, events: [], skipped: true, animMeta: null };
   }
 
-  // Jika musuh Stun karena BREAK, giliran dilewati lalu Break Meter pulih kembali
   if (actor.stunned) {
     actor.stunned = false;
     actor.isBroken = false;
@@ -671,16 +762,16 @@ export function resolveEnemyStep(state, enemyUid) {
       events: [{ uid: actor.uid, type: 'buff', label: 'RECOVER BREAK' }],
       sfx: 'tab_switch',
       skipped: true,
+      animMeta: null,
     };
   }
 
   const alivePlayers = next.playerUnits.filter((u) => u.alive);
   if (alivePlayers.length === 0) {
     checkWinner(next);
-    return { ok: true, state: next, events: [], sfx: 'attack_slash', skipped: true };
+    return { ok: true, state: next, events: [], sfx: 'attack_slash', skipped: true, animMeta: null };
   }
 
-  // Support/Vanguard sesekali pasang Shield tipis ke tim musuh jika belum ada
   if (
     (actor.roleClass === 'support' || actor.roleClass === 'vanguard') &&
     actor.shield === 0 &&
@@ -695,21 +786,32 @@ export function resolveEnemyStep(state, enemyUid) {
       events: [{ uid: actor.uid, type: 'buff', label: `+${gained} SHD` }],
       sfx: 'shield_buff',
       skipped: false,
+      animMeta: {
+        attackerUid: actor.uid,
+        attackerSide: 'ai',
+        attackType: actor.attackType || 'ranged',
+        targetUids: [],
+        cardCategory: 'shield',
+        elementColor: actor.ambientColor?.hex || '#5B8FB9',
+      },
     };
   }
 
-  // Anti-focus-fire di R1-R2 agar tidak kill instan di awal
   let pool = alivePlayers;
   if (next.round <= 2 && alivePlayers.length > 1) {
     const capped = alivePlayers.filter((u) => (next.enemyHitsInRound?.[u.uid] || 0) < 2);
     if (capped.length > 0) pool = capped;
   }
 
-  const target = pool[Math.floor(Math.random() * pool.length)];
+  // Baris Depan lebih sering ditarget oleh serangan musuh (70% prioritas jika Baris Depan masih ada)
+  const frontCandidates = pool.filter((u) => u.line === 'front');
+  const chosenPool =
+    frontCandidates.length > 0 && Math.random() < 0.72 ? frontCandidates : pool;
+  const target = chosenPool[Math.floor(Math.random() * chosenPool.length)];
   next.enemyHitsInRound[target.uid] = (next.enemyHitsInRound[target.uid] || 0) + 1;
 
-  const mult = actor.ultimateGauge >= 100 ? 1.45 : 0.95;
   const isUlt = actor.ultimateGauge >= 100;
+  const mult = isUlt ? 1.45 : 0.95;
   if (isUlt) actor.ultimateGauge = 0;
   else actor.ultimateGauge = clamp(actor.ultimateGauge + 35, 0, 100);
 
@@ -718,7 +820,9 @@ export function resolveEnemyStep(state, enemyUid) {
 
   pushLog(
     next,
-    `Enemy ${actor.name} ${isUlt ? 'melancarkan Serangan Penuh' : 'menyerang'} ke ${target.name} (${hpDamage} damage).`,
+    `Enemy ${actor.name} (${actor.attackType.toUpperCase()}) ${
+      isUlt ? 'melancarkan Serangan Penuh' : 'menyerang'
+    } ke ${target.name} (${hpDamage} damage).`,
     'debuff'
   );
   syncReadyUltimatesToHand(next);
@@ -736,11 +840,19 @@ export function resolveEnemyStep(state, enemyUid) {
     ],
     sfx: isUlt ? 'ultimate_cutin' : 'attack_slash',
     skipped: false,
+    animMeta: {
+      attackerUid: actor.uid,
+      attackerSide: 'ai',
+      attackType: actor.attackType || 'melee',
+      targetUids: [target.uid],
+      cardCategory: 'attack',
+      elementColor: actor.ambientColor?.hex || '#C76D6D',
+    },
   };
 }
 
 export function advanceToNextPlayerRound(state) {
-  if (!state || state.phase === 'FINISHED') return state;
+  if (!state || state.phase !== 'ACTIVE') return state;
   const next = cloneState(state);
   next.round += 1;
   next.activeSide = 'player';
@@ -755,7 +867,6 @@ export function advanceToNextPlayerRound(state) {
     }
   }
 
-  // Simpan kartu Ultimate 0 AP yang masih di tangan, ganti kartu reguler agar tangan segar berisi 5 kartu
   next.hand = next.hand.filter((c) => c.isUltimate);
   drawCardsIntoHand(next, 5 - next.hand.length);
   syncReadyUltimatesToHand(next);

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Check,
   Crosshair,
   HeartPulse,
   HelpCircle,
   Layers,
+  Play,
   RotateCcw,
   ScrollText,
   Shield,
@@ -21,10 +23,12 @@ import {
 } from 'lucide-react';
 import {
   advanceToNextPlayerRound,
+  confirmRushFormation,
   createRushBreakState,
   playRushCard,
   resolveEnemyStep,
   startEnemyRushTurn,
+  swapRushFormationSlots,
 } from '../engine/personaBattleEngine.js';
 import { DUEL_REWARD_AI_SHARDS } from '../engine/gachaEngine.js';
 import { recordPlayerMatchResult } from '../lib/supabase.js';
@@ -74,6 +78,21 @@ const CARD_VISUAL_META = {
   },
 };
 
+function getSideViewCoords(side, slot) {
+  const isTop = slot % 2 === 0;
+  const isFront = slot < 2;
+  const x =
+    side === 'player'
+      ? isFront
+        ? 30
+        : 13
+      : isFront
+        ? 70
+        : 87;
+  const y = isTop ? 33 : 68;
+  return { x, y };
+}
+
 export default function PersonaBattle({
   playerCharIds = [],
   aiDifficulty = 'normal',
@@ -89,8 +108,12 @@ export default function PersonaBattle({
       playerProfile?.equippedSkins || {}
     )
   );
+  const [setupSwapSlot, setSetupSwapSlot] = useState(null);
   const [selectedCardUid, setSelectedCardUid] = useState(null);
-  const [activeEnemyUid, setActiveEnemyUid] = useState(null);
+  const [actingUid, setActingUid] = useState(null);
+  const [meleeLungeUid, setMeleeLungeUid] = useState(null);
+  const [hitUid, setHitUid] = useState(null);
+  const [projectile, setProjectile] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
   const [ultimateCutIn, setUltimateCutIn] = useState(null);
   const [popupsByUnit, setPopupsByUnit] = useState({});
@@ -113,6 +136,7 @@ export default function PersonaBattle({
     };
   }, []);
 
+  const isSetup = battle.phase === 'SETUP';
   const isPlayerTurn = battle.phase === 'ACTIVE' && battle.activeSide === 'player';
   const selectedCard = battle.hand.find((c) => c.uid === selectedCardUid) || null;
   const needsEnemyTarget = Boolean(
@@ -122,7 +146,6 @@ export default function PersonaBattle({
     isPlayerTurn && selectedCard && selectedCard.targetRule === 'instant'
   );
 
-  // Catat skor & reward saat menang/kalah
   useEffect(() => {
     if (battle.phase !== 'FINISHED' || recordedMatchRef.current || !playerProfile?.id) {
       return;
@@ -171,6 +194,99 @@ export default function PersonaBattle({
     }, 1550);
   };
 
+  /**
+   * Animasi 2D Side-View:
+   * - 'melee': unit meluncur maju ke tengah mendekati target lalu memukul & kembali
+   * - 'ranged': unit diam di tempat dan meluncurkan proyektil cahaya ke target
+   */
+  const playUnitAttackMotion = async (animMeta, token) => {
+    if (!animMeta || !animMeta.attackerUid) return;
+    const { attackerUid, attackerSide, attackType, targetUids, cardCategory, elementColor } =
+      animMeta;
+
+    setActingUid(attackerUid);
+
+    if (cardCategory !== 'attack' && cardCategory !== 'ultimate') {
+      await sleep(160);
+      if (runTokenRef.current === token) setActingUid(null);
+      return;
+    }
+
+    const firstTargetUid = targetUids?.[0] || null;
+    const targetUnit =
+      battleRef.current.enemyUnits.find((u) => u.uid === firstTargetUid) ||
+      battleRef.current.playerUnits.find((u) => u.uid === firstTargetUid) ||
+      null;
+    const attackerUnit =
+      battleRef.current.playerUnits.find((u) => u.uid === attackerUid) ||
+      battleRef.current.enemyUnits.find((u) => u.uid === attackerUid) ||
+      null;
+
+    if (attackType === 'melee') {
+      setMeleeLungeUid(attackerUid);
+      await sleep(160);
+      if (runTokenRef.current !== token) return;
+      if (firstTargetUid) setHitUid(firstTargetUid);
+      await sleep(140);
+      if (runTokenRef.current !== token) return;
+      setMeleeLungeUid(null);
+    } else if (attackerUnit && targetUnit) {
+      const from = getSideViewCoords(attackerSide, attackerUnit.slot);
+      const to = getSideViewCoords(targetUnit.side, targetUnit.slot);
+      const angleDeg = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+      const projId = `proj-${Date.now()}`;
+
+      setProjectile({
+        id: projId,
+        x: from.x,
+        y: from.y,
+        angleDeg,
+        color: elementColor || (attackerSide === 'player' ? '#0184FF' : '#C76D6D'),
+      });
+      await sleep(24);
+      if (runTokenRef.current !== token) return;
+      setProjectile({
+        id: projId,
+        x: to.x,
+        y: to.y,
+        angleDeg,
+        color: elementColor || (attackerSide === 'player' ? '#0184FF' : '#C76D6D'),
+      });
+      await sleep(220);
+      if (runTokenRef.current !== token) return;
+      setProjectile(null);
+      if (firstTargetUid) setHitUid(firstTargetUid);
+    }
+
+    await sleep(150);
+    if (runTokenRef.current !== token) return;
+    setHitUid(null);
+    setActingUid(null);
+  };
+
+  const handleSetupUnitTap = (slotIdx) => {
+    if (!isSetup || isBusy) return;
+    playSfx('tab_switch');
+    if (setupSwapSlot === null) {
+      setSetupSwapSlot(slotIdx);
+      return;
+    }
+    if (setupSwapSlot === slotIdx) {
+      setSetupSwapSlot(null);
+      return;
+    }
+    setBattle((prev) => swapRushFormationSlots(prev, setupSwapSlot, slotIdx));
+    playSfx('card_pick');
+    setSetupSwapSlot(null);
+  };
+
+  const handleConfirmSetup = () => {
+    if (!isSetup) return;
+    playSfx('card_drop');
+    setSetupSwapSlot(null);
+    setBattle((prev) => confirmRushFormation(prev));
+  };
+
   const executeCardPlay = async (card, targetEnemyUid = null) => {
     if (!card || !isPlayerTurn || isBusy) return;
     if (!card.isUltimate && battleRef.current.playerAp < card.cost) {
@@ -180,14 +296,14 @@ export default function PersonaBattle({
     }
 
     setSelectedCardUid(null);
+    setIsBusy(true);
+    const token = ++runTokenRef.current;
 
     if (card.isUltimate) {
       const caster = battleRef.current.playerUnits.find(
         (u) => u.uid === card.ownerUid
       );
       if (caster) {
-        setIsBusy(true);
-        const token = ++runTokenRef.current;
         setUltimateCutIn({
           character: caster,
           actorLabel: 'RUSH BREAK ULTIMATE',
@@ -208,6 +324,10 @@ export default function PersonaBattle({
       return;
     }
 
+    // Putar animasi 2D side-view melee/ranged sebelum/bersama dampak
+    await playUnitAttackMotion(res.animMeta, token);
+    if (runTokenRef.current !== token) return;
+
     playSfx(res.sfx || 'card_drop');
     if (res.triggeredBreak) {
       triggerBanner('BREAK!! STUN 1 GILIRAN · RUSH +1 AP & +1 KARTU!');
@@ -227,7 +347,6 @@ export default function PersonaBattle({
       return;
     }
 
-    // Jika kartu sama ditekan lagi: untuk kartu instant langsung aktif, untuk enemy-target batalkan pilih
     if (selectedCardUid === card.uid) {
       if (card.targetRule === 'instant') {
         executeCardPlay(card, null);
@@ -268,21 +387,26 @@ export default function PersonaBattle({
       if (runTokenRef.current !== token) return;
       if (working.phase === 'FINISHED') break;
 
-      setActiveEnemyUid(enemyUid);
-      await sleep(420);
+      setActingUid(enemyUid);
+      await sleep(220);
       if (runTokenRef.current !== token) return;
 
       const stepRes = resolveEnemyStep(working, enemyUid);
+      if (stepRes.animMeta && !stepRes.skipped) {
+        await playUnitAttackMotion(stepRes.animMeta, token);
+        if (runTokenRef.current !== token) return;
+      }
+
       working = stepRes.state;
       playSfx(stepRes.sfx || 'attack_slash');
       spawnPopups(stepRes.events);
       setBattle(working);
 
-      await sleep(stepRes.skipped ? 320 : 460);
+      await sleep(stepRes.skipped ? 280 : 320);
     }
 
     if (runTokenRef.current !== token) return;
-    setActiveEnemyUid(null);
+    setActingUid(null);
 
     if (working.phase !== 'FINISHED') {
       working = advanceToNextPlayerRound(working);
@@ -296,8 +420,12 @@ export default function PersonaBattle({
     runTokenRef.current += 1;
     recordedMatchRef.current = false;
     setUltimateCutIn(null);
+    setSetupSwapSlot(null);
     setSelectedCardUid(null);
-    setActiveEnemyUid(null);
+    setActingUid(null);
+    setMeleeLungeUid(null);
+    setHitUid(null);
+    setProjectile(null);
     setIsBusy(false);
     setPopupsByUnit({});
     setBannerFlash('');
@@ -313,11 +441,11 @@ export default function PersonaBattle({
   const renderPopupStack = (popups) => {
     if (!popups || popups.length === 0) return null;
     return (
-      <div className="pointer-events-none absolute inset-x-0 -top-6 z-30 flex flex-col items-center gap-0.5">
+      <div className="pointer-events-none absolute inset-x-0 -top-5 z-40 flex flex-col items-center gap-0.5">
         {popups.map((p) => (
           <span
             key={p.id}
-            className={`animate-float-up rounded-[2px] px-2 py-0.5 font-display text-[10.5px] font-bold shadow-md ${
+            className={`animate-float-up rounded-[2px] px-1.5 py-0.5 font-display text-[10px] font-bold shadow-md ${
               p.type === 'weak'
                 ? 'bg-[#C8A97E] text-[#111317]'
                 : p.type === 'heal' || p.type === 'buff'
@@ -332,83 +460,241 @@ export default function PersonaBattle({
     );
   };
 
+  const renderSideUnitCard = (unit, side, slotIdx) => {
+    if (!unit) return null;
+    const isPlayer = side === 'player';
+    const hpPct = Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100));
+    const ultPct = Math.max(0, Math.min(100, unit.ultimateGauge || 0));
+    const isActing = actingUid === unit.uid && unit.alive;
+    const isLunging = meleeLungeUid === unit.uid;
+    const isHit = hitUid === unit.uid;
+    const isSwapSelected = isSetup && isPlayer && setupSwapSlot === slotIdx;
+    const targetable = !isPlayer && needsEnemyTarget && unit.alive;
+    const popups = popupsByUnit[unit.uid] || [];
+
+    const lungeClass = isLunging
+      ? isPlayer
+        ? 'translate-x-12 sm:translate-x-24 scale-105 z-30'
+        : '-translate-x-12 sm:-translate-x-24 scale-105 z-30'
+      : '';
+
+    return (
+      <button
+        key={unit.uid}
+        type="button"
+        disabled={
+          !unit.alive && !isSetup
+            ? true
+            : isPlayer && !isSetup
+        }
+        onClick={() => {
+          if (isSetup && isPlayer) {
+            handleSetupUnitTap(slotIdx);
+          } else if (!isPlayer) {
+            handleEnemyClick(unit);
+          }
+        }}
+        className={`relative flex h-[110px] w-[96px] flex-col justify-between overflow-visible rounded-[2px] border p-1 text-left transition-transform duration-150 sm:h-[136px] sm:w-[116px] sm:p-1.5 md:h-[150px] md:w-[132px] [@media(max-height:480px)]:h-[84px] [@media(max-height:480px)]:w-[92px] [@media(max-height:480px)]:p-1 ${lungeClass} ${
+          isHit ? 'animate-unit-hit' : ''
+        } ${
+          !unit.alive
+            ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface)]/45 opacity-35 grayscale'
+            : isSwapSelected
+              ? 'cursor-pointer border-[#0184FF] bg-[var(--bg-surface)] ring-2 ring-[#0184FF]'
+              : targetable
+                ? 'cursor-pointer border-[#C76D6D] bg-[var(--bg-surface)] ring-2 ring-[#C76D6D]'
+                : isActing
+                  ? 'border-[#C8A97E] bg-[var(--bg-surface)] ring-2 ring-[#C8A97E]'
+                  : isPlayer && isSetup
+                    ? 'cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[#0184FF]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/95'
+        } ${
+          unit.alive
+            ? isPlayer
+              ? 'border-r-2 border-r-[#0184FF]'
+              : 'border-l-2 border-l-[#C76D6D]'
+            : ''
+        }`}
+      >
+        {renderPopupStack(popups)}
+
+        {/* Break Meter untuk Enemy, atau Badge Melee/Ranged + Ult Ready untuk Player */}
+        {!isPlayer ? (
+          <div className="flex shrink-0 items-center justify-between gap-1">
+            {unit.isBroken && unit.alive ? (
+              <span className="w-full rounded-[2px] bg-[#C8A97E] px-1 py-0 text-center font-display text-[9px] font-bold text-[#111317]">
+                BREAK! +40%
+              </span>
+            ) : (
+              <>
+                <div className="flex items-center gap-0.5">
+                  {Array.from({ length: unit.maxBreakPips }).map((_, idx) => (
+                    <span
+                      key={`brk-${unit.uid}-${idx}`}
+                      className={`h-2 w-1.5 rounded-[1px] border sm:h-2.5 sm:w-2 [@media(max-height:480px)]:h-1.5 [@media(max-height:480px)]:w-1.5 ${
+                        idx < unit.breakPips
+                          ? 'border-white/80 bg-[#ECEEF2]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] opacity-45'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="inline-flex items-center gap-0.5 font-display text-[10px] font-bold tabular-nums text-[var(--text-primary)] [@media(max-height:480px)]:text-[9px]">
+                  <Shield className="h-2.5 w-2.5 text-[#ECEEF2]" />
+                  {unit.breakPips}
+                </span>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="flex shrink-0 items-center justify-between gap-1">
+            <span className="rounded-[2px] bg-[var(--bg-elevated)] px-1 py-0 text-[8px] font-bold uppercase text-[var(--text-secondary)]">
+              {unit.attackType}
+            </span>
+            {ultPct >= 100 && unit.alive ? (
+              <span className="rounded-[2px] bg-[#C8A97E] px-1 py-0 text-[8px] font-bold text-[#111317]">
+                ULT
+              </span>
+            ) : (
+              <span className="text-[8.5px] font-bold tabular-nums text-[#5B8FB9]">
+                {ultPct}%
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Portrait */}
+        <div className="relative my-0.5 min-h-0 flex-1 overflow-hidden rounded-[2px] bg-[var(--bg-canvas)]">
+          <CharacterArt
+            src={unit.portrait}
+            fallbackSrc={unit.fallbackPortrait}
+            alt={unit.name}
+            name={unit.name}
+            ambientColor={unit.ambientColor}
+            className="h-full w-full object-cover object-top"
+          />
+
+          {/* Hit Flash Overlay */}
+          {isHit && (
+            <div className="pointer-events-none absolute inset-0 bg-white/45" />
+          )}
+
+          {/* Stun Stamp */}
+          {unit.stunned && unit.alive && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50">
+              <span className="-rotate-6 rounded-[2px] bg-[#C8A97E] px-1.5 py-0.5 font-display text-[9px] font-bold text-[#111317]">
+                STUNNED
+              </span>
+            </div>
+          )}
+
+          {targetable && (
+            <span className="pointer-events-none absolute left-1/2 top-1 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-[2px] bg-[#C76D6D] px-1 py-0 text-[8px] font-bold text-white">
+              <Crosshair className="h-2.5 w-2.5" />
+              SERANG
+            </span>
+          )}
+
+          {unit.shield > 0 && unit.alive && (
+            <span className="pointer-events-none absolute bottom-0.5 left-0.5 rounded-[1px] bg-[#181B21]/90 px-1 py-0 text-[8px] font-bold tabular-nums text-[#5B8FB9]">
+              +{unit.shield} SHD
+            </span>
+          )}
+
+          {isSwapSelected && (
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-[#0184FF] py-0.5 text-center text-[8px] font-bold text-white">
+              PINDAH
+            </span>
+          )}
+        </div>
+
+        {/* Name + HP Bar (+ Ult micro-bar on player) */}
+        <div className="shrink-0 space-y-0.5">
+          <div className="flex items-center justify-between gap-1">
+            <span className="truncate font-display text-[10px] font-bold text-[var(--text-primary)] [@media(max-height:480px)]:text-[9px]">
+              {unit.name.split(' ')[0]}
+            </span>
+            <span
+              className={`text-[9px] font-bold tabular-nums [@media(max-height:480px)]:text-[8px] ${
+                isPlayer ? 'text-[#6BA384]' : 'text-[#C76D6D]'
+              }`}
+            >
+              {unit.hp}
+            </span>
+          </div>
+          <div className="h-1 w-full overflow-hidden rounded-[1px] bg-[var(--bg-elevated)]">
+            <div
+              className={`h-full transition-all duration-300 ${
+                isPlayer ? 'bg-[#6BA384]' : hpPct > 30 ? 'bg-[#C76D6D]' : 'bg-[#E05252]'
+              }`}
+              style={{ width: `${hpPct}%` }}
+            />
+          </div>
+        </div>
+      </button>
+    );
+  };
+
+  // Bagi 4 slot menjadi Baris Depan [0, 1] & Baris Belakang [2, 3]
+  const playerFrontIndices = [0, 1].filter((i) => battle.playerUnits[i]);
+  const playerBackIndices = [2, 3].filter((i) => battle.playerUnits[i]);
+  const enemyFrontIndices = [0, 1].filter((i) => battle.enemyUnits[i]);
+  const enemyBackIndices = [2, 3].filter((i) => battle.enemyUnits[i]);
+
   return (
     <div className="safe-area-shell relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] select-none">
-      {/* Atmosferik Spotlight + SVG Tactical Circle / Horizon (Light & Dark Theme Aware) */}
+      {/* Atmospheric Spotlight + Tactical Grid / Perspective Stage Lines */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
-          background:
-            'radial-gradient(ellipse 72% 52% at 50% 35%, color-mix(in srgb, var(--accent-astral) 14%, transparent) 0%, transparent 66%)',
+          backgroundImage: [
+            'radial-gradient(circle at 24% 48%, color-mix(in srgb, #0184FF 13%, transparent) 0%, transparent 45%)',
+            'radial-gradient(circle at 76% 48%, color-mix(in srgb, #C76D6D 13%, transparent) 0%, transparent 45%)',
+          ].join(', '),
         }}
       />
       <svg
         aria-hidden="true"
         viewBox="0 0 1200 700"
-        preserveAspectRatio="xMidYMid slice"
+        preserveAspectRatio="none"
         className="pointer-events-none absolute inset-0 h-full w-full text-[var(--text-primary)] opacity-[0.06]"
       >
-        <circle cx="600" cy="270" r="220" fill="none" stroke="currentColor" strokeWidth="1" />
-        <circle
-          cx="600"
-          cy="270"
-          r="330"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1"
-          strokeDasharray="6 8"
-        />
-        <line x1="80" y1="395" x2="1120" y2="395" stroke="currentColor" strokeWidth="1" />
+        <line x1="600" y1="60" x2="600" y2="540" stroke="currentColor" strokeWidth="1" strokeDasharray="6 6" />
+        <line x1="60" y1="490" x2="1140" y2="490" stroke="currentColor" strokeWidth="1" />
+        <line x1="180" y1="160" x2="60" y2="540" stroke="currentColor" strokeWidth="1" />
+        <line x1="1020" y1="160" x2="1140" y2="540" stroke="currentColor" strokeWidth="1" />
+        <circle cx="600" cy="330" r="140" fill="none" stroke="currentColor" strokeWidth="1" />
       </svg>
 
       {/* ================================================================
-          1. TOP BAR TIPIS (h-10 / compact h-8 di mobile landscape)
+          1. TOP HUD BAR (h-9 / [@media(max-height:480px)]:h-8)
          ================================================================ */}
-      <header className="relative z-20 flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 backdrop-blur-sm sm:px-4 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:px-2">
+      <header className="relative z-20 flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 backdrop-blur-sm sm:h-10 sm:px-4 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:px-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="font-display text-[12px] font-bold tracking-wide text-[var(--text-primary)] sm:text-[13px]">
+          <span className="font-display text-[12px] font-bold tracking-wide sm:text-[13px]">
             Rush Break
           </span>
-          <span className="rounded-[2px] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[var(--text-primary)]">
+          <span className="rounded-[2px] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
             R{battle.round}
           </span>
           <span
             className={`rounded-[2px] px-2 py-0.5 text-[10px] font-bold ${
-              isPlayerTurn
-                ? 'bg-[#0184FF] text-white'
-                : 'bg-[#C76D6D] text-white'
+              isSetup
+                ? 'bg-[#C8A97E] text-[#111317]'
+                : isPlayerTurn
+                  ? 'bg-[#0184FF] text-white'
+                  : 'bg-[#C76D6D] text-white'
             }`}
           >
-            {isPlayerTurn ? 'Giliran Kamu' : 'Giliran Musuh'}
+            {isSetup ? 'Setup Formasi' : isPlayerTurn ? 'Giliran Kamu' : 'Giliran Musuh'}
           </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {/* AP Meter + Pips */}
-          <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[var(--text-primary)] [@media(max-height:480px)]:py-0">
-            <Zap className="h-3 w-3 text-[#C8A97E]" />
-            <span>
-              {battle.playerAp}/{battle.roundMaxAp} AP
-            </span>
-            <span className="hidden items-center gap-0.5 sm:inline-flex">
-              {Array.from({ length: Math.max(battle.roundMaxAp, battle.playerAp) }).map(
-                (_, i) => (
-                  <span
-                    key={`ap-${i}`}
-                    className={`h-2 w-1.5 rounded-[1px] ${
-                      i < battle.playerAp ? 'bg-[#0184FF]' : 'bg-[var(--border-subtle)]'
-                    }`}
-                  />
-                )
-              )}
-            </span>
-          </div>
-
-          <span className="hidden rounded-[2px] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-[var(--text-secondary)] sm:inline">
+          <span className="rounded-[2px] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--text-secondary)]">
             Deck {battle.drawPile.length}
           </span>
-
           {onOpenGuide && (
             <button
               type="button"
@@ -417,7 +703,7 @@ export default function PersonaBattle({
                 onOpenGuide();
               }}
               aria-label="Codex"
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[2px] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[2px] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6"
             >
               <HelpCircle className="h-3.5 w-3.5" />
             </button>
@@ -429,7 +715,7 @@ export default function PersonaBattle({
               setIsLogOpen((p) => !p);
             }}
             aria-label="Battle Log"
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-elevated)] px-2 text-[10.5px] font-semibold tabular-nums text-[var(--text-primary)] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:px-1.5"
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-elevated)] px-2 text-[10px] font-semibold tabular-nums [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:px-1.5"
           >
             <ScrollText className="h-3 w-3 text-[#5B8FB9]" />
             <span>{battle.logs.length}</span>
@@ -438,7 +724,7 @@ export default function PersonaBattle({
             type="button"
             onClick={() => setMuted(toggleSoundMuted())}
             aria-label="Toggle Sound"
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[2px] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6"
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[2px] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6"
           >
             {muted ? (
               <VolumeX className="h-3.5 w-3.5 text-[#C76D6D]" />
@@ -450,7 +736,7 @@ export default function PersonaBattle({
             type="button"
             onClick={onBackToMenu}
             aria-label="Keluar"
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-elevated)] px-2 text-[10.5px] font-semibold text-[#C76D6D] transition hover:opacity-85 [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:px-1.5"
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-[var(--bg-elevated)] px-2 text-[10px] font-semibold text-[#C76D6D] hover:opacity-85 [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:px-1.5"
           >
             <ArrowLeft className="h-3 w-3" />
             <span className="hidden sm:inline">Keluar</span>
@@ -459,144 +745,132 @@ export default function PersonaBattle({
       </header>
 
       {/* ================================================================
-          2. ARENA TENGAH: BARIS 4 MUSUH + BREAK PIPS + RUSH FLASH
+          2. ARENA 2D SIDE-VIEW (KIRI: TIM PEMAIN | TENGAH: AKSI | KANAN: TIM MUSUH)
          ================================================================ */}
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2.5 pt-2 pb-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:pt-1">
-        {/* Flash / Target Prompt */}
+      <main className="relative z-10 flex min-h-0 flex-1 items-center justify-between gap-2 px-3 py-1 sm:px-6 sm:py-2 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-0.5">
+        {/* Flash Notice di Atas Tengah */}
         <div className="pointer-events-none absolute inset-x-0 top-1.5 z-30 flex justify-center">
           {bannerFlash ? (
-            <div className="rounded-[2px] bg-[#C8A97E] px-3 py-0.5 font-display text-[11.5px] font-bold text-[#111317] shadow-md">
+            <div className="rounded-[2px] bg-[#C8A97E] px-3 py-0.5 font-display text-[11px] font-bold text-[#111317] shadow-md">
               {bannerFlash}
             </div>
           ) : needsEnemyTarget ? (
             <div className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#C76D6D] px-3 py-0.5 font-display text-[11px] font-bold text-white shadow-sm">
               <Crosshair className="h-3 w-3" />
-              <span>Tap musuh untuk melancarkan {selectedCard?.name}</span>
+              <span>Tap musuh di kanan untuk {selectedCard?.name}</span>
             </div>
           ) : null}
         </div>
 
-        {/* Enemy Row */}
-        <div className="flex w-full max-w-4xl items-end justify-center gap-2 sm:gap-4 md:gap-5 [@media(max-height:480px)]:gap-2">
-          {battle.enemyUnits.map((enemy) => {
-            const hpPct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
-            const isEnemyActing = activeEnemyUid === enemy.uid && enemy.alive;
-            const targetable = needsEnemyTarget && enemy.alive;
-            const popups = popupsByUnit[enemy.uid] || [];
+        {/* SISI KIRI: TIM PEMAIN (BELAKANG di kiri luar, DEPAN di kanan dekat tengah) */}
+        <section className="flex items-center gap-2 sm:gap-3.5 [@media(max-height:480px)]:gap-1.5">
+          {playerBackIndices.length > 0 && (
+            <div className="flex flex-col items-center gap-1 [@media(max-height:480px)]:gap-0.5">
+              <span className="text-[9.5px] font-semibold text-[var(--text-secondary)]">
+                Belakang
+              </span>
+              <div className="flex flex-col gap-1.5 sm:gap-2.5 [@media(max-height:480px)]:gap-1">
+                {playerBackIndices.map((slotIdx) =>
+                  renderSideUnitCard(battle.playerUnits[slotIdx], 'player', slotIdx)
+                )}
+              </div>
+            </div>
+          )}
 
-            return (
+          <div className="flex flex-col items-center gap-1 [@media(max-height:480px)]:gap-0.5">
+            <span className="text-[9.5px] font-bold text-[#0184FF]">
+              Depan
+            </span>
+            <div className="flex flex-col gap-1.5 sm:gap-2.5 [@media(max-height:480px)]:gap-1">
+              {playerFrontIndices.map((slotIdx) =>
+                renderSideUnitCard(battle.playerUnits[slotIdx], 'player', slotIdx)
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* TENGAH: SETUP PHASE CONTROL ATAU RUANG DUEL */}
+        <section className="flex min-w-0 flex-1 flex-col items-center justify-center px-2">
+          {isSetup && (
+            <div className="pointer-events-auto flex max-w-[230px] flex-col items-center gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 p-3 text-center shadow-lg [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:p-2">
+              <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0184FF]">
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                <span>Setup Formasi</span>
+              </div>
+              <p className="text-[10.5px] leading-snug text-[var(--text-secondary)] [@media(max-height:480px)]:text-[9.5px]">
+                Tap 2 unit tim di kiri untuk tukar posisi Baris Depan &amp; Belakang.
+              </p>
               <button
-                key={enemy.uid}
                 type="button"
-                disabled={!enemy.alive}
-                onClick={() => handleEnemyClick(enemy)}
-                className={`group relative flex w-[22vw] max-w-[146px] flex-col items-stretch rounded-[2px] border p-1.5 text-left transition-all duration-150 sm:max-w-[170px] sm:p-2 md:max-w-[188px] [@media(max-height:480px)]:w-[18.5vw] [@media(max-height:480px)]:max-w-[122px] [@media(max-height:480px)]:p-1 ${
-                  !enemy.alive
-                    ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface)]/50 opacity-35 grayscale'
-                    : targetable
-                      ? 'cursor-pointer -translate-y-1 border-[#C76D6D] bg-[var(--bg-surface)] ring-2 ring-[#C76D6D]/75'
-                      : isEnemyActing
-                        ? '-translate-y-1 border-[#C8A97E] bg-[var(--bg-surface)] ring-1 ring-[#C8A97E]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/95'
-                }`}
+                onClick={handleConfirmSetup}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[2px] bg-[#0184FF] px-3 py-2 font-display text-[12px] font-bold text-white transition hover:brightness-110 active:scale-[0.97] [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-[11px]"
               >
-                {renderPopupStack(popups)}
-
-                {/* Break Meter Bar Prominent Above Portrait */}
-                <div className="mb-1 flex items-center justify-between gap-1 [@media(max-height:480px)]:mb-0.5">
-                  {enemy.isBroken && enemy.alive ? (
-                    <span className="inline-flex w-full items-center justify-center rounded-[2px] bg-[#C8A97E] px-1.5 py-0.5 font-display text-[10px] font-bold text-[#111317] [@media(max-height:480px)]:text-[9px]">
-                      BREAK! +40%
-                    </span>
-                  ) : (
-                    <>
-                      <div className="flex items-center gap-0.5">
-                        {Array.from({ length: enemy.maxBreakPips }).map((_, idx) => (
-                          <span
-                            key={`brk-${enemy.uid}-${idx}`}
-                            className={`inline-flex h-2.5 w-2 items-center justify-center rounded-[1px] border sm:h-3 sm:w-2.5 [@media(max-height:480px)]:h-2 [@media(max-height:480px)]:w-1.5 ${
-                              idx < enemy.breakPips
-                                ? 'border-white/75 bg-[#ECEEF2]'
-                                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] opacity-45'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <span className="inline-flex items-center gap-0.5 font-display text-[11px] font-bold tabular-nums text-[var(--text-primary)] [@media(max-height:480px)]:text-[10px]">
-                        <Shield className="h-3 w-3 text-[#ECEEF2]" />
-                        {enemy.breakPips}
-                      </span>
-                    </>
-                  )}
-                </div>
-
-                {/* Enemy Portrait */}
-                <div className="relative h-[18dvh] min-h-[70px] max-h-[154px] w-full overflow-hidden rounded-[2px] bg-[var(--bg-canvas)] [@media(max-height:480px)]:h-[70px] [@media(max-height:480px)]:min-h-[64px]">
-                  <CharacterArt
-                    src={enemy.portrait}
-                    fallbackSrc={enemy.fallbackPortrait}
-                    alt={enemy.name}
-                    name={enemy.name}
-                    ambientColor={enemy.ambientColor}
-                    className="h-full w-full object-cover object-top"
-                  />
-
-                  {enemy.stunned && enemy.alive && (
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50">
-                      <span className="-rotate-6 rounded-[2px] bg-[#C8A97E] px-1.5 py-0.5 font-display text-[10px] font-bold text-[#111317]">
-                        STUNNED
-                      </span>
-                    </div>
-                  )}
-
-                  {targetable && (
-                    <span className="pointer-events-none absolute left-1/2 top-1 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-[2px] bg-[#C76D6D] px-1.5 py-0.5 text-[8.5px] font-bold text-white">
-                      <Crosshair className="h-2.5 w-2.5" />
-                      SERANG
-                    </span>
-                  )}
-
-                  {enemy.shield > 0 && enemy.alive && (
-                    <span className="pointer-events-none absolute bottom-1 left-1 rounded-[2px] bg-[#181B21]/90 px-1 py-0.5 text-[8.5px] font-bold tabular-nums text-[#5B8FB9]">
-                      +{enemy.shield} SHD
-                    </span>
-                  )}
-                </div>
-
-                {/* Enemy Name + HP Bar */}
-                <div className="mt-1 space-y-0.5 [@media(max-height:480px)]:mt-0.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="truncate font-display text-[11px] font-bold text-[var(--text-primary)] [@media(max-height:480px)]:text-[10px]">
-                      {enemy.name.split(' ')[0]}
-                    </span>
-                    <span className="text-[9.5px] font-bold tabular-nums text-[#C76D6D] [@media(max-height:480px)]:text-[8.5px]">
-                      {enemy.hp}
-                    </span>
-                  </div>
-                  <div className="relative h-1.5 w-full overflow-hidden rounded-[1px] bg-[var(--bg-elevated)]">
-                    <div
-                      className={`h-full transition-all duration-300 ${
-                        hpPct > 50 ? 'bg-[#C76D6D]' : hpPct > 25 ? 'bg-[#C8A97E]' : 'bg-[#E05252]'
-                      }`}
-                      style={{ width: `${hpPct}%` }}
-                    />
-                  </div>
-                </div>
+                <Play className="h-3.5 w-3.5" />
+                MULAI DUEL
               </button>
-            );
-          })}
-        </div>
+            </div>
+          )}
+        </section>
 
-        {/* Instant Utility Card Confirm Pill (muncul tepat di atas kipas saat kartu non-target dipilih) */}
+        {/* SISI KANAN: TIM MUSUH (SIMETRIS: DEPAN di kiri dekat tengah, BELAKANG di kanan luar) */}
+        <section className="flex items-center gap-2 sm:gap-3.5 [@media(max-height:480px)]:gap-1.5">
+          <div className="flex flex-col items-center gap-1 [@media(max-height:480px)]:gap-0.5">
+            <span className="text-[9.5px] font-bold text-[#C76D6D]">
+              Depan
+            </span>
+            <div className="flex flex-col gap-1.5 sm:gap-2.5 [@media(max-height:480px)]:gap-1">
+              {enemyFrontIndices.map((slotIdx) =>
+                renderSideUnitCard(battle.enemyUnits[slotIdx], 'enemy', slotIdx)
+              )}
+            </div>
+          </div>
+
+          {enemyBackIndices.length > 0 && (
+            <div className="flex flex-col items-center gap-1 [@media(max-height:480px)]:gap-0.5">
+              <span className="text-[9.5px] font-semibold text-[var(--text-secondary)]">
+                Belakang
+              </span>
+              <div className="flex flex-col gap-1.5 sm:gap-2.5 [@media(max-height:480px)]:gap-1">
+                {enemyBackIndices.map((slotIdx) =>
+                  renderSideUnitCard(battle.enemyUnits[slotIdx], 'enemy', slotIdx)
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 2D RANGED PROJECTILE LAYER */}
+        {projectile && (
+          <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
+            <div
+              style={{
+                left: `${projectile.x}%`,
+                top: `${projectile.y}%`,
+                transform: `translate(-50%, -50%) rotate(${projectile.angleDeg}deg)`,
+                backgroundColor: projectile.color,
+              }}
+              className="absolute h-2 w-10 rounded-full transition-all duration-[220ms] ease-out shadow-md"
+            >
+              <span className="absolute right-0 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white" />
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ================================================================
+          3. DOCK KARTU TANGAN BAWAH (TANPA SCROLLBAR / TANPA TERPOTONG) + END TURN KANAN
+         ================================================================ */}
+      <footer className="relative z-20 flex shrink-0 items-end justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 py-1.5 backdrop-blur-sm sm:px-4 sm:py-2 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1">
+        {/* Konfirmasi Kartu Instant Mengambang (tanpa mengubah tinggi dock bawah) */}
         {instantReadyToConfirm && selectedCard && (
-          <div className="mt-2 flex items-center gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 shadow-md [@media(max-height:480px)]:mt-1">
-            <span className="text-[11.5px] font-semibold text-[var(--text-primary)]">
+          <div className="pointer-events-auto absolute -top-9 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 shadow-md">
+            <span className="text-[11px] font-semibold">
               Aktifkan <strong>{selectedCard.name}</strong>?
             </span>
             <button
               type="button"
               onClick={() => executeCardPlay(selectedCard, null)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[#0184FF] px-2.5 py-0.5 text-[11px] font-bold text-white"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] bg-[#0184FF] px-2.5 py-0.5 text-[10.5px] font-bold text-white"
             >
               <Check className="h-3 w-3" />
               Pakai
@@ -604,190 +878,178 @@ export default function PersonaBattle({
             <button
               type="button"
               onClick={() => setSelectedCardUid(null)}
-              className="cursor-pointer rounded-[2px] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+              className="cursor-pointer rounded-[2px] bg-[var(--bg-elevated)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-secondary)]"
             >
               Batal
             </button>
           </div>
         )}
-      </main>
 
-      {/* ================================================================
-          3. BAWAH: TIM PEMAIN (KIRI) + KIPAS KARTU (TENGAH) + END TURN (KANAN)
-         ================================================================ */}
-      <footer className="relative z-20 flex shrink-0 items-end justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 px-2 py-1.5 backdrop-blur-sm sm:px-3.5 sm:py-2 [@media(max-height:480px)]:py-1">
-        {/* Kiri: 4 Unit Tim Pemain Ringkas */}
-        <div className="grid shrink-0 grid-cols-2 gap-1 sm:flex sm:items-end sm:gap-1.5 [@media(max-height:480px)]:flex [@media(max-height:480px)]:gap-1">
-          {battle.playerUnits.map((ally) => {
-            const hpPct = Math.max(0, Math.min(100, (ally.hp / ally.maxHp) * 100));
-            const ultPct = Math.max(0, Math.min(100, ally.ultimateGauge || 0));
-            const popups = popupsByUnit[ally.uid] || [];
-
-            return (
-              <div
-                key={ally.uid}
-                className={`relative w-[56px] overflow-visible rounded-[2px] border bg-[var(--bg-canvas)] p-1 transition sm:w-[74px] md:w-[86px] [@media(max-height:480px)]:w-[54px] [@media(max-height:480px)]:p-0.5 ${
-                  !ally.alive
-                    ? 'border-[var(--border-subtle)] opacity-35 grayscale'
-                    : ultPct >= 100
-                      ? 'border-[#C8A97E]'
-                      : 'border-[var(--border-subtle)]'
-                }`}
-              >
-                {renderPopupStack(popups)}
-
-                <div className="relative h-8 w-full overflow-hidden rounded-[1px] bg-[var(--bg-elevated)] sm:h-11 md:h-12 [@media(max-height:480px)]:h-7">
-                  <CharacterArt
-                    src={ally.portrait}
-                    fallbackSrc={ally.fallbackPortrait}
-                    alt={ally.name}
-                    name={ally.name}
-                    ambientColor={ally.ambientColor}
-                    className="h-full w-full object-cover object-top"
-                  />
-                  {ultPct >= 100 && ally.alive && (
-                    <span className="pointer-events-none absolute right-0.5 top-0.5 rounded-[1px] bg-[#C8A97E] px-1 py-0 text-[7px] font-bold text-[#111317]">
-                      ULT
-                    </span>
-                  )}
-                  {ally.shield > 0 && ally.alive && (
-                    <span className="pointer-events-none absolute bottom-0.5 left-0.5 rounded-[1px] bg-[#181B21]/90 px-1 py-0 text-[7.5px] font-bold tabular-nums text-[#5B8FB9]">
-                      +{ally.shield}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-0.5 space-y-0.5">
-                  <div className="flex items-center justify-between gap-0.5">
-                    <span className="truncate font-display text-[9px] font-bold text-[var(--text-primary)] sm:text-[10px] [@media(max-height:480px)]:text-[8.5px]">
-                      {ally.name.split(' ')[0]}
-                    </span>
-                    <span className="text-[8.5px] font-bold tabular-nums text-[#6BA384] [@media(max-height:480px)]:hidden">
-                      {ally.hp}
-                    </span>
-                  </div>
-                  <div className="h-1 w-full overflow-hidden rounded-[1px] bg-[var(--bg-elevated)]">
-                    <div
-                      className="h-full bg-[#6BA384] transition-all duration-300"
-                      style={{ width: `${hpPct}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center gap-0.5">
-                    <div className="h-1 flex-1 overflow-hidden rounded-[1px] bg-[var(--bg-elevated)]">
-                      <div
-                        className={`h-full transition-all duration-300 ${
-                          ultPct >= 100 ? 'bg-[#C8A97E]' : 'bg-[#5B8FB9]'
-                        }`}
-                        style={{ width: `${ultPct}%` }}
-                      />
-                    </div>
-                    <span className="text-[7.5px] font-bold tabular-nums text-[var(--text-secondary)]">
-                      {ultPct}%
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Tengah: Kipas Kartu Tangan (4–7 Kartu, Tap-Friendly) */}
-        <div className="flex min-w-0 flex-1 items-end justify-center overflow-x-auto px-1 py-1 [@media(max-height:480px)]:py-0.5">
-          <div className="flex items-end justify-center gap-1.5 sm:gap-2">
-            {battle.hand.map((card, idx) => {
-              const meta = CARD_VISUAL_META[card.category] || CARD_VISUAL_META.attack;
-              const IconComp = meta.icon;
-              const isSelected = selectedCardUid === card.uid;
-              const affordable =
-                isPlayerTurn && !isBusy && (card.isUltimate || battle.playerAp >= card.cost);
-              const total = battle.hand.length;
-              const mid = (total - 1) / 2;
-              const offset = idx - mid;
-              const rotateDeg = total > 1 ? offset * 2.2 : 0;
-              const liftY = total > 1 ? Math.abs(offset) * 2.5 : 0;
-
-              return (
-                <button
-                  key={card.uid}
-                  type="button"
-                  disabled={!affordable}
-                  onMouseEnter={playMenuHover}
-                  onClick={() => handleCardClick(card)}
-                  style={{
-                    transform: isSelected
-                      ? 'translate3d(0, -10px, 0) scale(1.04)'
-                      : `translate3d(0, ${liftY}px, 0) rotate(${rotateDeg}deg)`,
-                  }}
-                  className={`relative flex h-[96px] w-[84px] shrink-0 flex-col justify-between rounded-[2px] border p-1.5 text-left transition-all duration-150 sm:h-[112px] sm:w-[104px] sm:p-2 md:h-[120px] md:w-[114px] [@media(max-height:480px)]:h-[82px] [@media(max-height:480px)]:w-[78px] [@media(max-height:480px)]:p-1 ${
-                    card.isUltimate
-                      ? 'bg-[#C8A97E]/15 border-[#C8A97E]'
-                      : 'bg-[var(--bg-canvas)] ' + meta.accentBorder
-                  } ${
-                    isSelected
-                      ? 'z-30 ring-2 ring-[#0184FF]'
-                      : affordable
-                        ? 'cursor-pointer hover:z-20 hover:-translate-y-1.5'
-                        : 'cursor-not-allowed opacity-45'
-                  }`}
-                >
-                  {/* Header: Cost + Type Badge */}
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={`inline-flex h-4 min-w-[18px] items-center justify-center rounded-[2px] px-1 text-[9.5px] font-bold tabular-nums ${
-                        card.isUltimate
-                          ? 'bg-[#C8A97E] text-[#111317]'
-                          : 'bg-[#0184FF] text-white'
-                      }`}
-                    >
-                      {card.cost}
-                    </span>
-                    <span
-                      className={`rounded-[2px] border px-1 py-0 text-[7.5px] font-bold leading-tight ${meta.badgeBg}`}
-                    >
-                      {meta.tagText}
-                    </span>
-                  </div>
-
-                  {/* Card Icon + Title */}
-                  <div className="my-0.5 flex items-center gap-1">
-                    <IconComp
-                      className={`h-3.5 w-3.5 shrink-0 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3 ${
-                        card.isUltimate ? 'text-[#C8A97E]' : 'text-[var(--text-primary)]'
-                      }`}
-                    />
-                    <span className="truncate font-display text-[10.5px] font-bold leading-tight text-[var(--text-primary)] sm:text-[11.5px] [@media(max-height:480px)]:text-[9.5px]">
-                      {card.name}
-                    </span>
-                  </div>
-
-                  {/* Concise Effect Line */}
-                  <p className="line-clamp-2 text-[8.5px] font-medium leading-tight text-[var(--text-secondary)] sm:text-[9.5px] [@media(max-height:480px)]:text-[8px]">
-                    {card.shortEffect}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Kanan: Tombol END TURN Tegas */}
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className="hidden text-[10px] font-medium text-[var(--text-secondary)] md:inline">
-            {isPlayerTurn ? 'Tap kartu → tap target' : 'Musuh beraksi...'}
+        {/* Info Ringkas Kiri (Desktop) */}
+        <div className="hidden min-w-[120px] flex-col gap-0.5 lg:flex">
+          <span className="text-[11px] font-bold text-[var(--text-primary)]">
+            {isSetup ? 'Atur Posisi Tim' : 'Kipas Kartu'}
           </span>
-          <button
-            type="button"
-            disabled={!isPlayerTurn || isBusy}
-            onClick={handleEndTurn}
-            className="flex h-[54px] -skew-x-6 cursor-pointer flex-col items-center justify-center rounded-[2px] bg-[var(--cta-bg)] px-3.5 text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 sm:h-[64px] sm:px-5 [@media(max-height:480px)]:h-[48px] [@media(max-height:480px)]:px-3"
-          >
-            <span className="skew-x-6 font-display text-[12px] font-bold tracking-wide sm:text-[13.5px] [@media(max-height:480px)]:text-[11px]">
-              END TURN
-            </span>
-            <span className="skew-x-6 text-[9px] opacity-75">
-              {isPlayerTurn ? `${battle.playerAp} AP tersisa` : 'Tunggu'}
-            </span>
-          </button>
+          <span className="text-[10.5px] text-[var(--text-secondary)]">
+            {isSetup
+              ? 'Depan tahan serangan, Belakang aman.'
+              : needsEnemyTarget
+                ? 'Tap musuh di kanan.'
+                : 'Tap kartu untuk memilih.'}
+          </span>
+        </div>
+
+        {/* Tengah: Kipas Kartu Utuh (NO overflow-y-auto, zero clip) */}
+        <div className="relative z-20 flex min-w-0 flex-1 items-end justify-center overflow-visible py-0.5">
+          {isSetup ? (
+            <div className="flex items-center gap-2 rounded-[2px] bg-[var(--bg-canvas)] px-3 py-2 text-[11px] text-[var(--text-secondary)] [@media(max-height:480px)]:py-1">
+              <span>
+                Baris Depan:{' '}
+                <strong className="text-[var(--text-primary)]">
+                  {playerFrontIndices
+                    .map((i) => battle.playerUnits[i]?.name.split(' ')[0])
+                    .join(' & ')}
+                </strong>
+              </span>
+              <span className="opacity-35">·</span>
+              <span>
+                Belakang:{' '}
+                <strong className="text-[var(--text-primary)]">
+                  {playerBackIndices.length > 0
+                    ? playerBackIndices
+                        .map((i) => battle.playerUnits[i]?.name.split(' ')[0])
+                        .join(' & ')
+                    : '-'}
+                </strong>
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-end justify-center">
+              {battle.hand.map((card, idx) => {
+                const meta = CARD_VISUAL_META[card.category] || CARD_VISUAL_META.attack;
+                const IconComp = meta.icon;
+                const isSelected = selectedCardUid === card.uid;
+                const affordable =
+                  isPlayerTurn && !isBusy && (card.isUltimate || battle.playerAp >= card.cost);
+                const total = battle.hand.length;
+                const mid = (total - 1) / 2;
+                const offset = idx - mid;
+                const rotateDeg = total > 1 ? offset * 2.2 : 0;
+                const liftY = total > 1 ? Math.abs(offset) * 2.2 : 0;
+
+                return (
+                  <button
+                    key={card.uid}
+                    type="button"
+                    disabled={!affordable}
+                    onMouseEnter={playMenuHover}
+                    onClick={() => handleCardClick(card)}
+                    style={{
+                      transform: isSelected
+                        ? 'translate3d(0, -10px, 0) scale(1.05)'
+                        : `translate3d(0, ${liftY}px, 0) rotate(${rotateDeg}deg)`,
+                    }}
+                    className={`relative -ml-1.5 flex min-h-[96px] w-[88px] shrink-0 flex-col justify-between rounded-[2px] border p-1.5 text-left transition-all duration-150 first:ml-0 sm:-ml-1 sm:min-h-[112px] sm:w-[108px] sm:p-2 md:min-h-[120px] md:w-[120px] [@media(max-height:480px)]:-ml-1 [@media(max-height:480px)]:min-h-[84px] [@media(max-height:480px)]:w-[86px] [@media(max-height:480px)]:p-1 ${
+                      card.isUltimate
+                        ? 'border-[#C8A97E] bg-[#C8A97E]/15'
+                        : 'bg-[var(--bg-canvas)] ' + meta.accentBorder
+                    } ${
+                      isSelected
+                        ? 'z-30 ring-2 ring-[#0184FF]'
+                        : affordable
+                          ? 'cursor-pointer hover:z-20 hover:-translate-y-2'
+                          : 'cursor-not-allowed opacity-45'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`inline-flex h-4 min-w-[18px] items-center justify-center rounded-[2px] px-1 text-[9.5px] font-bold tabular-nums ${
+                          card.isUltimate
+                            ? 'bg-[#C8A97E] text-[#111317]'
+                            : 'bg-[#0184FF] text-white'
+                        }`}
+                      >
+                        {card.cost}
+                      </span>
+                      <span
+                        className={`rounded-[2px] border px-1 py-0 text-[7.5px] font-bold leading-tight ${meta.badgeBg}`}
+                      >
+                        {meta.tagText}
+                      </span>
+                    </div>
+
+                    <div className="my-0.5 flex items-center gap-1">
+                      <IconComp
+                        className={`h-3.5 w-3.5 shrink-0 [@media(max-height:480px)]:h-3 [@media(max-height:480px)]:w-3 ${
+                          card.isUltimate ? 'text-[#C8A97E]' : 'text-[var(--text-primary)]'
+                        }`}
+                      />
+                      <span className="truncate font-display text-[10.5px] font-bold leading-tight sm:text-[11.5px] [@media(max-height:480px)]:text-[9.5px]">
+                        {card.name}
+                      </span>
+                    </div>
+
+                    <p className="text-[8.5px] font-medium leading-tight text-[var(--text-secondary)] sm:text-[9.5px] [@media(max-height:480px)]:text-[8px]">
+                      {card.shortEffect}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Pojok Kanan Bawah: Sisa AP + Tombol Tegas END TURN (atau MULAI DUEL saat Setup) */}
+        <div className="flex shrink-0 items-center gap-2">
+          {!isSetup && (
+            <div className="flex flex-col items-end gap-1 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1">
+              <div className="flex items-center gap-1 text-[11px] font-bold tabular-nums [@media(max-height:480px)]:text-[10px]">
+                <Zap className="h-3.5 w-3.5 text-[#C8A97E]" />
+                <span>
+                  {battle.playerAp}/{battle.roundMaxAp} AP
+                </span>
+              </div>
+              <div className="flex items-center gap-0.5">
+                {Array.from({ length: Math.max(battle.roundMaxAp, battle.playerAp) }).map(
+                  (_, i) => (
+                    <span
+                      key={`dock-ap-${i}`}
+                      className={`h-1.5 w-2.5 rounded-[1px] ${
+                        i < battle.playerAp ? 'bg-[#0184FF]' : 'bg-[var(--border-subtle)]'
+                      }`}
+                    />
+                  )
+                )}
+              </div>
+            </div>
+          )}
+
+          {isSetup ? (
+            <button
+              type="button"
+              onClick={handleConfirmSetup}
+              className="flex h-[52px] -skew-x-6 cursor-pointer items-center justify-center rounded-[2px] bg-[#0184FF] px-4 font-display text-[12.5px] font-bold text-white transition hover:brightness-110 active:scale-[0.97] sm:h-[60px] [@media(max-height:480px)]:h-[44px]"
+            >
+              <span className="inline-flex skew-x-6 items-center gap-1.5">
+                <Play className="h-3.5 w-3.5" />
+                MULAI DUEL
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!isPlayerTurn || isBusy}
+              onClick={handleEndTurn}
+              className="flex h-[52px] -skew-x-6 cursor-pointer flex-col items-center justify-center rounded-[2px] bg-[var(--cta-bg)] px-3.5 text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 sm:h-[60px] sm:px-5 [@media(max-height:480px)]:h-[44px] [@media(max-height:480px)]:px-3"
+            >
+              <span className="skew-x-6 font-display text-[12px] font-bold tracking-wide sm:text-[13.5px] [@media(max-height:480px)]:text-[11px]">
+                END TURN
+              </span>
+              <span className="skew-x-6 text-[9px] opacity-75">
+                {isPlayerTurn ? 'Akhiri giliran' : 'Musuh beraksi'}
+              </span>
+            </button>
+          )}
         </div>
       </footer>
 
