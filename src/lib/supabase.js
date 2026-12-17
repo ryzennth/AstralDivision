@@ -45,6 +45,7 @@ export const supabase = createClient(
   isSupabaseConfigured ? supabaseAnonKey : 'missing-anon-key',
   {
     realtime: {
+      heartbeatIntervalMs: 15000,
       params: {
         eventsPerSecond: 15,
       },

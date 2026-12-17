@@ -16,7 +16,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'enemy',
     atkMult: 1.72,
     breakDamage: 2,
-    shortEffect: '2 AE · 172% ATK · -2 Break',
+    shortEffect: 'Serang 1 musuh (172% ATK) & kurangi 2 Break.',
   },
   hannah: {
     name: 'SHOE Salvo',
@@ -25,7 +25,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'enemy',
     atkMult: 1.28,
     breakDamage: 2,
-    shortEffect: '1 AE · 128% ATK · -2 Break',
+    shortEffect: 'Serang 1 musuh (128% ATK) & kurangi 2 Break.',
   },
   rihan: {
     name: 'Seal Suppression',
@@ -35,7 +35,7 @@ const CHARACTER_SKILL_CATALOG = {
     atkMult: 1.18,
     breakDamage: 2,
     atkDebuff: 0.15,
-    shortEffect: '1 AE · 118% · -2 BRK · -15% ATK',
+    shortEffect: 'Serang 1 musuh (118% ATK), -2 Break & -15% ATK-nya.',
   },
   arthur: {
     name: 'Valkyrie Rampart',
@@ -43,7 +43,7 @@ const CHARACTER_SKILL_CATALOG = {
     category: 'shield',
     targetRule: 'instant',
     shieldPct: 0.15,
-    shortEffect: '1 AE · Shield Tim +15% · +25% Ult',
+    shortEffect: 'Pasang Shield 15% ke semua teman & isi +25% Ult.',
   },
   laura: {
     name: 'Banner Benediction',
@@ -51,7 +51,7 @@ const CHARACTER_SKILL_CATALOG = {
     category: 'heal',
     targetRule: 'instant',
     healPct: 0.17,
-    shortEffect: '1 AE · Heal Tim +17% HP · +25% Ult',
+    shortEffect: 'Pulihkan 17% HP semua teman & isi +25% Ult.',
   },
   kaito: {
     name: 'Exorcist Execution',
@@ -61,7 +61,7 @@ const CHARACTER_SKILL_CATALOG = {
     atkMult: 1.62,
     executeBonus: 0.3,
     breakDamage: 1,
-    shortEffect: '2 AE · 162% (+30% <50%HP) · -1 BRK',
+    shortEffect: 'Serang 162% ATK (+30% jika HP musuh <50%) & -1 Break.',
   },
   reina: {
     name: 'Tactical Volley',
@@ -70,7 +70,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'enemy',
     atkMult: 1.32,
     breakDamage: 2,
-    shortEffect: '1 AE · 132% ATK · -2 Break',
+    shortEffect: 'Serang 1 musuh (132% ATK) & kurangi 2 Break.',
   },
   damian: {
     name: 'Bloodward Counter',
@@ -80,7 +80,7 @@ const CHARACTER_SKILL_CATALOG = {
     atkMult: 1.3,
     lifestealPct: 0.3,
     breakDamage: 1,
-    shortEffect: '1 AE · 130% · Lifesteal · -1 BRK',
+    shortEffect: 'Serang 130% ATK, serap 30% damage jadi HP & -1 Break.',
   },
   han: {
     name: 'Sunder Sky Slash',
@@ -89,7 +89,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'enemy',
     atkMult: 1.58,
     breakDamage: 2,
-    shortEffect: '2 AE · 158% ATK · -2 Break',
+    shortEffect: 'Serang 1 musuh (158% ATK) & kurangi 2 Break.',
   },
   aileen: {
     name: 'Dawn Sanctuary',
@@ -98,7 +98,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'instant',
     healPct: 0.16,
     shieldPct: 0.08,
-    shortEffect: '1 AE · Heal +16% & Shield Tim',
+    shortEffect: 'Pulihkan 16% HP & pasang 8% Shield untuk tim.',
   },
   karin: {
     name: 'Astral Relay',
@@ -108,7 +108,7 @@ const CHARACTER_SKILL_CATALOG = {
     atkMult: 1.15,
     teamUltBoost: 15,
     breakDamage: 1,
-    shortEffect: '1 AE · 115% (-1 BRK) · +15% Ult Tim',
+    shortEffect: 'Serang 115% ATK (-1 Break) & isi +15% Ult tim.',
   },
   ryan: {
     name: 'Rift Breaker',
@@ -118,7 +118,7 @@ const CHARACTER_SKILL_CATALOG = {
     atkMult: 1.65,
     vsShieldBonus: 0.3,
     breakDamage: 2,
-    shortEffect: '2 AE · 165% (+vs SHD) · -2 Break',
+    shortEffect: 'Serang 165% ATK (+30% ke musuh ber-Shield) & -2 Break.',
   },
   gojo: {
     name: 'Limitless: Red',
@@ -127,7 +127,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'enemy',
     atkMult: 1.78,
     breakDamage: 2,
-    shortEffect: '2 AE · 178% ATK · -2 Break',
+    shortEffect: 'Serang 1 musuh (178% ATK) & kurangi 2 Break.',
   },
   sukuna: {
     name: 'Dismantle Barrage',
@@ -136,7 +136,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'instant',
     atkMult: 1.0,
     breakDamage: 1,
-    shortEffect: '2 AE · AoE 100% Musuh · -1 BRK',
+    shortEffect: 'Tebas semua musuh (100% ATK) & -1 Break tiap target.',
   },
   mahoraga: {
     name: 'Wheel Adaptation',
@@ -146,7 +146,7 @@ const CHARACTER_SKILL_CATALOG = {
     atkMult: 1.25,
     selfShieldPct: 0.16,
     breakDamage: 2,
-    shortEffect: '1 AE · 125% (-2 BRK) + Shield Diri',
+    shortEffect: 'Serang 125% ATK (-2 Break) & pasang Shield sendiri.',
   },
   kurumi: {
     name: 'Zaphkiel Shot',
@@ -156,7 +156,7 @@ const CHARACTER_SKILL_CATALOG = {
     atkMult: 1.56,
     breakDamage: 2,
     extraUlt: 12,
-    shortEffect: '2 AE · 156% · -2 BRK · +40% Ult',
+    shortEffect: 'Serang 156% ATK, -2 Break & isi cepat +40% Ult.',
   },
   mio: {
     name: 'Origin Resonance',
@@ -165,7 +165,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'instant',
     atkMult: 0.96,
     breakDamage: 1,
-    shortEffect: '2 AE · AoE 96% Musuh · -1 BRK',
+    shortEffect: 'Serang semua musuh (96% ATK) & -1 Break tiap target.',
   },
   origami: {
     name: 'Metatron Guard',
@@ -173,7 +173,7 @@ const CHARACTER_SKILL_CATALOG = {
     category: 'shield',
     targetRule: 'instant',
     shieldPct: 0.16,
-    shortEffect: '1 AE · Shield Tim +16% · +25% Ult',
+    shortEffect: 'Pasang Shield 16% ke semua teman & isi +25% Ult.',
   },
   tohka: {
     name: 'Sandalphon Thrust',
@@ -183,7 +183,7 @@ const CHARACTER_SKILL_CATALOG = {
     atkMult: 1.68,
     shatterShield: true,
     breakDamage: 2,
-    shortEffect: '2 AE · 168% · Hancur Shield · -2 BRK',
+    shortEffect: 'Hancurkan 75% Shield musuh, serang 168% ATK & -2 Break.',
   },
   saitama: {
     name: 'Consecutive Normal Punches',
@@ -192,7 +192,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'enemy',
     atkMult: 1.65,
     breakDamage: 3,
-    shortEffect: '2 AE · 165% ATK · -3 Break Tinggi',
+    shortEffect: 'Pukulan beruntun 165% ATK ke 1 musuh & hantam -3 Break.',
   },
   'cosmic-garou': {
     name: 'Nuclear Fission',
@@ -201,7 +201,7 @@ const CHARACTER_SKILL_CATALOG = {
     targetRule: 'instant',
     atkMult: 1.05,
     breakDamage: 2,
-    shortEffect: '2 AE · AoE 105% Musuh · -2 BRK',
+    shortEffect: 'Ledakan area 105% ATK ke semua musuh & -2 Break.',
   },
 };
 
@@ -328,7 +328,7 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
     targetRule: 'enemy',
     breakDamage: 1,
     atkMult: 1.0,
-    shortEffect: '+1 AE · 100% ATK · -1 Break',
+    shortEffect: 'Serang 1 musuh (100% ATK), -1 Break & isi +1 AE.',
     ownerUid: unit.uid,
     ownerName: shortName,
   };
@@ -340,7 +340,7 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
     targetRule: 'enemy',
     atkMult: 1.35,
     breakDamage: 2,
-    shortEffect: '1 AE · 135% ATK · -2 Break',
+    shortEffect: 'Serang 1 musuh (135% ATK) & kurangi 2 Break.',
   };
 
   const skillCard = {
@@ -401,10 +401,16 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
     atkMult: ultAtkMult,
     shortEffect:
       ultType === 'all_allies'
-        ? '0 AE · Heal & Shield Seluruh Tim'
-        : ultType === 'all_enemies'
-          ? `0 AE · AoE ${Math.round(ultAtkMult * 100)}% · -${ultBreakDmg} Break`
-          : `0 AE · ${Math.round(ultAtkMult * 100)}% ATK · -${ultBreakDmg} Break`,
+        ? 'Pulihkan HP & pasang Shield ke seluruh rekan setim.'
+        : unit.id === 'mio'
+          ? `Serang semua musuh (${Math.round(ultAtkMult * 100)}% ATK), -1 Break & pulihkan tim.`
+          : unit.id === 'origami'
+            ? `Serang musuh terlemah (${Math.round(ultAtkMult * 100)}% ATK), -2 Break & beri tim Shield.`
+            : ultType === 'all_enemies'
+              ? `Serang semua musuh (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`
+              : ultType === 'lowest_enemy'
+                ? `Serang musuh terlemah (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`
+                : `Serangan kuat ke 1 musuh (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`,
     isUltimate: true,
     ready: (unit.ultimateGauge || 0) >= 100,
     ownerUid: unit.uid,
@@ -422,7 +428,7 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
       aeGain: 0,
       category: 'swap',
       targetRule: 'ally',
-      shortEffect: '0 AE · Oper 1 MORE! (+20% DMG/SHD)',
+      shortEffect: 'Oper giliran ekstra ke rekan setim + bonus +20% DMG & Shield.',
       ownerUid: unit.uid,
       ownerName: shortName,
     });

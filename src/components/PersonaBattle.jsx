@@ -127,6 +127,7 @@ export default function PersonaBattle({
   ownedCharacterIds = [],
   aiDifficulty = 'normal',
   playerProfile = null,
+  opponentReconnecting = false,
   opponentLeft = false,
   onSendPvpEvent,
   onRegisterPvpHandler,
@@ -834,6 +835,9 @@ export default function PersonaBattle({
             );
             triggerTurnTransition('GILIRAN KAMU', 'player');
           }
+        }).catch((err) => {
+          console.error('[RushBreak PvP] Error memproses aksi lawan:', err);
+          setIsBusy(false);
         });
       }
     };
@@ -1332,6 +1336,12 @@ export default function PersonaBattle({
           </button>
         </div>
       </header>
+
+      {isPvp && opponentReconnecting && !opponentLeft && battle.phase !== 'FINISHED' && (
+        <div className="pointer-events-none absolute left-1/2 top-11 z-40 -translate-x-1/2 rounded-[2px] border border-[#C8A97E] bg-[#181B21]/95 px-3 py-1 text-[11px] font-semibold text-[#C8A97E] shadow-lg">
+          Koneksi {opponentName} terganggu — mencoba menyambung ulang...
+        </div>
+      )}
 
       {/* ================================================================
           2. ARENA 2D SIDE-VIEW 5v5

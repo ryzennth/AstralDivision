@@ -242,6 +242,7 @@ function App() {
     roomCode: '',
     pvpMode: 'card_duel', // 'card_duel' | 'rush_break'
     opponentName: 'Lawan',
+    opponentReconnecting: false,
     opponentLeft: false,
     error: '',
   });
@@ -353,6 +354,7 @@ function App() {
       roomCode: '',
       pvpMode: 'card_duel',
       opponentName: 'Lawan',
+      opponentReconnecting: false,
       opponentLeft: false,
       error: '',
     });
@@ -415,6 +417,7 @@ function App() {
           ...prev,
           connecting: false,
           opponentName: info?.username || prev.opponentName,
+          opponentReconnecting: false,
           opponentLeft: false,
         }));
         if (currentRole === 'host' && activeSession) {
@@ -427,6 +430,17 @@ function App() {
         if (currentMode !== 'rush_break') {
           setScreen((curr) => (curr === 'MENU' ? 'PVP_DRAFT' : curr));
         }
+      } else if (status === 'PEER_RECONNECTING') {
+        setPvpRoom((prev) => ({
+          ...prev,
+          opponentReconnecting: true,
+        }));
+      } else if (status === 'PEER_RECONNECTED') {
+        setPvpRoom((prev) => ({
+          ...prev,
+          opponentReconnecting: false,
+          opponentLeft: false,
+        }));
       } else if (status === 'ERROR') {
         setPvpRoom((prev) => ({
           ...prev,
@@ -515,7 +529,11 @@ function App() {
       }
     },
     onOpponentLeave: () => {
-      setPvpRoom((prev) => ({ ...prev, opponentLeft: true }));
+      setPvpRoom((prev) => ({
+        ...prev,
+        opponentReconnecting: false,
+        opponentLeft: true,
+      }));
     },
   };
 
@@ -534,6 +552,7 @@ function App() {
         roomCode,
         pvpMode: pvpMode === 'rush_break' ? 'rush_break' : 'card_duel',
         opponentName: 'Lawan',
+        opponentReconnecting: false,
         opponentLeft: false,
         error: '',
       };
@@ -1450,6 +1469,7 @@ function App() {
           ownedCharacterIds={player.ownedCharacters}
           aiDifficulty="pvp"
           playerProfile={player}
+          opponentReconnecting={pvpRoom.opponentReconnecting}
           opponentLeft={pvpRoom.opponentLeft}
           onSendPvpEvent={(type, payload) => pvpSessionRef.current?.send(type, payload)}
           onRegisterPvpHandler={registerDuelHandler}
