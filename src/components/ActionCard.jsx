@@ -188,11 +188,6 @@ export default function ActionCard({
   const isInteractive = !disabled && canAfford;
   const isPreview = (isHovered || isSelected) && !isBeingDragged;
 
-  const mid = (total - 1) / 2;
-  const offsetFromMid = index - mid;
-  const rotateDeg = offsetFromMid * 4.5;
-  const arcTranslateY = Math.abs(offsetFromMid) * Math.abs(offsetFromMid) * 3;
-
   return (
     <div
       onMouseEnter={() => {
@@ -206,15 +201,11 @@ export default function ActionCard({
         onPointerDownCard?.(e, card);
       }}
       style={{
-        transform: isPreview
-          ? 'translate3d(0, -32px, 0) rotate(0deg) scale(1.1)'
-          : `translate3d(0, ${arcTranslateY}px, 0) rotate(${rotateDeg}deg)`,
+        transform: isPreview ? 'translate3d(0, -10px, 0) scale(1.04)' : 'none',
         zIndex: isPreview ? 50 : 10 + index,
         transformOrigin: 'bottom center',
       }}
-      className={`relative h-[135px] w-[105px] shrink-0 select-none transition-all duration-200 ease-out lg:h-[155px] lg:w-[125px] [@media(max-height:460px)]:h-[104px] [@media(max-height:460px)]:w-[86px] ${
-        index > 0 ? '-ml-3 sm:-ml-2.5 lg:-ml-2 [@media(max-height:460px)]:-ml-2.5' : ''
-      } ${
+      className={`relative h-[112px] min-w-0 flex-1 max-w-[122px] select-none transition-all duration-150 ease-out lg:h-[138px] [@media(max-height:500px)]:h-[94px] ${
         isInteractive
           ? 'touch-none cursor-grab active:cursor-grabbing'
           : 'touch-manipulation cursor-not-allowed opacity-45 grayscale-[40%]'

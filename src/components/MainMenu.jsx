@@ -105,18 +105,16 @@ export default function MainMenu({
   const [duelCategory, setDuelCategory] = useState('card'); // 'card' | 'rush_break'
   const [duelPickerTab, setDuelPickerTab] = useState('solo'); // 'solo' | 'pvp'
   const [personaDifficulty, setPersonaDifficulty] = useState('normal'); // 'normal' | 'hard' | 'nightmare'
-  const [pvpMode, setPvpMode] = useState('card_duel'); // 'card_duel' | 'rush_break'
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [copied, setCopied] = useState(false);
+
+  const activePvpMode = duelCategory === 'rush_break' ? 'rush_break' : 'card_duel';
 
   useEffect(() => {
     if (pvpRoomState?.active) {
       setActiveView('lobby');
-      setDuelCategory('card');
+      setDuelCategory(pvpRoomState.pvpMode === 'rush_break' ? 'rush_break' : 'card');
       setDuelPickerTab('pvp');
-      if (pvpRoomState.pvpMode) {
-        setPvpMode(pvpRoomState.pvpMode);
-      }
       setShowDuelPicker(true);
     }
   }, [pvpRoomState?.active, pvpRoomState?.pvpMode]);
@@ -194,10 +192,11 @@ export default function MainMenu({
   };
 
   const handleCreateRoom = () => {
-    const neededList = pvpMode === 'rush_break' ? resolvedLineup5v5 : resolvedActiveSquad;
+    const neededList =
+      activePvpMode === 'rush_break' ? resolvedLineup5v5 : resolvedActiveSquad;
     if (neededList.length === 0) {
       setSquadWarning(
-        pvpMode === 'rush_break'
+        activePvpMode === 'rush_break'
           ? 'Pilih minimal 1 karakter pada Lineup 5v5 (Rush Break)'
           : 'Pilih minimal 1 karakter sebelum bertarung'
       );
@@ -207,15 +206,16 @@ export default function MainMenu({
     }
     playSfx('card_pick');
     const code = generateRoomCode();
-    onCreatePvpRoom(code, pvpMode);
+    onCreatePvpRoom(code, activePvpMode);
   };
 
   const handleJoinSubmit = (e) => {
     e.preventDefault();
-    const neededList = pvpMode === 'rush_break' ? resolvedLineup5v5 : resolvedActiveSquad;
+    const neededList =
+      activePvpMode === 'rush_break' ? resolvedLineup5v5 : resolvedActiveSquad;
     if (neededList.length === 0) {
       setSquadWarning(
-        pvpMode === 'rush_break'
+        activePvpMode === 'rush_break'
           ? 'Pilih minimal 1 karakter pada Lineup 5v5 (Rush Break)'
           : 'Pilih minimal 1 karakter sebelum bertarung'
       );
@@ -226,7 +226,7 @@ export default function MainMenu({
     const code = normalizeRoomCode(joinCodeInput);
     if (!code) return;
     playSfx('card_pick');
-    onJoinPvpRoom(code, pvpMode);
+    onJoinPvpRoom(code, activePvpMode);
   };
 
   const dockItems = [
@@ -702,19 +702,25 @@ export default function MainMenu({
         isOpen={showDuelPicker}
         onClose={() => setShowDuelPicker(false)}
         title="Pilih Mode Duel"
-        subtitle={`Lineup aktif siap bertempur (${activeSquadChars.length}/4 operatif).`}
+        subtitle={
+          duelCategory === 'rush_break'
+            ? `Lineup Rush Break siap (${resolvedLineup5v5.length}/5 unit).`
+            : `Lineup Card Duel siap (${activeSquadChars.length}/4 unit).`
+        }
         icon={Swords}
         maxWidthClass="max-w-md"
-        bodyClassName="space-y-4 bg-[var(--bg-surface)] p-5"
+        heightClass="max-h-[90dvh]"
+        bodyClassName="flex-1 min-h-0 overflow-y-auto space-y-2.5 bg-[var(--bg-surface)] p-3 sm:p-4"
       >
-        <div className="grid grid-cols-2 gap-1.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1">
+        {/* Tab Kategori Mode Utama: Card Duel vs Rush Break */}
+        <div className="grid grid-cols-2 gap-1 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1">
           <button
             type="button"
             onClick={() => {
               playSfx('tab_switch');
               setDuelCategory('card');
             }}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-[2px] py-2 text-[12.5px] font-semibold transition active:scale-[0.97] ${
+            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] py-1.5 text-[12px] font-semibold transition active:scale-[0.97] ${
               duelCategory === 'card'
                 ? 'bg-[var(--cta-bg)] text-[var(--cta-text)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -729,7 +735,7 @@ export default function MainMenu({
               playSfx('tab_switch');
               setDuelCategory('rush_break');
             }}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-[2px] py-2 text-[12.5px] font-semibold transition active:scale-[0.97] ${
+            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] py-1.5 text-[12px] font-semibold transition active:scale-[0.97] ${
               duelCategory === 'rush_break'
                 ? 'bg-[#C8A97E] text-[#111317]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -740,80 +746,105 @@ export default function MainMenu({
           </button>
         </div>
 
-        {duelCategory === 'rush_break' ? (
-          <div className="space-y-4">
-            <div className="rounded-[2px] bg-[var(--bg-canvas)] p-4 text-[13px] text-[var(--text-secondary)]">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-display text-[15px] font-semibold text-[var(--text-primary)]">
-                  Rush Break (5v5 Turn-Based AE)
-                </p>
-                <span className="rounded-[2px] border border-[#C8A97E]/40 bg-[#C8A97E]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#C8A97E]">
-                  1 MORE &amp; SWAP
-                </span>
-              </div>
-              <p className="mt-1.5 leading-relaxed">
-                Mode turn-based 5v5 memakai{' '}
-                <strong className="text-[var(--accent-astral)]">Team AE (Astral Energy, 3–6 AE)</strong>. Bebas pilih unit tim mana saja untuk beraksi (Basic Attack{' '}
-                <strong className="text-[var(--text-primary)]">+1 AE</strong>, Skill, dan Ultimate). Pecahkan{' '}
-                <strong className="text-[#C8A97E]">Break Meter</strong> musuh untuk memicu STUN (+40% DMG),{' '}
-                <strong className="text-[#C8A97E]">1 MORE!</strong>, dan <strong className="text-[var(--text-primary)]">Swap Card (+20%)</strong>.
-              </p>
-            </div>
+        {/* Sub-Tab VS AI vs PvP Arena (Dipakai Bersama Tanpa Duplikasi Mode) */}
+        <div className="grid grid-cols-2 gap-1 rounded-[2px] bg-[var(--bg-canvas)] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('tab_switch');
+              setDuelPickerTab('solo');
+            }}
+            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] py-1.5 text-[12px] font-semibold transition active:scale-[0.97] ${
+              duelPickerTab === 'solo'
+                ? 'bg-[#0184FF] text-white'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Bot className="h-3.5 w-3.5" />
+            <span>VS AI</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('tab_switch');
+              setDuelPickerTab('pvp');
+            }}
+            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] py-1.5 text-[12px] font-semibold transition active:scale-[0.97] ${
+              duelPickerTab === 'pvp'
+                ? 'bg-[#0184FF] text-white'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>PvP Arena</span>
+          </button>
+        </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('tab_switch');
-                  setPersonaDifficulty('normal');
-                }}
-                className={`cursor-pointer rounded-[2px] border px-3 py-2 text-left transition ${
-                  personaDifficulty === 'normal'
-                    ? 'border-[#0184FF] bg-[#0184FF]/12 text-[var(--text-primary)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-                }`}
-              >
-                <p className="text-[12.5px] font-bold">Normal AI</p>
-                <p className="text-[11px] opacity-80">Simulasi standar · +100 Shard</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('tab_switch');
-                  setPersonaDifficulty('hard');
-                }}
-                className={`cursor-pointer rounded-[2px] border px-3 py-2 text-left transition ${
-                  personaDifficulty === 'hard'
-                    ? 'border-[#C8A97E] bg-[#C8A97E]/12 text-[var(--text-primary)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
-                }`}
-              >
-                <p className="text-[12.5px] font-bold">Hard AI</p>
-                <p className="text-[11px] opacity-80">Stat +15% · +100 Shard</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('tab_switch');
-                  setPersonaDifficulty('nightmare');
-                }}
-                className={`cursor-pointer rounded-[2px] border px-3 py-2 text-left transition ${
-                  personaDifficulty === 'nightmare'
-                    ? 'border-[#991B1B] bg-[#991B1B]/25 text-[#FCA5A5]'
-                    : 'border-[#C76D6D]/35 bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[#C76D6D]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <p className="text-[12.5px] font-bold text-[#E05252]">Nightmare</p>
-                  <span className="rounded-[2px] bg-[#991B1B] px-1 py-0 text-[9px] font-bold text-white">
-                    HARDCORE
+        {duelPickerTab === 'solo' ? (
+          duelCategory === 'rush_break' ? (
+            <div className="space-y-2.5">
+              <div className="rounded-[2px] bg-[var(--bg-canvas)] px-3 py-2 text-[12px] text-[var(--text-secondary)]">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-[13.5px] font-semibold text-[var(--text-primary)]">
+                    Rush Break (5v5 Turn-Based AE)
+                  </p>
+                  <span className="rounded-[2px] bg-[#C8A97E]/15 px-1.5 py-0.5 text-[9.5px] font-bold text-[#C8A97E]">
+                    1 MORE &amp; SWAP
                   </span>
                 </div>
-                <p className="text-[11px] opacity-85">1.65× HP · 1.45× ATK · 4 AE AI</p>
-              </button>
-            </div>
+                <p className="mt-0.5 leading-snug">
+                  Team AE (3–6 AE), pecahkan Break Meter untuk Stun (+40% DMG) &amp; Swap (+20%).
+                </p>
+              </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('tab_switch');
+                    setPersonaDifficulty('normal');
+                  }}
+                  className={`cursor-pointer rounded-[2px] border px-2.5 py-1.5 text-left transition ${
+                    personaDifficulty === 'normal'
+                      ? 'border-[#0184FF] bg-[#0184FF]/12 text-[var(--text-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <p className="text-[12px] font-bold">Normal</p>
+                  <p className="text-[10px] opacity-80">Standar · +100</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('tab_switch');
+                    setPersonaDifficulty('hard');
+                  }}
+                  className={`cursor-pointer rounded-[2px] border px-2.5 py-1.5 text-left transition ${
+                    personaDifficulty === 'hard'
+                      ? 'border-[#C8A97E] bg-[#C8A97E]/12 text-[var(--text-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <p className="text-[12px] font-bold">Hard</p>
+                  <p className="text-[10px] opacity-80">+15% Stat · +100</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSfx('tab_switch');
+                    setPersonaDifficulty('nightmare');
+                  }}
+                  className={`cursor-pointer rounded-[2px] border px-2.5 py-1.5 text-left transition ${
+                    personaDifficulty === 'nightmare'
+                      ? 'border-[#991B1B] bg-[#991B1B]/25 text-[#FCA5A5]'
+                      : 'border-[#C76D6D]/35 bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[#C76D6D]'
+                  }`}
+                >
+                  <p className="text-[12px] font-bold text-[#E05252]">Nightmare</p>
+                  <p className="text-[10px] opacity-85">1.65× HP · 4 AE</p>
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
@@ -827,103 +858,55 @@ export default function MainMenu({
                   setShowDuelPicker(false);
                   onStartRushBreak?.(resolvedLineup5v5, personaDifficulty);
                 }}
-                className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] py-3 font-display text-[14px] font-bold transition hover:opacity-90 active:scale-[0.97] ${
+                className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] py-2.5 font-display text-[13.5px] font-bold transition hover:opacity-90 active:scale-[0.97] ${
                   personaDifficulty === 'nightmare'
                     ? 'bg-[#991B1B] text-white'
                     : 'bg-[#C8A97E] text-[#111317]'
                 }`}
               >
                 <Zap className="h-4 w-4" />
-                Mulai VS AI ({resolvedLineup5v5.length}/5)
+                Mulai Rush Break ({resolvedLineup5v5.length}/5 Unit)
               </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="rounded-[2px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[12.5px] text-[var(--text-secondary)]">
+                <p className="font-display text-[14px] font-semibold text-[var(--text-primary)]">
+                  Solo Simulation (4v4 Card Duel)
+                </p>
+                <p className="mt-1">
+                  Lawan AI adaptif (Normal / Hard) untuk menguji komposisi lineup dan meraih{' '}
+                  <strong className="tabular-nums text-[var(--accent-astral)]">
+                    +100 Astral Shard
+                  </strong>
+                  .
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => {
-                  playSfx('tab_switch');
-                  setPvpMode('rush_break');
-                  setDuelCategory('card');
-                  setDuelPickerTab('pvp');
+                  if (resolvedActiveSquad.length === 0) {
+                    setSquadWarning('Pilih minimal 1 karakter sebelum bertarung');
+                    setShowDuelPicker(false);
+                    setActiveView('lineup');
+                    return;
+                  }
+                  playSfx('card_pick');
+                  setShowDuelPicker(false);
+                  onStartSolo?.(resolvedActiveSquad);
                 }}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-[#0184FF]/50 bg-[#0184FF]/15 py-3 font-display text-[14px] font-bold text-[#0184FF] transition hover:bg-[#0184FF]/22 active:scale-[0.97]"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[var(--cta-bg)] py-2.5 font-display text-[14px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
               >
-                <Users className="h-4 w-4" />
-                PvP Rush Break (5v5)
+                <Bot className="h-4 w-4" />
+                Mulai Lineup Draft (VS AI)
               </button>
             </div>
-          </div>
-        ) : (
-        <>
-        <div className="grid grid-cols-2 gap-1.5 rounded-[2px] bg-[var(--bg-canvas)] p-1">
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('tab_switch');
-              setDuelPickerTab('solo');
-            }}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-[2px] py-2.5 text-[13px] font-semibold transition active:scale-[0.97] ${
-              duelPickerTab === 'solo'
-                ? 'bg-[#0184FF] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Bot className="h-4 w-4" />
-            <span>VS AI</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playSfx('tab_switch');
-              setDuelPickerTab('pvp');
-            }}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-[2px] py-2.5 text-[13px] font-semibold transition active:scale-[0.97] ${
-              duelPickerTab === 'pvp'
-                ? 'bg-[#0184FF] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            <span>PvP Arena</span>
-          </button>
-        </div>
-
-        {duelPickerTab === 'solo' ? (
-          <div className="space-y-4">
-            <div className="rounded-[2px] bg-[var(--bg-canvas)] p-4 text-[13px] text-[var(--text-secondary)]">
-              <p className="font-display text-[15px] font-semibold text-[var(--text-primary)]">
-                Solo Simulation
-              </p>
-              <p className="mt-1">
-                Lawan AI adaptif (Normal / Hard) untuk menguji komposisi lineup dan meraih{' '}
-                <strong className="tabular-nums text-[var(--accent-astral)]">
-                  +100 Astral Shard
-                </strong>
-                .
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (resolvedActiveSquad.length === 0) {
-                  setSquadWarning('Pilih minimal 1 karakter sebelum bertarung');
-                  setShowDuelPicker(false);
-                  setActiveView('lineup');
-                  return;
-                }
-                playSfx('card_pick');
-                setShowDuelPicker(false);
-                onStartSolo?.(resolvedActiveSquad);
-              }}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[var(--cta-bg)] py-3 font-display text-[15px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
-            >
-              <Bot className="h-4 w-4" />
-              Mulai Lineup Draft (VS AI)
-            </button>
-          </div>
+          )
         ) : pvpRoomState?.active ? (
-          <div className="space-y-3 rounded-[2px] bg-[var(--bg-canvas)] p-4">
+          <div className="space-y-2.5 rounded-[2px] bg-[var(--bg-canvas)] p-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-[13px] font-semibold text-[var(--accent-astral)]">
+                <span className="text-[12.5px] font-semibold text-[var(--accent-astral)]">
                   Room Aktif
                 </span>
                 <span className="rounded-[2px] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-gold)]">
@@ -938,88 +921,54 @@ export default function MainMenu({
                   playSfx('tab_switch');
                   onCancelPvpRoom();
                 }}
-                className="cursor-pointer text-[13px] font-medium text-[var(--accent-coral)] hover:underline"
+                className="cursor-pointer text-[12.5px] font-medium text-[var(--accent-coral)] hover:underline"
               >
                 Batalkan
               </button>
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-[2px] bg-[var(--bg-surface)] px-3.5 py-2.5">
-              <span className="font-display text-[18px] font-bold tracking-wide tabular-nums text-[var(--accent-gold)]">
+            <div className="flex items-center justify-between gap-2 rounded-[2px] bg-[var(--bg-surface)] px-3 py-2">
+              <span className="font-display text-[17px] font-bold tracking-wide tabular-nums text-[var(--accent-gold)]">
                 {pvpRoomState.roomCode}
               </span>
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] bg-[var(--bg-elevated)] px-3 py-1.5 text-[13px] font-semibold text-[var(--accent-astral)] active:scale-[0.97]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] bg-[var(--bg-elevated)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-astral)] active:scale-[0.97]"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Disalin' : 'Salin'}
               </button>
             </div>
-            <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+            <div className="flex items-center gap-2 text-[12.5px] text-[var(--text-secondary)]">
               <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-astral)]" />
               <span>Menunggu lawan bergabung ke room...</span>
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
-            <div className="rounded-[2px] bg-[var(--bg-canvas)] p-4 text-[13px] text-[var(--text-secondary)]">
-              <p className="font-display text-[15px] font-semibold text-[var(--text-primary)]">
-                PvP Realtime Arena
-              </p>
-              <p className="mt-1">
-                Hadiah kemenangan +35% lebih besar:{' '}
-                <strong className="tabular-nums text-[var(--accent-gold)]">
-                  +135 Astral Shard
-                </strong>
-                .
-              </p>
-              <div className="mt-3 grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('tab_switch');
-                    setPvpMode('card_duel');
-                  }}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border py-2 text-[12px] font-bold transition ${
-                    pvpMode === 'card_duel'
-                      ? 'border-[#0184FF] bg-[#0184FF]/15 text-[#0184FF]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <Swords className="h-3.5 w-3.5" />
-                  Card Duel (4v4)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSfx('tab_switch');
-                    setPvpMode('rush_break');
-                  }}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] border py-2 text-[12px] font-bold transition ${
-                    pvpMode === 'rush_break'
-                      ? 'border-[#C8A97E] bg-[#C8A97E]/15 text-[#C8A97E]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <Zap className="h-3.5 w-3.5" />
-                  Rush Break (5v5)
-                </button>
+          <div className="space-y-2.5">
+            <div className="rounded-[2px] bg-[var(--bg-canvas)] px-3 py-2.5 text-[12.5px] text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-display text-[14px] font-semibold text-[var(--text-primary)]">
+                  PvP Realtime Arena
+                </p>
+                <span className="tabular-nums text-[11.5px] font-bold text-[var(--accent-gold)]">
+                  +135 Shard
+                </span>
               </div>
-              <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
-                {pvpMode === 'rush_break'
-                  ? `Memakai Lineup 5v5 aktif (${resolvedLineup5v5.length}/5 unit · 2 Depan + 3 Belakang).`
-                  : `Draft squad 4v4 (${resolvedActiveSquad.length}/4 unit) setelah terhubung.`}
+              <p className="mt-1 text-[12px] text-[var(--text-primary)]">
+                {activePvpMode === 'rush_break'
+                  ? `PvP 5v5 • Menggunakan Lineup 5v5 aktif (${resolvedLineup5v5.length}/5 unit)`
+                  : `PvP 4v4 • Draft squad 4v4 (${resolvedActiveSquad.length}/4 unit)`}
               </p>
             </div>
 
             <button
               type="button"
               onClick={handleCreateRoom}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[var(--cta-bg)] py-3 font-display text-[15px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[var(--cta-bg)] py-2.5 font-display text-[14px] font-bold text-[var(--cta-text)] transition hover:opacity-90 active:scale-[0.97]"
             >
               <Swords className="h-4 w-4" />
-              Buat Room {pvpMode === 'rush_break' ? 'Rush Break (5v5)' : 'Card Duel (4v4)'}
+              Buat Room {activePvpMode === 'rush_break' ? 'Rush Break (5v5)' : 'Card Duel (4v4)'}
             </button>
 
             <form onSubmit={handleJoinSubmit} className="flex gap-2">
@@ -1027,26 +976,24 @@ export default function MainMenu({
                 type="text"
                 value={joinCodeInput}
                 onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                placeholder="Masukkan kode room (ASTRAL-XXXX)"
-                className="min-w-0 flex-1 rounded-[2px] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[13px] font-medium uppercase tracking-wide text-[var(--text-primary)] placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--text-secondary)]/65 focus:outline-none focus:ring-1 focus:ring-[var(--accent-astral)]"
+                placeholder="Kode room (ASTRAL-XXXX)"
+                className="min-w-0 flex-1 rounded-[2px] bg-[var(--bg-canvas)] px-3 py-2 text-[12.5px] font-medium uppercase tracking-wide text-[var(--text-primary)] placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--text-secondary)]/65 focus:outline-none focus:ring-1 focus:ring-[var(--accent-astral)]"
               />
               <button
                 type="submit"
                 disabled={pvpRoomState?.connecting}
-                className="cursor-pointer rounded-[2px] bg-[var(--bg-elevated)] px-4 py-2.5 text-[13px] font-semibold text-[var(--text-primary)] transition hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
+                className="cursor-pointer rounded-[2px] bg-[var(--bg-elevated)] px-4 py-2 text-[12.5px] font-semibold text-[var(--text-primary)] transition hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
               >
                 {pvpRoomState?.connecting ? '...' : 'Gabung'}
               </button>
             </form>
 
             {pvpRoomState?.error && (
-              <p className="text-[13px] text-[var(--accent-coral)]">
+              <p className="text-[12px] text-[var(--accent-coral)]">
                 {pvpRoomState.error}
               </p>
             )}
           </div>
-        )}
-        </>
         )}
       </ModalShell>
     </div>

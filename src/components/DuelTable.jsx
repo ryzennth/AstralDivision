@@ -2264,7 +2264,7 @@ export default function DuelTable({
       </header>
 
       {/* RESPONSIVE ADAPTIVE LAYOUT: Portrait Phone 5-Baris | Mobile Landscape & Desktop (md+) 3-Kolom */}
-      <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-1.5 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,1fr)] md:gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)_minmax(0,1fr)] lg:gap-3">
+      <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-1 md:grid md:grid-cols-[minmax(0,0.88fr)_minmax(0,2.24fr)_minmax(0,0.88fr)] md:gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)_minmax(0,1fr)] lg:gap-3">
 
         {/* 1. KOLOM KIRI (DESKTOP / LANDSCAPE md+) / PLAYER STRIP */}
         <section
@@ -2379,11 +2379,11 @@ export default function DuelTable({
           )}
 
           {/* Center Table Play Zone */}
-          <div className="order-3 flex min-h-[78px] flex-1 flex-col justify-between gap-1 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-1.5 sm:p-2 md:order-none lg:p-3">
+          <div className="order-3 flex min-h-[60px] flex-1 flex-col justify-between gap-1 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-1 sm:p-1.5 md:order-none lg:p-2 [@media(max-height:500px)]:min-h-[52px]">
             {clashOrderPreview.length > 0 && gameState.phase !== 'FINISHED' && (
               <div
                 aria-label="Clash Turn Order"
-                className="flex items-center gap-1.5 overflow-x-auto rounded-[2px] border border-white/[0.06] bg-[#121316] px-2 py-1 text-[9.5px] tabular-nums lg:text-[10.5px]"
+                className="flex items-center gap-1.5 overflow-x-auto rounded-[2px] border border-white/[0.06] bg-[#121316] px-2 py-0.5 text-[9.5px] tabular-nums lg:text-[10.5px]"
               >
                 <span className="shrink-0 font-semibold text-[#C8A97E]">
                   SPD Order:
@@ -2429,7 +2429,7 @@ export default function DuelTable({
             <div
               ref={tableDropZoneRef}
               onClick={handleClickChaosZone}
-              className={`relative flex min-h-0 flex-1 touch-manipulation flex-col items-center justify-center rounded-[4px] border border-dashed p-2 text-center transition-all duration-150 lg:p-4 ${
+              className={`relative flex min-h-0 flex-1 touch-manipulation flex-col items-center justify-center rounded-[4px] border border-dashed p-1.5 text-center transition-all duration-150 lg:p-2.5 ${
                 getCenterDropZoneClass({
                   isDragging: Boolean(pointerDrag?.isDragging),
                   isHoveringDropZone,
@@ -2604,14 +2604,14 @@ export default function DuelTable({
             </div>
           </div>
 
-          {/* Bagian Bawah 1: Raised DECK Panel + Fanned Card Hand */}
+          {/* Bagian Bawah 1: Raised DECK Panel + Aligned Card Hand (Tanpa Tumpang Tindih) */}
           <div
             aria-label="Player Hand Fan"
-            className="order-6 relative z-20 mx-auto -mt-4 flex h-[155px] w-full min-w-0 max-w-[780px] shrink-0 flex-col justify-between overflow-visible rounded-t-[4px] border border-[#5B8FB9]/55 bg-[#161B22] px-3 pb-2 pt-2.5 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] md:order-none lg:-mt-8 lg:h-[180px] lg:px-4 lg:pb-2.5 lg:pt-3 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:h-[126px] [@media(max-height:460px)]:py-1.5"
+            className="order-6 relative z-20 mx-auto flex h-[138px] w-full min-w-0 max-w-[780px] shrink-0 flex-col justify-between overflow-visible rounded-t-[4px] border border-[#5B8FB9]/55 bg-[#161B22] px-2 pb-1.5 pt-2 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] md:order-none lg:h-[164px] lg:px-3 lg:pb-2 lg:pt-2.5 [@media(max-height:500px)]:h-[116px] [@media(max-height:500px)]:py-1"
           >
             {/* Raised Tab Label DECK */}
-            <div className="pointer-events-none absolute -top-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-[2px] border border-[#5B8FB9]/50 bg-[#23262E] px-3.5 py-0.5 shadow-sm">
-              <span className="font-display text-[10.5px] font-bold tracking-widest text-[#ECEEF2]">
+            <div className="pointer-events-none absolute -top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-[2px] border border-[#5B8FB9]/50 bg-[#23262E] px-3 py-0.5 shadow-sm">
+              <span className="font-display text-[10px] font-bold tracking-widest text-[#ECEEF2]">
                 DECK
               </span>
               <span className="text-[10px] font-bold tabular-nums text-[#0184FF]">
@@ -2619,7 +2619,7 @@ export default function DuelTable({
               </span>
             </div>
 
-            <div className="mb-1 flex items-center justify-between gap-1 px-0.5 text-[10px] font-medium text-[#9499A6] lg:text-[11px] [@media(max-height:460px)]:mb-0.5">
+            <div className="mb-0.5 flex items-center justify-between gap-1 px-1 text-[9.5px] font-medium text-[#9499A6] lg:text-[10.5px]">
               <span className="tabular-nums">Kartu Tangan ({view.hand.length})</span>
               <span className="truncate font-normal">
                 {isWaitingForOpponent
@@ -2645,7 +2645,7 @@ export default function DuelTable({
                   Tidak ada kartu tersisa pada giliran ini.
                 </div>
               ) : (
-                <div className="flex w-full items-end justify-center overflow-visible pb-0.5 pt-1">
+                <div className="flex w-full items-end justify-center gap-1.5 overflow-visible px-2 pb-0.5 pt-0.5">
                   {view.hand.map((card, index) => {
                     const effCost = getEffectiveApCost(gameState, view.mySide, card);
                     const canAfford = view.ap >= effCost;
@@ -2682,7 +2682,7 @@ export default function DuelTable({
             </div>
           </div>
 
-          {/* Bagian Bawah 2: Tombol End Turn tepat di bawah susunan kipas kartu */}
+          {/* Bagian Bawah 2: Tombol End Turn Ramping di bawah susunan kartu */}
           <button
             type="button"
             disabled={isPlayerBusy}
@@ -2690,7 +2690,7 @@ export default function DuelTable({
               if (!isPlayerBusy) playMenuHover();
             }}
             onClick={handleExecuteTurnAndClash}
-            className={`order-7 flex min-h-[42px] w-full shrink-0 touch-manipulation items-center justify-center gap-2 rounded-[4px] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider transition sm:py-2.5 sm:text-sm md:order-none [@media(max-height:500px)]:min-h-[36px] [@media(max-height:500px)]:py-1.5 ${
+            className={`order-7 flex h-9 w-full shrink-0 touch-manipulation items-center justify-center gap-2 rounded-[4px] px-4 py-1 font-display text-xs font-bold uppercase tracking-wider transition sm:h-10 sm:text-sm md:order-none ${
               isPlayerBusy
                 ? 'cursor-not-allowed border border-white/[0.08] bg-[#1A1C21] text-[#9499A6]/50'
                 : 'cursor-pointer bg-[#5B8FB9] text-[#121316] hover:bg-[#6d9ec5] active:scale-[0.99]'
