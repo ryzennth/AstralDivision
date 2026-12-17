@@ -74,7 +74,7 @@ export default function MainMenu({
   onAcceptDuelInvite,
   onUpdateActiveSquad,
   onStartSolo,
-  onStartPersonaBattle,
+  onStartRushBreak,
   onOpenGuide,
   onOpenQuest,
   onOpenFriends,
@@ -708,36 +708,36 @@ export default function MainMenu({
             type="button"
             onClick={() => {
               playSfx('tab_switch');
-              setDuelCategory('astral_break');
+              setDuelCategory('rush_break');
             }}
             className={`flex cursor-pointer items-center justify-center gap-2 rounded-[2px] py-2 text-[12.5px] font-semibold transition active:scale-[0.97] ${
-              duelCategory === 'astral_break'
+              duelCategory === 'rush_break'
                 ? 'bg-[#C8A97E] text-[#111317]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Zap className="h-3.5 w-3.5" />
-            <span>Astral Break</span>
+            <span>Rush Break</span>
           </button>
         </div>
 
-        {duelCategory === 'astral_break' ? (
+        {duelCategory === 'rush_break' ? (
           <div className="space-y-4">
             <div className="rounded-[2px] bg-[var(--bg-canvas)] p-4 text-[13px] text-[var(--text-secondary)]">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-display text-[15px] font-semibold text-[var(--text-primary)]">
-                  Astral Break (Turn-Based)
+                  Rush Break (Card-Driven)
                 </p>
                 <span className="rounded-[2px] border border-[#C8A97E]/40 bg-[#C8A97E]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#C8A97E]">
-                  1 MORE &amp; ALL-OUT
+                  BREAK &amp; RUSH
                 </span>
               </div>
               <p className="mt-1.5 leading-relaxed">
-                Pertempuran giliran berbasis kecepatan (SPD). Serang kelemahan elemen untuk memicu{' '}
-                <strong className="text-[var(--text-primary)]">DOWN!</strong> dan aksi ekstra{' '}
-                <strong className="text-[var(--accent-astral)]">1 MORE!</strong>, sambungkan{' '}
-                <strong className="text-[var(--text-primary)]">Baton Pass</strong> (+20% output), lalu lepaskan{' '}
-                <strong className="text-[#C8A97E]">All-Out Attack</strong> saat seluruh musuh tumbang.
+                Pertempuran kartu bergantian per tim (mulai{' '}
+                <strong className="text-[var(--text-primary)]">3–5 AP</strong>). Kikis{' '}
+                <strong className="text-[var(--text-primary)]">Break Meter</strong> musuh hingga 0 untuk memicu{' '}
+                <strong className="text-[#C8A97E]">STUN (+40% DMG)</strong> serta{' '}
+                <strong className="text-[var(--accent-astral)]">RUSH (+1 AP &amp; +1 Kartu)</strong> dan lepaskan Kartu Ultimate Emas (0 AP).
               </p>
             </div>
 
@@ -770,7 +770,7 @@ export default function MainMenu({
                 }`}
               >
                 <p className="text-[12.5px] font-bold">Hard AI</p>
-                <p className="text-[11px] opacity-80">AI membidik kelemahan · +100 Shard</p>
+                <p className="text-[11px] opacity-80">Stat musuh +15% lebih kuat · +100 Shard</p>
               </button>
             </div>
 
@@ -785,12 +785,12 @@ export default function MainMenu({
                 }
                 playSfx('card_pick');
                 setShowDuelPicker(false);
-                onStartPersonaBattle?.(resolvedActiveSquad, personaDifficulty);
+                onStartRushBreak?.(resolvedActiveSquad, personaDifficulty);
               }}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[#C8A97E] py-3 font-display text-[15px] font-bold text-[#111317] transition hover:opacity-90 active:scale-[0.97]"
             >
               <Zap className="h-4 w-4" />
-              Mulai Astral Break ({resolvedActiveSquad.length} Unit)
+              Mulai Rush Break ({resolvedActiveSquad.length} Unit)
             </button>
           </div>
         ) : (

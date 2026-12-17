@@ -152,13 +152,13 @@ const GLOSSARY_ITEMS = [
       'Free Ticket (1.6%) dan Paid Ticket (6.6%) tercatat terpisah dengan Hard Pity 90 bersama; teks dapat diubah antara Lengkap dan Lite.',
   },
   {
-    title: 'Astral Break (Turn-Based)',
-    tag: '1 MORE & ALL-OUT',
+    title: 'Rush Break (Card-Driven Turn-Based)',
+    tag: 'BREAK & RUSH COMBO',
     tone: 'text-[#C8A97E] border-[#C8A97E]/40 bg-[#C8A97E]/10',
     fullDesc:
-      'Mode giliran dinamis berbasis kecepatan (SPD) di luar Card Duel. Setiap unit memiliki kelemahan elemen (WK). Menghantam kelemahan musuh memicu WEAK!, menjatuhkan target menjadi DOWN (+25% damage lanjutan), dan memberi aksi ekstra 1 MORE! yang dapat dilanjutkan atau diserahkan lewat Baton Pass (+20% output ke penerima). Saat seluruh musuh yang hidup berstatus DOWN, lepaskan All-Out Attack gabungan.',
+      'Mode giliran cepat per tim menggunakan kartu tangan dan AP progresif (3 AP di Ronde 1 hingga 5 AP di Ronde 3+). Setiap musuh memiliki 3–5 pip Break Meter yang berkurang saat terkena serangan kartu (Double Hit mengurangi -2 Break). Ketika Break mencapai 0 (BREAK!), musuh terkena Stun 1 giliran serta menerima +40% Damage, sementara RUSH langsung memberi +1 AP dan +1 Kartu baru. Saat Ultimate unit mencapai 100%, Kartu Ultimate Emas (0 AP) otomatis masuk ke tangan.',
     liteDesc:
-      'Mode giliran cepat berbasis SPD: serang kelemahan (WK) untuk memicu DOWN, 1 MORE!, Baton Pass (+20% efek), dan All-Out Attack saat semua musuh tumbang.',
+      'Giliran kartu bergantian (3–5 AP). Habiskan Break Pip musuh untuk memicu STUN (+40% DMG) dan RUSH (+1 AP & +1 Kartu), plus Kartu Ultimate 0 AP saat gauge 100%.',
   },
 ];
 

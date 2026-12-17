@@ -493,6 +493,41 @@ export function playSfx(type) {
       break;
     }
 
+    case 'break_shatter': {
+      // Rush Break BREAK!: deep sub punch + crystalline break + ascending Rush chime
+      playTone(ctx, out, {
+        start: now,
+        duration: 0.28,
+        type: 'triangle',
+        freqStart: 165,
+        freqEnd: 34,
+        gainPeak: 0.34,
+        attack: 0.002,
+      });
+      playFilteredNoise(ctx, out, {
+        start: now,
+        duration: 0.24,
+        filterType: 'bandpass',
+        freqStart: 3200,
+        freqEnd: 920,
+        q: 2.4,
+        gainPeak: 0.22,
+        attack: 0.002,
+      });
+      [587.33, 880.0, 1174.66].forEach((freq, idx) => {
+        playTone(ctx, out, {
+          start: now + 0.045 + idx * 0.038,
+          duration: 0.26,
+          type: 'sine',
+          freqStart: freq,
+          freqEnd: freq * 1.02,
+          gainPeak: 0.085,
+          attack: 0.005,
+        });
+      });
+      break;
+    }
+
     case 'soul_chime': {
       // Soul Resonance: ethereal Dmaj9 bell bloom
       playFilteredNoise(ctx, out, {

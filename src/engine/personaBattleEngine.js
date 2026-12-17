@@ -1,18 +1,100 @@
-import { AVAILABLE_CHARACTERS, ELEMENTS, getCharacterById } from '../data/characters.js';
+import { AVAILABLE_CHARACTERS, getCharacterById } from '../data/characters.js';
 import { resolveCharacterVisuals } from '../data/skins.js';
 
-export const ELEMENT_WEAKNESS = {
-  PUR: 'ABY', // Purity lemah terhadap Abyss
-  ABY: 'PUR', // Abyss lemah terhadap Purity
-  ARC: 'TEC', // Arcane lemah terhadap Tech
-  TEC: 'ARC', // Tech lemah terhadap Arcane
+export const RUSH_START_AP = 3;
+export const RUSH_MAX_AP = 5;
+export const RUSH_HAND_CAP = 7;
+
+export const RUSH_CARD_TEMPLATES = {
+  strike: {
+    key: 'strike',
+    name: 'Strike',
+    cost: 1,
+    category: 'attack',
+    targetRule: 'enemy',
+    breakDamage: 1,
+    atkMult: 1.05,
+    ultGain: 18,
+    shortEffect: '105% ATK · -1 Break',
+    fullEffect: 'Menyerang 1 musuh sebesar 105% ATK tim aktif, mengurangi -1 Break, +18% Ult.',
+  },
+  heavy_slash: {
+    key: 'heavy_slash',
+    name: 'Heavy Slash',
+    cost: 2,
+    category: 'attack',
+    targetRule: 'enemy',
+    breakDamage: 1,
+    atkMult: 1.75,
+    ultGain: 25,
+    shortEffect: '175% ATK · -1 Break',
+    fullEffect: 'Tebasan berat 175% ATK ke 1 musuh (-1 Break, +25% Ult Gauge).',
+  },
+  double_hit: {
+    key: 'double_hit',
+    name: 'Double Hit',
+    cost: 1,
+    category: 'attack',
+    targetRule: 'enemy',
+    breakDamage: 2,
+    atkMult: 1.12,
+    hits: 2,
+    ultGain: 20,
+    shortEffect: '2× Hit · -2 Break',
+    fullEffect: 'Menyerang 2 kali total 112% ATK dan langsung mengikis -2 Break musuh.',
+  },
+  aegis_shield: {
+    key: 'aegis_shield',
+    name: 'Aegis Shield',
+    cost: 1,
+    category: 'shield',
+    targetRule: 'instant',
+    breakDamage: 0,
+    ultGain: 15,
+    shortEffect: 'Shield Tim · +15% Ult',
+    fullEffect: 'Memberikan Shield taktis ke seluruh tim hidup dan +15% Ultimate Gauge.',
+  },
+  heal_pulse: {
+    key: 'heal_pulse',
+    name: 'Heal Pulse',
+    cost: 1,
+    category: 'heal',
+    targetRule: 'instant',
+    breakDamage: 0,
+    ultGain: 15,
+    shortEffect: 'Heal Tim · +15% Ult',
+    fullEffect: 'Memulihkan 16% Max HP seluruh rekan tim yang hidup dan mengisi +15% Ult.',
+  },
+  draw_rush: {
+    key: 'draw_rush',
+    name: 'Draw Rush',
+    cost: 1,
+    category: 'utility',
+    targetRule: 'instant',
+    breakDamage: 0,
+    drawCount: 2,
+    ultGain: 20,
+    shortEffect: 'Tarik +2 Kartu · +20% Ult',
+    fullEffect: 'Menarik 2 kartu baru ke tangan serta menambah +20% Ultimate Gauge ke unit.',
+  },
 };
 
-export const MAX_PERSONA_AP = 6;
-export const STARTING_PERSONA_AP = 4;
+const DECK_BLUEPRINT = [
+  'strike',
+  'strike',
+  'strike',
+  'double_hit',
+  'double_hit',
+  'heavy_slash',
+  'heavy_slash',
+  'aegis_shield',
+  'aegis_shield',
+  'heal_pulse',
+  'draw_rush',
+];
 
 let seqCounter = 1;
-const nextUid = (prefix = 'pb') => `${prefix}-${Date.now()}-${seqCounter++}`;
+const nextUid = (prefix = 'rb') => `${prefix}-${Date.now()}-${seqCounter++}`;
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -27,16 +109,22 @@ function shuffleArray(arr) {
   return copy;
 }
 
-export function getUnitWeaknessElement(char) {
-  if (!char) return 'ABY';
-  return ELEMENT_WEAKNESS[char.element] || 'ABY';
+export function getEnemyMaxBreakPips(char) {
+  if (!char) return 4;
+  if (char.roleClass === 'vanguard') return 5;
+  if (char.roleClass === 'striker') return 3;
+  return 4;
 }
 
-export function createPersonaUnit(char, side, slotIdx, equippedSkins = {}, aiDifficulty = 'normal') {
-  const visuals = side === 'player' ? resolveCharacterVisuals(char, equippedSkins) : resolveCharacterVisuals(char, {});
+export function createRushUnit(char, side, slotIdx, equippedSkins = {}, aiDifficulty = 'normal') {
+  const visuals =
+    side === 'player'
+      ? resolveCharacterVisuals(char, equippedSkins)
+      : resolveCharacterVisuals(char, {});
   const mult = side === 'ai' && aiDifficulty === 'hard' ? 1.15 : 1;
   const maxHp = Math.round(char.maxHp * mult);
   const atk = Math.round(char.baseAtk * mult);
+  const maxBreakPips = side === 'ai' ? getEnemyMaxBreakPips(char) : 0;
 
   return {
     uid: `${side}-${char.id}-${slotIdx}`,
@@ -47,7 +135,6 @@ export function createPersonaUnit(char, side, slotIdx, equippedSkins = {}, aiDif
     title: char.title,
     roleClass: char.roleClass || 'striker',
     element: char.element,
-    weaknessElement: getUnitWeaknessElement(char),
     portrait: visuals.portrait,
     fallbackPortrait: visuals.fallbackPortrait,
     ultimateArt: visuals.ultimateArt,
@@ -60,13 +147,108 @@ export function createPersonaUnit(char, side, slotIdx, equippedSkins = {}, aiDif
     atk,
     speed: char.speed,
     shield: 0,
-    guarding: false,
-    isDown: false,
+    breakPips: maxBreakPips,
+    maxBreakPips,
+    isBroken: false,
+    stunned: false,
     ultimateGauge: 0,
-    batonPassStacks: 0,
-    actedThisRound: false,
     alive: true,
   };
+}
+
+function makeRushCard(templateKey, actorUnit = null) {
+  const tpl = RUSH_CARD_TEMPLATES[templateKey] || RUSH_CARD_TEMPLATES.strike;
+  return {
+    uid: nextUid('rcard'),
+    templateKey: tpl.key,
+    name: tpl.name,
+    cost: tpl.cost,
+    category: tpl.category,
+    targetRule: tpl.targetRule,
+    breakDamage: tpl.breakDamage || 0,
+    atkMult: tpl.atkMult || 0,
+    hits: tpl.hits || 1,
+    drawCount: tpl.drawCount || 0,
+    ultGain: tpl.ultGain || 15,
+    shortEffect: tpl.shortEffect,
+    fullEffect: tpl.fullEffect,
+    isUltimate: false,
+    ownerUid: actorUnit?.uid || null,
+    ownerName: actorUnit?.name?.split(' ')[0] || null,
+  };
+}
+
+function makeUltimateCard(unit) {
+  const targetType = unit?.ultimate?.targetType || 'single_enemy';
+  const isAllAllies = targetType === 'all_allies';
+  const isAllEnemies = targetType === 'all_enemies';
+
+  return {
+    uid: nextUid('rult'),
+    templateKey: `ult_${unit.id}`,
+    name: unit.ultimate?.name || 'Astral Ultimate',
+    cost: 0,
+    category: 'ultimate',
+    targetRule: isAllAllies || isAllEnemies ? 'instant' : 'enemy',
+    ultimateTargetType: targetType,
+    breakDamage: isAllAllies ? 0 : isAllEnemies ? 1 : 2,
+    atkMult: isAllEnemies ? 1.5 : 2.15,
+    shortEffect: isAllAllies
+      ? '0 AP · Heal & Shield Tim'
+      : isAllEnemies
+        ? '0 AP · AoE 150% (-1 BRK)'
+        : '0 AP · 215% ATK (-2 BRK)',
+    fullEffect: unit.ultimate?.desc || 'Ultimate 0 AP berdaya hancur tinggi.',
+    isUltimate: true,
+    ownerUid: unit.uid,
+    ownerId: unit.id,
+    ownerName: unit.name,
+    portrait: unit.portrait,
+    fallbackPortrait: unit.fallbackPortrait,
+  };
+}
+
+function buildShuffledDeck(playerUnits) {
+  const alivePlayers = playerUnits.filter((u) => u.alive);
+  const pool = [...DECK_BLUEPRINT, ...DECK_BLUEPRINT];
+  return shuffleArray(pool).map((key, idx) => {
+    const owner = alivePlayers[idx % Math.max(1, alivePlayers.length)] || playerUnits[0];
+    return makeRushCard(key, owner);
+  });
+}
+
+function drawCardsIntoHand(state, count) {
+  for (let i = 0; i < count; i += 1) {
+    if (state.hand.length >= RUSH_HAND_CAP) break;
+    if (state.drawPile.length === 0) {
+      state.drawPile = buildShuffledDeck(state.playerUnits);
+    }
+    const drawn = state.drawPile.shift();
+    if (drawn) {
+      state.hand.push(drawn);
+    }
+  }
+}
+
+function syncReadyUltimatesToHand(state) {
+  for (const unit of state.playerUnits) {
+    if (!unit.alive || unit.ultimateGauge < 100) continue;
+    const alreadyInHand = state.hand.some(
+      (c) => c.isUltimate && c.ownerUid === unit.uid
+    );
+    if (!alreadyInHand) {
+      if (state.hand.length >= RUSH_HAND_CAP) {
+        // Ganti 1 kartu non-ultimate paling kiri jika tangan penuh agar Ultimate emas tetap masuk
+        const replaceableIdx = state.hand.findIndex((c) => !c.isUltimate);
+        if (replaceableIdx >= 0) {
+          state.hand.splice(replaceableIdx, 1);
+        }
+      }
+      if (state.hand.length < RUSH_HAND_CAP) {
+        state.hand.push(makeUltimateCard(unit));
+      }
+    }
+  }
 }
 
 function cloneState(state) {
@@ -74,29 +256,11 @@ function cloneState(state) {
     ...state,
     playerUnits: state.playerUnits.map((u) => ({ ...u })),
     enemyUnits: state.enemyUnits.map((u) => ({ ...u })),
-    turnQueue: [...state.turnQueue],
+    hand: state.hand.map((c) => ({ ...c })),
+    drawPile: state.drawPile.map((c) => ({ ...c })),
     logs: [...state.logs],
-    batonUsedUids: [...(state.batonUsedUids || [])],
     enemyHitsInRound: { ...(state.enemyHitsInRound || {}) },
   };
-}
-
-function findUnit(state, uid) {
-  return (
-    state.playerUnits.find((u) => u.uid === uid) ||
-    state.enemyUnits.find((u) => u.uid === uid) ||
-    null
-  );
-}
-
-function buildRoundTurnQueue(playerUnits, enemyUnits) {
-  const alive = [...playerUnits, ...enemyUnits].filter((u) => u.alive);
-  alive.sort((a, b) => {
-    if (b.speed !== a.speed) return b.speed - a.speed;
-    if (a.side !== b.side) return a.side === 'player' ? -1 : 1;
-    return a.slot - b.slot;
-  });
-  return alive.map((u) => u.uid);
 }
 
 function pushLog(state, text, tone = 'system') {
@@ -106,7 +270,96 @@ function pushLog(state, text, tone = 'system') {
   ].slice(0, 60);
 }
 
-export function createPersonaBattleState(
+function checkWinner(state) {
+  const playerAlive = state.playerUnits.some((u) => u.alive);
+  const enemyAlive = state.enemyUnits.some((u) => u.alive);
+  if (!enemyAlive && !playerAlive) {
+    state.phase = 'FINISHED';
+    state.winner = 'draw';
+    return true;
+  }
+  if (!enemyAlive) {
+    state.phase = 'FINISHED';
+    state.winner = 'player';
+    pushLog(state, 'VICTORY! Seluruh musuh telah ditumbangkan di Rush Break.', 'system');
+    return true;
+  }
+  if (!playerAlive) {
+    state.phase = 'FINISHED';
+    state.winner = 'ai';
+    pushLog(state, 'DEFEAT! Seluruh operatif pemain gugur.', 'system');
+    return true;
+  }
+  return false;
+}
+
+function addUnitShield(unit, rawAmount) {
+  if (!unit.alive) return 0;
+  const next = Math.min(unit.maxHp, unit.shield + Math.round(rawAmount));
+  const gained = Math.max(0, next - unit.shield);
+  unit.shield = next;
+  return gained;
+}
+
+function healUnit(unit, rawAmount) {
+  if (!unit.alive) return 0;
+  const next = Math.min(unit.maxHp, unit.hp + Math.round(rawAmount));
+  const healed = Math.max(0, next - unit.hp);
+  unit.hp = next;
+  return healed;
+}
+
+function applyDamageToUnit(target, rawDamage, isBrokenHit = false) {
+  let dmg = Math.max(1, Math.round(rawDamage));
+  if (isBrokenHit) {
+    dmg = Math.max(1, Math.round(dmg * 1.4));
+  }
+
+  let shieldBlocked = 0;
+  if (target.shield > 0) {
+    shieldBlocked = Math.min(target.shield, dmg);
+    target.shield -= shieldBlocked;
+    dmg -= shieldBlocked;
+  }
+
+  target.hp = Math.max(0, target.hp - dmg);
+  if (target.hp <= 0) {
+    target.alive = false;
+    target.stunned = false;
+    target.isBroken = false;
+  }
+
+  return { hpDamage: dmg, shieldBlocked };
+}
+
+function chargeTeamUltimates(units, amount, specificUid = null) {
+  const readyNames = [];
+  if (specificUid) {
+    const unit = units.find((u) => u.uid === specificUid && u.alive);
+    if (unit) {
+      const before = unit.ultimateGauge;
+      unit.ultimateGauge = clamp(unit.ultimateGauge + amount, 0, 100);
+      if (before < 100 && unit.ultimateGauge >= 100) {
+        readyNames.push(unit.name.split(' ')[0]);
+      }
+      return readyNames;
+    }
+  }
+  const alive = units.filter((u) => u.alive && u.ultimateGauge < 100);
+  if (alive.length > 0) {
+    const pick = alive[Math.floor(Math.random() * alive.length)];
+    pick.ultimateGauge = clamp(pick.ultimateGauge + amount, 0, 100);
+    if (pick.ultimateGauge >= 100) {
+      readyNames.push(pick.name.split(' ')[0]);
+    }
+  }
+  return readyNames;
+}
+
+/**
+ * Buat state awal mode Rush Break (Card-Driven Turn-Based)
+ */
+export function createRushBreakState(
   playerCharIds,
   aiDifficulty = 'normal',
   equippedSkins = {}
@@ -127,580 +380,390 @@ export function createPersonaBattleState(
     .map((c) => c.id);
 
   const playerUnits = finalPlayerIds.map((id, idx) =>
-    createPersonaUnit(getCharacterById(id), 'player', idx, equippedSkins, aiDifficulty)
+    createRushUnit(getCharacterById(id), 'player', idx, equippedSkins, aiDifficulty)
   );
   const enemyUnits = enemyIds.map((id, idx) =>
-    createPersonaUnit(getCharacterById(id), 'ai', idx, {}, aiDifficulty)
+    createRushUnit(getCharacterById(id), 'ai', idx, {}, aiDifficulty)
   );
 
-  const queue = buildRoundTurnQueue(playerUnits, enemyUnits);
-  const firstUid = queue[0] || null;
-  const firstUnit = [...playerUnits, ...enemyUnits].find((u) => u.uid === firstUid);
-
-  return {
-    mode: 'astral_break',
+  const state = {
+    mode: 'rush_break',
     aiDifficulty,
     round: 1,
+    activeSide: 'player', // 'player' | 'ai'
     phase: 'ACTIVE', // 'ACTIVE' | 'FINISHED'
     winner: null,
-    playerAp: STARTING_PERSONA_AP,
-    enemyAp: STARTING_PERSONA_AP,
-    maxAp: MAX_PERSONA_AP,
+    playerAp: RUSH_START_AP,
+    roundMaxAp: RUSH_START_AP,
+    maxApCap: RUSH_MAX_AP,
     playerUnits,
     enemyUnits,
-    turnQueue: queue.slice(1),
-    activeUid: firstUid,
-    oneMoreActive: false,
-    batonUsedUids: [],
+    hand: [],
+    drawPile: buildShuffledDeck(playerUnits),
     enemyHitsInRound: {},
     logs: [
       {
         id: nextUid('log'),
         round: 1,
         tone: 'system',
-        text: `Astral Break dimulai! Serang kelemahan elemen lawan untuk memicu WEAK!, DOWN!, 1 MORE!, dan All-Out Attack. Giliran pertama: ${firstUnit?.name || 'Unit'}.`,
+        text: 'Rush Break dimulai! Hancurkan Break Pip musuh untuk memicu STUN (+40% DMG) dan RUSH (+1 AP & +1 Kartu).',
       },
     ],
   };
+
+  drawCardsIntoHand(state, 4);
+  return state;
 }
 
-export function canAllOutAttack(state) {
-  if (!state || state.phase === 'FINISHED') return false;
-  const actor = findUnit(state, state.activeUid);
-  if (!actor || actor.side !== 'player' || !actor.alive) return false;
-  const aliveEnemies = state.enemyUnits.filter((u) => u.alive);
-  return aliveEnemies.length > 0 && aliveEnemies.every((u) => u.isDown);
-}
-
-export function getBatonPassCandidates(state) {
-  if (!state || !state.oneMoreActive || state.phase === 'FINISHED') return [];
-  const actor = findUnit(state, state.activeUid);
-  if (!actor || actor.side !== 'player') return [];
-  const usedSet = new Set([...(state.batonUsedUids || []), actor.uid]);
-  return state.playerUnits.filter((u) => u.alive && !usedSet.has(u.uid));
-}
-
-export function getTurnOrderPreview(state) {
-  if (!state || state.phase === 'FINISHED') return [];
-  const orderedUids = [state.activeUid, ...(state.turnQueue || [])].filter(Boolean);
-  const items = [];
-  for (const uid of orderedUids) {
-    const unit = findUnit(state, uid);
-    if (unit && unit.alive) {
-      items.push(unit);
-    }
-  }
-  return items;
-}
-
-function checkWinner(state) {
-  const playerAlive = state.playerUnits.some((u) => u.alive);
-  const enemyAlive = state.enemyUnits.some((u) => u.alive);
-  if (!enemyAlive && !playerAlive) {
-    state.phase = 'FINISHED';
-    state.winner = 'draw';
-    return true;
-  }
-  if (!enemyAlive) {
-    state.phase = 'FINISHED';
-    state.winner = 'player';
-    pushLog(state, 'VICTORY! Seluruh musuh telah ditumbangkan di Astral Break.', 'system');
-    return true;
-  }
-  if (!playerAlive) {
-    state.phase = 'FINISHED';
-    state.winner = 'ai';
-    pushLog(state, 'DEFEAT! Seluruh unit pemain gugur.', 'system');
+function resolveEnemyBreakHit(state, target, breakAmount, events) {
+  if (!target.alive || target.isBroken || breakAmount <= 0) return false;
+  target.breakPips = Math.max(0, target.breakPips - breakAmount);
+  if (target.breakPips === 0) {
+    target.isBroken = true;
+    target.stunned = true;
+    target.shield = 0;
+    // Efek RUSH: +1 AP & +1 Kartu
+    state.playerAp += 1;
+    drawCardsIntoHand(state, 1);
+    events.push({ uid: target.uid, type: 'weak', label: 'BREAK! · RUSH +1 AP/CARD' });
+    pushLog(
+      state,
+      `BREAK!! ${target.name} Stagger/Stun 1 giliran (+40% Damage)! RUSH aktif: +1 AP & tarik +1 Kartu!`,
+      'ultimate'
+    );
     return true;
   }
   return false;
 }
 
-function advanceTurn(state) {
-  if (checkWinner(state)) return;
-
-  // Bersihkan antrean dari unit yang sudah KO
-  const queue = state.turnQueue.filter((uid) => {
-    const u = findUnit(state, uid);
-    return u && u.alive;
-  });
-
-  if (queue.length > 0) {
-    const nextUid = queue.shift();
-    const nextUnit = findUnit(state, nextUid);
-    if (nextUnit) {
-      nextUnit.guarding = false;
-      nextUnit.isDown = false;
-    }
-    state.activeUid = nextUid;
-    state.turnQueue = queue;
-    state.oneMoreActive = false;
-    state.batonUsedUids = [];
-    return;
-  }
-
-  // Mulai ronde baru
-  state.round += 1;
-  state.playerAp = Math.min(state.maxAp, state.playerAp + 2);
-  state.enemyAp = Math.min(state.maxAp, state.enemyAp + 2);
-  state.enemyHitsInRound = {};
-  state.oneMoreActive = false;
-  state.batonUsedUids = [];
-
-  for (const u of [...state.playerUnits, ...state.enemyUnits]) {
-    if (!u.alive) continue;
-    u.actedThisRound = false;
-    u.batonPassStacks = 0;
-    // Shield decay 25% antar ronde
-    if (u.shield > 0) {
-      u.shield = Math.floor(u.shield * 0.75);
-    }
-  }
-
-  const freshQueue = buildRoundTurnQueue(state.playerUnits, state.enemyUnits);
-  const nextUid = freshQueue.shift() || null;
-  const firstUnit = findUnit(state, nextUid);
-  if (firstUnit) {
-    firstUnit.guarding = false;
-    firstUnit.isDown = false;
-  }
-  state.activeUid = nextUid;
-  state.turnQueue = freshQueue;
-  pushLog(
-    state,
-    `Ronde ${state.round} dimulai (+2 AP untuk kedua kubu). Giliran: ${firstUnit?.name || '-'}.`,
-    'system'
-  );
-}
-
-function applyDamageToUnit(target, rawDamage) {
-  let dmg = Math.max(1, Math.round(rawDamage));
-  if (target.guarding) {
-    dmg = Math.max(1, Math.round(dmg * 0.5));
-  }
-  if (target.isDown) {
-    dmg = Math.max(1, Math.round(dmg * 1.25));
-  }
-
-  let shieldBlocked = 0;
-  if (target.shield > 0) {
-    shieldBlocked = Math.min(target.shield, dmg);
-    target.shield -= shieldBlocked;
-    dmg -= shieldBlocked;
-  }
-
-  target.hp = Math.max(0, target.hp - dmg);
-  if (target.hp <= 0) {
-    target.alive = false;
-    target.isDown = false;
-    target.guarding = false;
-  }
-
-  return { hpDamage: dmg, shieldBlocked };
-}
-
-function addUnitShield(unit, rawAmount) {
-  const cap = unit.maxHp;
-  const next = Math.min(cap, unit.shield + Math.round(rawAmount));
-  const gained = Math.max(0, next - unit.shield);
-  unit.shield = next;
-  return gained;
-}
-
-function healUnit(unit, rawAmount) {
-  if (!unit.alive) return 0;
-  const next = Math.min(unit.maxHp, unit.hp + Math.round(rawAmount));
-  const healed = Math.max(0, next - unit.hp);
-  unit.hp = next;
-  return healed;
-}
-
 /**
- * Eksekusi aksi unit aktif: 'ATTACK' | 'SKILL' | 'GUARD' | 'ULTIMATE'
+ * Mainkan 1 kartu dari tangan pemain pada giliran pemain.
  */
-export function performPersonaAction(state, { actionType, targetUid = null }) {
+export function playRushCard(state, cardUid, targetEnemyUid = null) {
   if (!state || state.phase === 'FINISHED') {
     return { ok: false, error: 'Pertempuran sudah selesai.' };
   }
+  if (state.activeSide !== 'player') {
+    return { ok: false, error: 'Tunggu giliran tim lawan selesai.' };
+  }
 
   const next = cloneState(state);
-  const actor = findUnit(next, next.activeUid);
-  if (!actor || !actor.alive) {
-    return { ok: false, error: 'Unit aktif tidak valid.' };
+  const cardIndex = next.hand.findIndex((c) => c.uid === cardUid);
+  if (cardIndex < 0) {
+    return { ok: false, error: 'Kartu tidak ditemukan di tangan.' };
   }
 
-  const isPlayer = actor.side === 'player';
-  const allies = isPlayer ? next.playerUnits : next.enemyUnits;
-  const enemies = isPlayer ? next.enemyUnits : next.playerUnits;
-  const aliveEnemies = enemies.filter((u) => u.alive);
-  const aliveAllies = allies.filter((u) => u.alive);
-  const batonMult = 1 + (actor.batonPassStacks || 0) * 0.2;
+  const card = next.hand[cardIndex];
+  if (!card.isUltimate && next.playerAp < card.cost) {
+    return { ok: false, error: `AP tidak cukup (butuh ${card.cost} AP).` };
+  }
+
+  const aliveAllies = next.playerUnits.filter((u) => u.alive);
+  const aliveEnemies = next.enemyUnits.filter((u) => u.alive);
+  if (aliveAllies.length === 0 || aliveEnemies.length === 0) {
+    return { ok: false, error: 'Tidak ada unit aktif tersisa.' };
+  }
+
+  const avgTeamAtk =
+    aliveAllies.reduce((sum, u) => sum + u.atk, 0) / aliveAllies.length;
+  const ownerUnit =
+    aliveAllies.find((u) => u.uid === card.ownerUid) || aliveAllies[0];
+  const atkPower = card.isUltimate ? ownerUnit.atk : Math.round((ownerUnit.atk + avgTeamAtk) / 2);
+
+  // Hapus kartu dari tangan dan kurangi AP
+  next.hand.splice(cardIndex, 1);
+  if (!card.isUltimate) {
+    next.playerAp = Math.max(0, next.playerAp - card.cost);
+  } else {
+    ownerUnit.ultimateGauge = 0;
+  }
+
   const events = [];
+  let triggeredBreak = false;
+  let sfx = 'attack_slash';
 
-  if (actionType === 'GUARD') {
-    actor.guarding = true;
-    const regen = healUnit(actor, actor.maxHp * 0.08);
-    if (isPlayer) {
-      next.playerAp = Math.min(next.maxAp, next.playerAp + 1);
-    } else {
-      next.enemyAp = Math.min(next.maxAp, next.enemyAp + 1);
-    }
-    actor.ultimateGauge = clamp(actor.ultimateGauge + 15, 0, 100);
-    events.push({ uid: actor.uid, type: 'guard', label: 'GUARD (-50% DMG)' });
-    if (regen > 0) events.push({ uid: actor.uid, type: 'heal', label: `+${regen} HP` });
-    pushLog(
-      next,
-      `${actor.name} mengambil posisi Guard (-50% DMG, +${regen} HP, +1 AP).`,
-      'buff'
-    );
-    actor.actedThisRound = true;
-    actor.batonPassStacks = 0;
-    advanceTurn(next);
-    return { ok: true, state: next, events, sfx: 'shield_buff', triggeredOneMore: false };
-  }
+  if (card.category === 'attack') {
+    const target =
+      aliveEnemies.find((u) => u.uid === targetEnemyUid) || aliveEnemies[0];
+    const wasBroken = target.isBroken;
+    const rawTotal = atkPower * card.atkMult;
+    const hits = card.hits || 1;
+    let totalHpDmg = 0;
+    let totalBlocked = 0;
 
-  if (actionType === 'ATTACK') {
-    const target = enemies.find((u) => u.uid === targetUid && u.alive) || aliveEnemies[0];
-    if (!target) return { ok: false, error: 'Target tidak valid.' };
-
-    const raw = actor.atk * 1.0 * batonMult;
-    const wasDown = target.isDown;
-    const { hpDamage, shieldBlocked } = applyDamageToUnit(target, raw);
-    actor.ultimateGauge = clamp(actor.ultimateGauge + 20, 0, 100);
-    target.ultimateGauge = clamp(target.ultimateGauge + 10, 0, 100);
-    if (isPlayer) {
-      next.playerAp = Math.min(next.maxAp, next.playerAp + 1);
-    } else {
-      next.enemyAp = Math.min(next.maxAp, next.enemyAp + 1);
-      next.enemyHitsInRound[target.uid] = (next.enemyHitsInRound[target.uid] || 0) + 1;
+    for (let h = 0; h < hits; h += 1) {
+      if (!target.alive) break;
+      const dmgPerHit = rawTotal / hits;
+      const { hpDamage, shieldBlocked } = applyDamageToUnit(
+        target,
+        dmgPerHit,
+        target.isBroken
+      );
+      totalHpDmg += hpDamage;
+      totalBlocked += shieldBlocked;
     }
 
-    events.push({
+    if (target.alive && card.breakDamage > 0) {
+      triggeredBreak = resolveEnemyBreakHit(next, target, card.breakDamage, events);
+    }
+
+    chargeTeamUltimates(next.playerUnits, card.ultGain, ownerUnit.uid);
+    events.unshift({
       uid: target.uid,
-      type: 'damage',
-      label: `-${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}${wasDown ? ' DOWN!' : ''}`,
+      type: wasBroken ? 'weak' : 'damage',
+      label: `-${totalHpDmg}${totalBlocked > 0 ? ` (${totalBlocked} SHD)` : ''}${
+        wasBroken ? ' +40%' : ''
+      }`,
     });
     pushLog(
       next,
-      `${actor.name} menyerang ${target.name} sebesar ${hpDamage} damage (+1 AP).`,
-      isPlayer ? 'clash' : 'debuff'
+      `${ownerUnit.name.split(' ')[0]} memainkan ${card.name} ke ${target.name} (${totalHpDmg} damage${
+        card.breakDamage > 0 ? `, -${card.breakDamage} Break` : ''
+      }).`,
+      triggeredBreak ? 'ultimate' : 'clash'
     );
-
-    actor.actedThisRound = true;
-    actor.batonPassStacks = 0;
-    advanceTurn(next);
-    return { ok: true, state: next, events, sfx: 'attack_slash', triggeredOneMore: false };
-  }
-
-  if (actionType === 'SKILL') {
-    const apPool = isPlayer ? next.playerAp : next.enemyAp;
-    if (apPool < 1) {
-      return { ok: false, error: 'Astral Energy (AP) tidak cukup (butuh 1 AP).' };
-    }
-    const target = enemies.find((u) => u.uid === targetUid && u.alive) || aliveEnemies[0];
-    if (!target) return { ok: false, error: 'Target tidak valid.' };
-
-    if (isPlayer) next.playerAp -= 1;
-    else next.enemyAp -= 1;
-
-    const scale =
-      actor.roleClass === 'striker'
-        ? 1.55
-        : actor.roleClass === 'tactician'
-          ? 1.35
-          : 1.3;
-    const raw = actor.atk * scale * batonMult;
-    const hitsWeakness = target.element && actor.element === target.weaknessElement;
-    const knockedDownNow = hitsWeakness && !target.guarding && !target.isDown;
-    if (hitsWeakness && !target.guarding) {
-      target.isDown = true;
-    }
-
-    const { hpDamage, shieldBlocked } = applyDamageToUnit(target, raw);
-    actor.ultimateGauge = clamp(
-      actor.ultimateGauge + (actor.roleClass === 'tactician' ? 32 : 24),
-      0,
-      100
+    sfx = triggeredBreak ? 'break_shatter' : 'attack_slash';
+  } else if (card.category === 'shield') {
+    const shieldAmount = Math.round(
+      aliveAllies.reduce((s, u) => s + u.maxHp, 0) / aliveAllies.length * 0.14
     );
-    target.ultimateGauge = clamp(target.ultimateGauge + 12, 0, 100);
-    if (!isPlayer) {
-      next.enemyHitsInRound[target.uid] = (next.enemyHitsInRound[target.uid] || 0) + 1;
-    }
-
-    events.push({
-      uid: target.uid,
-      type: hitsWeakness ? 'weak' : 'damage',
-      label: `${hitsWeakness && !target.guarding ? 'WEAK! ' : ''}-${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}`,
+    aliveAllies.forEach((ally) => {
+      const gained = addUnitShield(ally, shieldAmount);
+      if (gained > 0) events.push({ uid: ally.uid, type: 'buff', label: `+${gained} SHD` });
     });
-
-    // Bonus peran Skill
-    if (actor.roleClass === 'vanguard') {
-      const shd = addUnitShield(actor, actor.maxHp * 0.14);
-      if (shd > 0) events.push({ uid: actor.uid, type: 'shield', label: `+${shd} SHD` });
-    } else if (actor.roleClass === 'support') {
-      const lowest = [...aliveAllies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-      if (lowest) {
-        const h = healUnit(lowest, lowest.maxHp * 0.14 * batonMult);
-        if (h > 0) events.push({ uid: lowest.uid, type: 'heal', label: `+${h} HP` });
-      }
-    }
-
-    const elName = ELEMENTS[actor.element]?.name || actor.element;
-    pushLog(
-      next,
-      `${actor.name} memakai Skill [${elName}] ke ${target.name} (${hpDamage} damage)${
-        hitsWeakness && !target.guarding
-          ? knockedDownNow
-            ? ' — WEAK! Target DOWN & 1 MORE!'
-            : ' — WEAK!'
-          : ''
-      }.`,
-      hitsWeakness ? 'ultimate' : isPlayer ? 'clash' : 'debuff'
-    );
-
-    actor.actedThisRound = true;
-    actor.batonPassStacks = 0;
-
-    if (checkWinner(next)) {
-      return { ok: true, state: next, events, sfx: 'skill_cast', triggeredOneMore: false };
-    }
-
-    if (knockedDownNow && target.alive) {
-      next.oneMoreActive = true;
-      return { ok: true, state: next, events, sfx: 'skill_cast', triggeredOneMore: true };
-    }
-
-    advanceTurn(next);
-    return { ok: true, state: next, events, sfx: 'skill_cast', triggeredOneMore: false };
-  }
-
-  if (actionType === 'ULTIMATE') {
-    if (actor.ultimateGauge < 100) {
-      return { ok: false, error: 'Ultimate Gauge belum penuh (100%).' };
-    }
-
-    actor.ultimateGauge = 0;
-    const ultType = actor.ultimate?.targetType || 'single_enemy';
-    let anyKnockdown = false;
-
+    chargeTeamUltimates(next.playerUnits, card.ultGain);
+    pushLog(next, `Aegis Shield memberi +${shieldAmount} Shield ke seluruh tim.`, 'buff');
+    sfx = 'shield_buff';
+  } else if (card.category === 'heal') {
+    aliveAllies.forEach((ally) => {
+      const healed = healUnit(ally, ally.maxHp * 0.16);
+      if (healed > 0) events.push({ uid: ally.uid, type: 'heal', label: `+${healed} HP` });
+      ally.ultimateGauge = clamp(ally.ultimateGauge + 12, 0, 100);
+    });
+    pushLog(next, 'Heal Pulse memulihkan HP seluruh operatif tim.', 'buff');
+    sfx = 'heal';
+  } else if (card.category === 'utility') {
+    const prevCount = next.hand.length;
+    drawCardsIntoHand(next, card.drawCount || 2);
+    const drawnActual = next.hand.length - prevCount;
+    chargeTeamUltimates(next.playerUnits, card.ultGain);
+    events.push({ uid: ownerUnit.uid, type: 'buff', label: `DRAW +${drawnActual}` });
+    pushLog(next, `Draw Rush menarik +${drawnActual} kartu dan mengisi +${card.ultGain}% Ult.`, 'buff');
+    sfx = 'energy_surge';
+  } else if (card.category === 'ultimate') {
+    const ultType = card.ultimateTargetType || 'single_enemy';
     if (ultType === 'all_allies') {
-      for (const ally of aliveAllies) {
-        const h = healUnit(ally, ally.maxHp * 0.28 * batonMult);
+      aliveAllies.forEach((ally) => {
+        const h = healUnit(ally, ally.maxHp * 0.28);
         const s = addUnitShield(ally, ally.maxHp * 0.22);
-        if (h > 0) events.push({ uid: ally.uid, type: 'heal', label: `+${h} HP` });
-        else if (s > 0) events.push({ uid: ally.uid, type: 'shield', label: `+${s} SHD` });
-      }
+        events.push({
+          uid: ally.uid,
+          type: 'heal',
+          label: `${h > 0 ? `+${h} HP ` : ''}${s > 0 ? `+${s} SHD` : ''}`.trim() || 'BUFF',
+        });
+      });
       pushLog(
         next,
-        `[ULTIMATE] ${actor.name} melancarkan ${actor.ultimate?.name}: pemulihan & Shield untuk seluruh tim!`,
+        `[ULTIMATE] ${ownerUnit.name} mengaktifkan ${card.name}: pemulihan & Shield seluruh tim!`,
         'ultimate'
       );
     } else if (ultType === 'all_enemies') {
       for (const enemy of aliveEnemies) {
-        const weak = actor.element === enemy.weaknessElement && !enemy.guarding;
-        if (weak && !enemy.isDown) anyKnockdown = true;
-        if (weak) enemy.isDown = true;
-        const { hpDamage } = applyDamageToUnit(enemy, actor.atk * 1.45 * batonMult);
-        events.push({
-          uid: enemy.uid,
-          type: weak ? 'weak' : 'damage',
-          label: `${weak ? 'WEAK! ' : ''}-${hpDamage}`,
-        });
+        const { hpDamage } = applyDamageToUnit(
+          enemy,
+          ownerUnit.atk * 1.5,
+          enemy.isBroken
+        );
+        events.push({ uid: enemy.uid, type: 'damage', label: `-${hpDamage}` });
+        if (enemy.alive && resolveEnemyBreakHit(next, enemy, 1, events)) {
+          triggeredBreak = true;
+        }
       }
       pushLog(
         next,
-        `[ULTIMATE] ${actor.name} mengaktifkan ${actor.ultimate?.name} ke seluruh musuh!`,
+        `[ULTIMATE] ${ownerUnit.name} melancarkan ${card.name} ke seluruh musuh!`,
         'ultimate'
       );
     } else {
       const target =
         ultType === 'lowest_enemy'
           ? [...aliveEnemies].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
-          : enemies.find((u) => u.uid === targetUid && u.alive) || aliveEnemies[0];
-      if (!target) return { ok: false, error: 'Target tidak valid.' };
-
-      const weak = actor.element === target.weaknessElement && !target.guarding;
-      if (weak && !target.isDown && target.hp > 0) anyKnockdown = true;
-      if (weak) target.isDown = true;
-
-      // Penetrasi Shield untuk attacker / halvanhelev / hollow purple / sword of extermination
-      const shieldStolen = target.shield;
-      if (
-        actor.id === 'mahoraga' ||
-        actor.id === 'tohka' ||
-        actor.id === 'gojo'
-      ) {
-        target.shield = 0;
-        if (actor.id === 'mahoraga' && shieldStolen > 0) {
-          addUnitShield(actor, shieldStolen);
-          aliveAllies
-            .filter((u) => u.uid !== actor.uid)
-            .forEach((ally) => addUnitShield(ally, shieldStolen * 0.35));
-        }
-      }
-
-      const { hpDamage } = applyDamageToUnit(target, actor.atk * 2.05 * batonMult);
+          : aliveEnemies.find((u) => u.uid === targetEnemyUid) || aliveEnemies[0];
+      const wasBroken = target.isBroken;
+      const { hpDamage, shieldBlocked } = applyDamageToUnit(
+        target,
+        ownerUnit.atk * 2.15,
+        wasBroken
+      );
       events.push({
         uid: target.uid,
-        type: weak ? 'weak' : 'damage',
-        label: `${weak ? 'WEAK! ' : ''}-${hpDamage}`,
+        type: 'weak',
+        label: `ULT -${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}`,
       });
-      pushLog(
-        next,
-        `[ULTIMATE] ${actor.name} melancarkan ${actor.ultimate?.name} ke ${target.name} (${hpDamage} damage)!`,
-        'ultimate'
-      );
-      if (actor.id === 'mio') {
+      if (target.alive && resolveEnemyBreakHit(next, target, 2, events)) {
+        triggeredBreak = true;
+      }
+      if (ownerUnit.id === 'mio') {
         aliveAllies.forEach((ally) => healUnit(ally, ally.maxHp * 0.2));
       }
-      if (actor.id === 'origami') {
+      if (ownerUnit.id === 'origami') {
         aliveAllies.forEach((ally) => addUnitShield(ally, 320));
       }
-      if (!target.alive) anyKnockdown = false;
+      pushLog(
+        next,
+        `[ULTIMATE] ${ownerUnit.name} menghantam ${target.name} dengan ${card.name} (${hpDamage} damage)!`,
+        'ultimate'
+      );
     }
-
-    actor.actedThisRound = true;
-    actor.batonPassStacks = 0;
-
-    if (checkWinner(next)) {
-      return { ok: true, state: next, events, sfx: 'ultimate_cutin', triggeredOneMore: false };
-    }
-
-    if (anyKnockdown && aliveEnemies.some((e) => e.alive && e.isDown)) {
-      next.oneMoreActive = true;
-      return { ok: true, state: next, events, sfx: 'ultimate_cutin', triggeredOneMore: true };
-    }
-
-    advanceTurn(next);
-    return { ok: true, state: next, events, sfx: 'ultimate_cutin', triggeredOneMore: false };
+    sfx = triggeredBreak ? 'break_shatter' : 'ultimate_cutin';
   }
 
-  return { ok: false, error: 'Aksi tidak dikenali.' };
-}
-
-/**
- * Baton Pass saat 1 MORE! aktif ke rekan tim yang masih hidup & belum menerima pass.
- */
-export function performBatonPass(state, recipientUid) {
-  if (!state || !state.oneMoreActive || state.phase === 'FINISHED') {
-    return { ok: false, error: 'Baton Pass hanya tersedia saat 1 MORE! aktif.' };
-  }
-
-  const next = cloneState(state);
-  const actor = findUnit(next, next.activeUid);
-  const recipient = next.playerUnits.find((u) => u.uid === recipientUid && u.alive);
-  if (!actor || !recipient || recipient.uid === actor.uid) {
-    return { ok: false, error: 'Penerima Baton Pass tidak valid.' };
-  }
-  if ((next.batonUsedUids || []).includes(recipient.uid)) {
-    return { ok: false, error: `${recipient.name} sudah menerima Baton Pass pada rantai ini.` };
-  }
-
-  next.batonUsedUids = Array.from(new Set([...(next.batonUsedUids || []), actor.uid]));
-  recipient.batonPassStacks = Math.min(2, (actor.batonPassStacks || 0) + 1);
-  recipient.guarding = false;
-  next.activeUid = recipient.uid;
-  next.oneMoreActive = false;
-
-  // Beri +1 AP bonus ringan jika giliran ter-pass agar penerima selalu leluasa bertindak
-  next.playerAp = Math.min(next.maxAp, next.playerAp + 1);
-  pushLog(
-    next,
-    `BATON PASS! ${actor.name} menyerahkan momentum ke ${recipient.name} (+${recipient.batonPassStacks * 20}% DMG/Heal, +1 AP)!`,
-    'buff'
-  );
+  syncReadyUltimatesToHand(next);
+  checkWinner(next);
 
   return {
     ok: true,
     state: next,
-    events: [{ uid: recipient.uid, type: 'buff', label: `BATON +${recipient.batonPassStacks * 20}%` }],
+    events,
+    sfx,
+    triggeredBreak,
   };
 }
 
 /**
- * Eksekusi ALL-OUT ATTACK saat seluruh musuh hidup berstatus DOWN!
+ * Pemain menekan END TURN -> masuk fase giliran Enemy Team.
  */
-export function performAllOutAttack(state) {
-  if (!canAllOutAttack(state)) {
-    return { ok: false, error: 'Semua musuh hidup harus berstatus DOWN untuk All-Out Attack.' };
-  }
-
+export function startEnemyRushTurn(state) {
+  if (!state || state.phase === 'FINISHED') return state;
   const next = cloneState(state);
-  const alivePlayers = next.playerUnits.filter((u) => u.alive);
-  const aliveEnemies = next.enemyUnits.filter((u) => u.alive);
-  const totalTeamAtk = alivePlayers.reduce((sum, u) => sum + u.atk, 0);
-  const rawPerEnemy = Math.max(460, Math.round(totalTeamAtk * 0.62));
-  const events = [];
-
-  for (const enemy of aliveEnemies) {
-    const { hpDamage } = applyDamageToUnit(enemy, rawPerEnemy);
-    enemy.isDown = false;
-    events.push({ uid: enemy.uid, type: 'weak', label: `ALL-OUT -${hpDamage}` });
-  }
-
-  for (const ally of alivePlayers) {
-    ally.ultimateGauge = clamp(ally.ultimateGauge + 25, 0, 100);
-    ally.batonPassStacks = 0;
-  }
-
-  pushLog(
-    next,
-    `ALL-OUT ATTACK!! Serangan gabungan ${alivePlayers.length} operatif menghantam seluruh musuh (${rawPerEnemy} base AoE)!`,
-    'ultimate'
-  );
-
-  if (checkWinner(next)) {
-    return { ok: true, state: next, events, sfx: 'all_out_attack' };
-  }
-
-  advanceTurn(next);
-  return { ok: true, state: next, events, sfx: 'all_out_attack' };
+  next.activeSide = 'ai';
+  next.enemyHitsInRound = {};
+  pushLog(next, `Giliran Tim Pemain berakhir. Giliran Tim Musuh dimulai.`, 'system');
+  return next;
 }
 
 /**
- * AI Taktis Astral Break:
- * - Menyerang kelemahan tim pemain secara terukur (60% prioritas pada unit lemah elemen)
- * - Membatasi focus-fire di Round 1–2 (maksimal 2 hit pada target yang sama)
+ * Jalankan aksi seluruh musuh yang hidup dan tidak Stun, lalu siapkan Ronde Pemain baru.
  */
-export function planPersonaAiAction(state) {
-  if (!state || state.phase === 'FINISHED') return null;
-  const actor = findUnit(state, state.activeUid);
-  if (!actor || actor.side !== 'ai' || !actor.alive) return null;
+export function resolveEnemyStep(state, enemyUid) {
+  if (!state || state.phase === 'FINISHED') {
+    return { ok: false, state, events: [], skipped: true };
+  }
+  const next = cloneState(state);
+  const actor = next.enemyUnits.find((u) => u.uid === enemyUid);
+  if (!actor || !actor.alive) {
+    return { ok: false, state: next, events: [], skipped: true };
+  }
 
-  const alivePlayers = state.playerUnits.filter((u) => u.alive);
-  if (alivePlayers.length === 0) return null;
+  // Jika musuh Stun karena BREAK, giliran dilewati lalu Break Meter pulih kembali
+  if (actor.stunned) {
+    actor.stunned = false;
+    actor.isBroken = false;
+    actor.breakPips = actor.maxBreakPips;
+    pushLog(
+      next,
+      `${actor.name} Stagger (STUN) dan melewatkan aksinya sebelum memulihkan Break Meter.`,
+      'buff'
+    );
+    return {
+      ok: true,
+      state: next,
+      events: [{ uid: actor.uid, type: 'buff', label: 'RECOVER BREAK' }],
+      sfx: 'tab_switch',
+      skipped: true,
+    };
+  }
 
-  // Anti-focus fire di R1-R2
+  const alivePlayers = next.playerUnits.filter((u) => u.alive);
+  if (alivePlayers.length === 0) {
+    checkWinner(next);
+    return { ok: true, state: next, events: [], sfx: 'attack_slash', skipped: true };
+  }
+
+  // Support/Vanguard sesekali pasang Shield tipis ke tim musuh jika belum ada
+  if (
+    (actor.roleClass === 'support' || actor.roleClass === 'vanguard') &&
+    actor.shield === 0 &&
+    Math.random() < 0.35
+  ) {
+    const shd = Math.round(actor.maxHp * 0.12);
+    const gained = addUnitShield(actor, shd);
+    pushLog(next, `Enemy ${actor.name} mengaktifkan Guard Shield (+${gained} SHD).`, 'debuff');
+    return {
+      ok: true,
+      state: next,
+      events: [{ uid: actor.uid, type: 'buff', label: `+${gained} SHD` }],
+      sfx: 'shield_buff',
+      skipped: false,
+    };
+  }
+
+  // Anti-focus-fire di R1-R2 agar tidak kill instan di awal
   let pool = alivePlayers;
-  if (state.round <= 2 && alivePlayers.length > 1) {
-    const capped = alivePlayers.filter((u) => (state.enemyHitsInRound?.[u.uid] || 0) < 2);
+  if (next.round <= 2 && alivePlayers.length > 1) {
+    const capped = alivePlayers.filter((u) => (next.enemyHitsInRound?.[u.uid] || 0) < 2);
     if (capped.length > 0) pool = capped;
   }
 
-  if (actor.ultimateGauge >= 100) {
-    const weakTarget = pool.find((u) => actor.element === u.weaknessElement && !u.guarding);
-    const chosen = weakTarget || pool[Math.floor(Math.random() * pool.length)];
-    return { actionType: 'ULTIMATE', targetUid: chosen.uid };
-  }
+  const target = pool[Math.floor(Math.random() * pool.length)];
+  next.enemyHitsInRound[target.uid] = (next.enemyHitsInRound[target.uid] || 0) + 1;
 
-  if (actor.hp / actor.maxHp < 0.28 && state.enemyAp === 0) {
-    return { actionType: 'GUARD', targetUid: null };
-  }
+  const mult = actor.ultimateGauge >= 100 ? 1.45 : 0.95;
+  const isUlt = actor.ultimateGauge >= 100;
+  if (isUlt) actor.ultimateGauge = 0;
+  else actor.ultimateGauge = clamp(actor.ultimateGauge + 35, 0, 100);
 
-  if (state.enemyAp >= 1) {
-    const weakCandidates = pool.filter(
-      (u) => actor.element === u.weaknessElement && !u.guarding && !u.isDown
-    );
-    if (weakCandidates.length > 0 && Math.random() < 0.7) {
-      const pick = weakCandidates[Math.floor(Math.random() * weakCandidates.length)];
-      return { actionType: 'SKILL', targetUid: pick.uid };
+  const { hpDamage, shieldBlocked } = applyDamageToUnit(target, actor.atk * mult, false);
+  target.ultimateGauge = clamp(target.ultimateGauge + 12, 0, 100);
+
+  pushLog(
+    next,
+    `Enemy ${actor.name} ${isUlt ? 'melancarkan Serangan Penuh' : 'menyerang'} ke ${target.name} (${hpDamage} damage).`,
+    'debuff'
+  );
+  syncReadyUltimatesToHand(next);
+  checkWinner(next);
+
+  return {
+    ok: true,
+    state: next,
+    events: [
+      {
+        uid: target.uid,
+        type: 'damage',
+        label: `-${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}`,
+      },
+    ],
+    sfx: isUlt ? 'ultimate_cutin' : 'attack_slash',
+    skipped: false,
+  };
+}
+
+export function advanceToNextPlayerRound(state) {
+  if (!state || state.phase === 'FINISHED') return state;
+  const next = cloneState(state);
+  next.round += 1;
+  next.activeSide = 'player';
+  next.roundMaxAp = Math.min(RUSH_MAX_AP, RUSH_START_AP + (next.round - 1));
+  next.playerAp = next.roundMaxAp;
+  next.enemyHitsInRound = {};
+
+  for (const u of [...next.playerUnits, ...next.enemyUnits]) {
+    if (!u.alive) continue;
+    if (u.shield > 0) {
+      u.shield = Math.floor(u.shield * 0.75);
     }
-    if (Math.random() < 0.55) {
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-      return { actionType: 'SKILL', targetUid: pick.uid };
-    }
   }
 
-  const fallbackTarget = pool[Math.floor(Math.random() * pool.length)];
-  return { actionType: 'ATTACK', targetUid: fallbackTarget.uid };
+  // Simpan kartu Ultimate 0 AP yang masih di tangan, ganti kartu reguler agar tangan segar berisi 5 kartu
+  next.hand = next.hand.filter((c) => c.isUltimate);
+  drawCardsIntoHand(next, 5 - next.hand.length);
+  syncReadyUltimatesToHand(next);
+
+  pushLog(
+    next,
+    `Ronde ${next.round} — Giliran Tim Pemain (${next.playerAp} AP).`,
+    'system'
+  );
+  return next;
 }

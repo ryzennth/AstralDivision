@@ -67,7 +67,7 @@ function App() {
   // Solo state
   const [soloDraftedIds, setSoloDraftedIds] = useState(null);
   const [soloAiDifficulty, setSoloAiDifficulty] = useState('normal');
-  const [personaBattleConfig, setPersonaBattleConfig] = useState(null);
+  const [rushBreakConfig, setRushBreakConfig] = useState(null);
 
   // Event / Summon / TopUp / Guide / Friends / Patch Notes modals + active squad
   const [showQuestModal, setShowQuestModal] = useState(false);
@@ -1026,9 +1026,9 @@ function App() {
             setSoloDraftedIds(preselectedIds || null);
             setScreen('SOLO_DRAFT');
           }}
-          onStartPersonaBattle={(ids, difficulty = 'normal') => {
-            setPersonaBattleConfig({ ids, difficulty });
-            setScreen('PERSONA_BATTLE');
+          onStartRushBreak={(ids, difficulty = 'normal') => {
+            setRushBreakConfig({ ids, difficulty });
+            setScreen('RUSH_BREAK');
           }}
           onOpenGuide={() => setShowGuideModal(true)}
           onOpenQuest={() => {
@@ -1226,17 +1226,17 @@ function App() {
     );
   }
 
-  if (screen === 'PERSONA_BATTLE' && personaBattleConfig) {
+  if (screen === 'RUSH_BREAK' && rushBreakConfig) {
     return (
       <>
         <PersonaBattle
-          playerCharIds={personaBattleConfig.ids}
-          aiDifficulty={personaBattleConfig.difficulty}
+          playerCharIds={rushBreakConfig.ids}
+          aiDifficulty={rushBreakConfig.difficulty}
           playerProfile={player}
           onOpenGuide={() => setShowGuideModal(true)}
           onMatchRecorded={(updated) => setPlayer(updated)}
           onBackToMenu={() => {
-            setPersonaBattleConfig(null);
+            setRushBreakConfig(null);
             setScreen('MENU');
           }}
         />
