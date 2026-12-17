@@ -488,12 +488,12 @@ export const CHARACTERS = [
     speed: 112,
     passiveKey: 'wheel_of_adaptation',
     passiveDesc:
-      'Mengurangi efek/nilai Debuff yang diterima sebesar 50% dan mencatatnya; pada penerimaan jenis Debuff yang sama ke-2 kalinya dan seterusnya, Mahoraga langsung kebal (immune). Serangan elemen berulang juga berkurang 50%.',
+      'Mengurangi efek Debuff pertama sebesar 50% dan menjadi kebal (immune) pada penerapan ke-2+; saat dikenai Debuff saat sudah imun, Mahoraga membagikan Kebal Debuff (1 ronde) ke seluruh rekan hidup. Serangan elemen berulang berkurang 50%. Last Stand Inheritance: saat seluruh rekan gugur, mewarisi +35% total ATK dasar mereka ke ATK Mahoraga secara permanen.',
     ultimate: {
       name: 'Sword of Extermination',
       effectKey: 'sword_of_extermination',
       targetType: 'single_enemy',
-      desc: 'Menghapus seluruh Buff & Debuff pada target musuh; jika target memiliki Shield, curi 100% Shield tersebut ke Mahoraga; jika tidak, beri Shield sebesar 15% sisa HP Mahoraga saat ini.',
+      desc: 'Menghapus seluruh Buff & Debuff target; sebelum damage masuk, curi 100% Shield target ke Mahoraga dan beri bonus +35% Shield curian ke tiap rekan hidup (atau +15% sisa HP jika target tanpa Shield), lalu serang target sebesar 180% ATK.',
     },
   },
   {

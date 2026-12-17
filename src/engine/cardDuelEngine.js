@@ -65,6 +65,8 @@ export function createUnitState(charTemplate, side, slot, equippedSkins = {}) {
     alive: true,
     rikuChaosStacks: 0,
     arenaFallenStacks: 0,
+    lastStandActive: false,
+    lastStandAtkBonus: 0,
     infinityDebuffBlockedThisTurn: false,
     adaptedElements: [],
     adaptedDebuffs: [],
@@ -287,7 +289,8 @@ export function getEffectiveAtk(unit) {
     );
     multiplier = Math.max(0.35, multiplier - totalAtkDown);
   }
-  return Math.max(10, Math.round(unit.baseAtk * multiplier));
+  const baseWithInheritance = unit.baseAtk + (unit.lastStandAtkBonus || 0);
+  return Math.max(10, Math.round(baseWithInheritance * multiplier));
 }
 
 /**
@@ -566,6 +569,37 @@ function applyDamage(
     label,
   });
 
+  // Pasif Mahoraga (Last Stand Inheritance — pemicu sekali seumur duel saat seluruh rekan gugur)
+  if (killed) {
+    const sideUnits = state[targetUnit.side]?.units || [];
+    const mahoraga = sideUnits.find(
+      (u) => u.id === 'mahoraga' && u.alive && !u.lastStandActive
+    );
+    if (mahoraga) {
+      const teammates = sideUnits.filter((u) => u.uid !== mahoraga.uid);
+      if (teammates.length > 0 && teammates.every((u) => !u.alive || u.hp <= 0)) {
+        const deadBaseAtkSum = teammates.reduce(
+          (sum, u) => sum + (u.baseAtk || 0),
+          0
+        );
+        const atkBonus = Math.round(deadBaseAtkSum * 0.35);
+        mahoraga.lastStandActive = true;
+        mahoraga.lastStandAtkBonus = atkBonus;
+        events.push({
+          type: 'buff',
+          targetUid: mahoraga.uid,
+          label: `Last Stand +${atkBonus} ATK`,
+        });
+        state.logs = appendLog(
+          state.logs,
+          state.turn,
+          `Last Stand Inheritance: Seluruh rekan gugur! Mahoraga mewarisi +${atkBonus} ATK permanen (35% total ATK dasar tim)!`,
+          'chaos'
+        );
+      }
+    }
+  }
+
   // Pasif Reina: menarik 1 kartu tambahan saat berhasil mengalahkan lawan
   if (killed && attackerUnit && attackerUnit.id === 'reina' && attackerUnit.alive) {
     const atkSide = state[attackerUnit.side];
@@ -587,9 +621,10 @@ function applyDamage(
 }
 
 /**
- * Terapkan debuff dengan cek Gojo Infinity, Mirror Ward, Rihan (50% pantul), & Mahoraga Adaptation.
+ * Terapkan debuff dengan cek Gojo Infinity, Mahoraga Adaptive Immunity Resonance,
+ * Kebal Debuff tim, Mirror Ward, Rihan (50% pantul), & Mahoraga Adaptation.
  */
-function inflictDebuff(state, casterSide, targetUnit, debuffObj, events) {
+function inflictDebuff(state, casterSide, targetUnit, debuffObj, events, sourceElement = null) {
   if (!targetUnit.alive || hasDebuff(targetUnit, 'terminalia')) {
     return { applied: false, reflectedTo: null };
   }
@@ -612,6 +647,70 @@ function inflictDebuff(state, casterSide, targetUnit, debuffObj, events) {
       );
       return { applied: false, reflectedTo: null, blockedByInfinity: true };
     }
+  }
+
+  // Cek Pasif Mahoraga (Adaptive Immunity Resonance): jika sudah imun terhadap debuff/elemen ini,
+  // pertahankan imunitas & bagikan Kebal Debuff (1 ronde) ke seluruh anggota tim hidup
+  if (targetUnit.id === 'mahoraga') {
+    const alreadyAdaptedDebuff = targetUnit.adaptedDebuffs.includes(debuffObj.key);
+    const alreadyAdaptedElem = Boolean(
+      sourceElement && targetUnit.adaptedElements.includes(sourceElement)
+    );
+    if (alreadyAdaptedDebuff || alreadyAdaptedElem) {
+      events.push({
+        type: 'buff',
+        targetUid: targetUnit.uid,
+        label: 'Adapted Immune!',
+      });
+
+      const livingTeam = getAliveUnits(state[targetUnit.side]).filter(
+        (u) => !hasDebuff(u, 'terminalia')
+      );
+      livingTeam.forEach((ally) => {
+        const existingImm = ally.buffs.find((b) => b.key === 'debuff_immunity');
+        if (existingImm) {
+          existingImm.turnsLeft = Math.max(existingImm.turnsLeft, 1);
+        } else {
+          ally.buffs.push({
+            id: `buf-${uidSuffix()}`,
+            key: 'debuff_immunity',
+            label: 'Kebal Debuff (1R)',
+            turnsLeft: 1,
+          });
+        }
+        if (ally.uid !== targetUnit.uid) {
+          events.push({
+            type: 'buff',
+            targetUid: ally.uid,
+            label: 'Kebal Debuff 1R',
+          });
+        }
+      });
+
+      state.logs = appendLog(
+        state.logs,
+        state.turn,
+        `Adaptive Immunity Resonance: Mahoraga kebal terhadap ${debuffObj.label} & membagikan Kebal Debuff (1 ronde) kepada ${livingTeam.length} anggota tim!`,
+        'chaos'
+      );
+      return { applied: false, reflectedTo: null, adaptedImmune: true };
+    }
+  }
+
+  // Cek status Kebal Debuff tim (hasil Adaptive Immunity Resonance Mahoraga)
+  if (hasBuff(targetUnit, 'debuff_immunity')) {
+    events.push({
+      type: 'buff',
+      targetUid: targetUnit.uid,
+      label: 'Debuff Immune!',
+    });
+    state.logs = appendLog(
+      state.logs,
+      state.turn,
+      `Kebal Debuff: ${targetUnit.name} kebal terhadap ${debuffObj.label}!`,
+      'buff'
+    );
+    return { applied: false, reflectedTo: null, debuffImmune: true };
   }
 
   // Cek Mirror Ward terlebih dahulu
@@ -663,25 +762,13 @@ function inflictDebuff(state, casterSide, targetUnit, debuffObj, events) {
     }
   }
 
-  // Cek Pasif Mahoraga: kebal jika jenis debuff sudah diterima sebelumnya (ke-2+), selain itu kurangi efek 50% & catat
+  // Cek Pasif Mahoraga penerapan pertama: kurangi efek 50% & catat
   let appliedPotency = 1;
   let appliedLabel = debuffObj.label;
   if (targetUnit.id === 'mahoraga') {
-    if (targetUnit.adaptedDebuffs.includes(debuffObj.key)) {
-      events.push({
-        type: 'buff',
-        targetUid: targetUnit.uid,
-        label: 'Adapted Immune!',
-      });
-      state.logs = appendLog(
-        state.logs,
-        state.turn,
-        `Wheel of Adaptation: Mahoraga kebal terhadap ${debuffObj.label}!`,
-        'chaos'
-      );
-      return { applied: false, reflectedTo: null, adaptedImmune: true };
+    if (!targetUnit.adaptedDebuffs.includes(debuffObj.key)) {
+      targetUnit.adaptedDebuffs.push(debuffObj.key);
     }
-    targetUnit.adaptedDebuffs.push(debuffObj.key);
     appliedPotency = 0.5;
     appliedLabel = `${debuffObj.label} (-50%)`;
     state.logs = appendLog(
@@ -1738,7 +1825,8 @@ export function activateUltimate(state, casterUid, targetUid = null) {
             side,
             enemy,
             { key: 'spatial_lockdown', label: 'Sealed (1T)', turnsLeft: 1 },
-            events
+            events,
+            caster.element
           );
         }
       });
@@ -1838,7 +1926,8 @@ export function activateUltimate(state, casterUid, targetUid = null) {
             side,
             enemy,
             { key: 'atk_down', label: '-30% ATK', turnsLeft: 2 },
-            events
+            events,
+            caster.element
           );
         }
       });
@@ -1929,7 +2018,8 @@ export function activateUltimate(state, casterUid, targetUid = null) {
           side,
           enemy,
           { key: 'spirit_sickness', label: 'Poison 15% (2T)', turnsLeft: 2 },
-          events
+          events,
+          caster.element
         );
       });
       next.logs = appendLog(
@@ -1942,7 +2032,10 @@ export function activateUltimate(state, casterUid, targetUid = null) {
     }
 
     case 'sword_of_extermination': {
-      // Mahoraga: Sword of Extermination (hapus Buff/Debuff target; curi 100% Shield target, atau +15% sisa HP sebagai Shield)
+      // Mahoraga: Sword of Extermination
+      // 1) Hapus Buff/Debuff target; sebelum damage masuk, curi 100% Shield target -> Mahoraga + 35% bonus ke tiap rekan hidup
+      //    (jika target tanpa Shield, Mahoraga mendapat +15% sisa HP sebagai Shield)
+      // 2) Serang target sebesar 180% ATK efektif
       const target =
         aliveEnemies.find((u) => u.uid === targetUid) ||
         [...aliveEnemies].sort(
@@ -1979,10 +2072,35 @@ export function activateUltimate(state, casterUid, targetUid = null) {
             amount: stolenShield,
             label: `+${stolenShield} Shield`,
           });
+
+          const bonusAllyShield = Math.round(stolenShield * 0.35);
+          const teammates = aliveAllies.filter(
+            (u) => u.uid !== caster.uid && !hasDebuff(u, 'terminalia')
+          );
+          if (bonusAllyShield > 0 && teammates.length > 0) {
+            teammates.forEach((ally) => {
+              ally.shield += bonusAllyShield;
+              events.push({
+                type: 'shield',
+                targetUid: ally.uid,
+                amount: bonusAllyShield,
+                label: `+${bonusAllyShield} Shield`,
+              });
+            });
+          }
+
+          const dmg = Math.round(atk * 1.8);
+          const hitRes = applyDamage(next, target, dmg, {
+            attackerUnit: caster,
+            isSingleTarget: true,
+            events,
+            label: 'Sword of Extermination',
+          });
+
           next.logs = appendLog(
             next.logs,
             next.turn,
-            `[ULTIMATE] Mahoraga menebas ${target.name} dengan Sword of Extermination, menghapus seluruh Buff/Debuff & mencuri ${stolenShield} Shield!`,
+            `[ULTIMATE] Mahoraga menebas ${target.name} dengan Sword of Extermination: menghapus Buff/Debuff, mencuri 100% Shield (${stolenShield})${bonusAllyShield > 0 && teammates.length > 0 ? ` + distribusi +${bonusAllyShield} Shield (35%) ke setiap rekan hidup` : ''}, lalu memberi ${hitRes.hpDamage} damage!`,
             'ultimate'
           );
         } else {
@@ -1994,10 +2112,19 @@ export function activateUltimate(state, casterUid, targetUid = null) {
             amount: shieldGain,
             label: `+${shieldGain} Shield`,
           });
+
+          const dmg = Math.round(atk * 1.8);
+          const hitRes = applyDamage(next, target, dmg, {
+            attackerUnit: caster,
+            isSingleTarget: true,
+            events,
+            label: 'Sword of Extermination',
+          });
+
           next.logs = appendLog(
             next.logs,
             next.turn,
-            `[ULTIMATE] Mahoraga menebas ${target.name} dengan Sword of Extermination, menghapus seluruh Buff/Debuff & memperoleh +${shieldGain} Shield (15% sisa HP)!`,
+            `[ULTIMATE] Mahoraga menebas ${target.name} dengan Sword of Extermination: menghapus Buff/Debuff, memperoleh +${shieldGain} Shield (15% sisa HP), lalu memberi ${hitRes.hpDamage} damage!`,
             'ultimate'
           );
         }

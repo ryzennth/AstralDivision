@@ -41,7 +41,7 @@ const GLOSSARY_ITEMS = [
     title: 'Shield',
     tag: 'Pertahanan',
     tone: 'text-[#5B8FB9] border-[#5B8FB9]/40 bg-[#5B8FB9]/10',
-    desc: 'Lapisan pelindung yang menyerap damage sebelum HP berkurang. Efek seperti Hollow Purple menembus Shield 100%, Ain Soph Aur menembus 50%, sedangkan Halvanhelev & Sword of Extermination menghancurkan atau mencuri Shield.',
+    desc: 'Lapisan pelindung yang menyerap damage sebelum HP berkurang. Efek seperti Hollow Purple menembus Shield 100%, Ain Soph Aur menembus 50%, sedangkan Halvanhelev & Sword of Extermination menghancurkan atau mencuri 100% Shield target (Mahoraga juga membagikan bonus +35% Shield curian ke setiap rekan hidup).',
   },
   {
     title: 'SPD (Speed)',

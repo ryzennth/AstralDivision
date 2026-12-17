@@ -153,6 +153,11 @@ const STATUS_META = {
     icon: Shield,
     cls: 'border-[#5B8FB9]/45 bg-[#5B8FB9]/15 text-[#5B8FB9]',
   },
+  debuff_immunity: {
+    label: 'Kebal Debuff',
+    icon: Shield,
+    cls: 'border-[#C8A97E]/55 bg-[#C8A97E]/15 text-[#C8A97E]',
+  },
 };
 
 function TacticalUnitCard({
@@ -223,11 +228,15 @@ function TacticalUnitCard({
 
   const hitClass = isHit ? 'animate-hit-flash' : '';
 
+  const uniqueAdaptedElements = Array.from(new Set(unit.adaptedElements || []));
+  const uniqueAdaptedDebuffs = Array.from(new Set(unit.adaptedDebuffs || []));
+
   const hasStatuses =
     unit.buffs.length > 0 ||
     unit.debuffs.length > 0 ||
-    (unit.adaptedElements?.length ?? 0) > 0 ||
-    (unit.adaptedDebuffs?.length ?? 0) > 0;
+    uniqueAdaptedElements.length > 0 ||
+    uniqueAdaptedDebuffs.length > 0 ||
+    Boolean(unit.lastStandActive);
 
   return (
     <div className={`relative min-w-0 w-full lg:flex-1 lg:min-h-0 ${lungeClass} ${hitClass}`}>
@@ -380,7 +389,15 @@ function TacticalUnitCard({
               >
                 {hasStatuses ? (
                   <>
-                    {unit.adaptedElements?.map((elCode) => (
+                    {unit.lastStandActive && (
+                      <span
+                        title={`Last Stand Inheritance (+${unit.lastStandAtkBonus || 0} ATK)`}
+                        className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/65 bg-[#C8A97E]/15 px-0.5 text-[6.5px] font-bold text-[#C8A97E] lg:px-1 lg:text-[8px]"
+                      >
+                        LS
+                      </span>
+                    )}
+                    {uniqueAdaptedElements.map((elCode) => (
                       <span
                         key={`adapt-el-${elCode}`}
                         title={`Adapted ${elCode}`}
@@ -389,15 +406,16 @@ function TacticalUnitCard({
                         {elCode}
                       </span>
                     ))}
-                    {unit.adaptedDebuffs?.map((debKey) => (
+                    {uniqueAdaptedDebuffs.length > 0 && (
                       <span
-                        key={`adapt-deb-${debKey}`}
-                        title={`Immune ${debKey}`}
-                        className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/50 bg-[#121316] px-0.5 text-[6.5px] font-bold text-[#C8A97E] lg:px-1 lg:text-[8px]"
+                        title={`Immune Debuff: ${uniqueAdaptedDebuffs.join(', ')}`}
+                        className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/50 bg-[#121316] px-0.5 text-[6.5px] font-bold tabular-nums text-[#C8A97E] lg:px-1 lg:text-[8px]"
                       >
-                        IMM
+                        {uniqueAdaptedDebuffs.length > 1
+                          ? `IMM ×${uniqueAdaptedDebuffs.length}`
+                          : 'IMM'}
                       </span>
-                    ))}
+                    )}
                     {unit.buffs.map((b) => {
                       const meta = STATUS_META[b.key] || {
                         label: b.label,
@@ -811,6 +829,8 @@ export default function DuelTable({
           pushPopup(targetUid, 'INFINITY BLOCK', 'passive');
         } else if (raw === 'Adapted Immune!') {
           pushPopup(targetUid, 'ADAPTED IMMUNE', 'passive');
+        } else if (raw === 'Debuff Immune!') {
+          pushPopup(targetUid, 'DEBUFF IMMUNE', 'passive');
         } else if (raw.startsWith('Adapt ')) {
           pushPopup(targetUid, `ADAPTED ${raw.slice(6)}`, 'passive');
         } else {

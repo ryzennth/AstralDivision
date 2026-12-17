@@ -72,6 +72,11 @@ const STATUS_META = {
     icon: ArrowDownWideNarrow,
     cls: 'border-[#C76D6D]/50 bg-[#C76D6D]/15 text-[#C76D6D]',
   },
+  debuff_immunity: {
+    label: 'Kebal Debuff',
+    icon: Shield,
+    cls: 'border-[#C8A97E]/55 bg-[#C8A97E]/15 text-[#C8A97E]',
+  },
 };
 
 function CharacterPortrait({ unit, elementMeta }) {
@@ -289,27 +294,46 @@ export default function CharacterCard({
             </div>
           </div>
 
-          {(unit.buffs.length > 0 ||
-            unit.debuffs.length > 0 ||
-            (unit.adaptedElements?.length ?? 0) > 0 ||
-            (unit.adaptedDebuffs?.length ?? 0) > 0) && (
-            <div className="flex flex-wrap gap-0.5 pt-0.5 md:gap-1">
-              {unit.adaptedElements?.map((elCode) => (
-                <span
-                  key={`adapt-el-${elCode}`}
-                  className="inline-flex items-center rounded-[2px] border border-[#5B8FB9]/45 bg-[#121316] px-1 py-0 text-[7.5px] font-bold text-[#5B8FB9] md:py-0.5 md:text-[8.5px]"
-                >
-                  {elCode}
-                </span>
-              ))}
-              {unit.adaptedDebuffs?.map((debKey) => (
-                <span
-                  key={`adapt-deb-${debKey}`}
-                  className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/45 bg-[#121316] px-1 py-0 text-[7.5px] font-bold text-[#C8A97E] md:py-0.5 md:text-[8.5px]"
-                >
-                  Imm
-                </span>
-              ))}
+          {(() => {
+            const uniqueAdaptedElements = Array.from(new Set(unit.adaptedElements || []));
+            const uniqueAdaptedDebuffs = Array.from(new Set(unit.adaptedDebuffs || []));
+            if (
+              unit.buffs.length === 0 &&
+              unit.debuffs.length === 0 &&
+              uniqueAdaptedElements.length === 0 &&
+              uniqueAdaptedDebuffs.length === 0 &&
+              !unit.lastStandActive
+            ) {
+              return null;
+            }
+            return (
+              <div className="flex flex-wrap gap-0.5 pt-0.5 md:gap-1">
+                {unit.lastStandActive && (
+                  <span
+                    title={`Last Stand Inheritance (+${unit.lastStandAtkBonus || 0} ATK)`}
+                    className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/60 bg-[#C8A97E]/15 px-1 py-0 text-[7.5px] font-bold text-[#C8A97E] md:py-0.5 md:text-[8.5px]"
+                  >
+                    LS
+                  </span>
+                )}
+                {uniqueAdaptedElements.map((elCode) => (
+                  <span
+                    key={`adapt-el-${elCode}`}
+                    className="inline-flex items-center rounded-[2px] border border-[#5B8FB9]/45 bg-[#121316] px-1 py-0 text-[7.5px] font-bold text-[#5B8FB9] md:py-0.5 md:text-[8.5px]"
+                  >
+                    {elCode}
+                  </span>
+                ))}
+                {uniqueAdaptedDebuffs.length > 0 && (
+                  <span
+                    title={`Immune Debuff: ${uniqueAdaptedDebuffs.join(', ')}`}
+                    className="inline-flex items-center rounded-[2px] border border-[#C8A97E]/45 bg-[#121316] px-1 py-0 text-[7.5px] font-bold tabular-nums text-[#C8A97E] md:py-0.5 md:text-[8.5px]"
+                  >
+                    {uniqueAdaptedDebuffs.length > 1
+                      ? `IMM ×${uniqueAdaptedDebuffs.length}`
+                      : 'IMM'}
+                  </span>
+                )}
               {unit.buffs.map((b) => {
                 const meta = STATUS_META[b.key] || {
                   label: b.label,
@@ -346,8 +370,9 @@ export default function CharacterCard({
                   </span>
                 );
               })}
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
           {isPlayerSide && unit.alive && (
             <button
