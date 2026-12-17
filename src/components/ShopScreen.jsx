@@ -75,9 +75,9 @@ export default function ShopScreen({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-2.5 overflow-hidden [@media(max-height:500px)]:gap-1.5">
       {/* Clean Boutique Header */}
-      <section className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[4px] bg-[var(--bg-surface)] p-4">
+      <section className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 [@media(max-height:500px)]:p-2">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-[var(--accent-gold)]/15 text-[var(--accent-gold)]">
             <ShoppingBag className="h-5 w-5" />
@@ -128,7 +128,7 @@ export default function ShopScreen({
 
       {/* Scrollable Skin Grid */}
       <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-        <div className="grid gap-3.5 pb-2 lg:grid-cols-2">
+        <div className="grid gap-3 pb-2 md:grid-cols-2">
           {SKINS.map((skin, idx) => {
             const baseChar = getCharacterById(skin.characterId);
             const el = ELEMENTS[baseChar?.element || 'ARC'];

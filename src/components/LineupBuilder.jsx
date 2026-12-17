@@ -398,12 +398,12 @@ export default function LineupBuilder({
   return (
     <div
       onDragStart={(e) => e.preventDefault()}
-      className="roster-no-select select-none flex min-h-0 flex-1 flex-col gap-3 overflow-hidden lg:flex-row"
+      className="roster-no-select select-none flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden md:flex-row [@media(max-height:500px)]:gap-2"
     >
       {/* ================================================================
-          LEFT SIDE (~43% Desktop / Top Strip Mobile): 4 Skewed Vertical Formation Panels
+          LEFT SIDE (~42% Desktop/Landscape / Top Strip Portrait): 4 Slanted Vertical Formation Panels
          ================================================================ */}
-      <section className="flex shrink-0 flex-col gap-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 lg:min-h-0 lg:w-[43%]">
+      <section className="flex shrink-0 flex-col gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 sm:p-3 md:min-h-0 md:w-[42%] [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:p-2">
         {/* Presets & Header Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -527,8 +527,8 @@ export default function LineupBuilder({
           </div>
         )}
 
-        {/* 4 Vertical Skewed Formation Slots */}
-        <div className="grid h-[140px] grid-cols-4 gap-1.5 sm:h-[172px] sm:gap-2.5 lg:min-h-[240px] lg:flex-1 lg:px-1.5">
+        {/* 4 Vertical Slanted Formation Slots */}
+        <div className="grid h-[126px] grid-cols-4 gap-1.5 sm:h-[146px] sm:gap-2 md:min-h-0 md:flex-1 md:px-1 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:min-h-[120px]">
           {slots.map((charId, slotIdx) => {
             const char = charId ? getCharacterById(charId) : null;
             const visuals = char ? resolveCharacterVisuals(char, equippedSkins) : null;
@@ -669,9 +669,9 @@ export default function LineupBuilder({
       </section>
 
       {/* ================================================================
-          RIGHT SIDE (~57% Desktop): Class/Faction Filters, Actions & 3-Col Square Grid
+          RIGHT SIDE (~58% Desktop/Landscape): Class/Faction Filters, Actions & 3-Col Grid
          ================================================================ */}
-      <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 lg:w-[57%]">
+      <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 sm:p-3 md:w-[58%] [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:p-2">
         {/* Right Top Controls */}
         <div className="shrink-0 space-y-2 border-b border-[var(--border-subtle)] pb-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -14,6 +14,7 @@ import {
   UserPlus,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   AVAILABLE_CHARACTERS,
@@ -73,6 +74,7 @@ export default function MainMenu({
   onAcceptDuelInvite,
   onUpdateActiveSquad,
   onStartSolo,
+  onStartPersonaBattle,
   onOpenGuide,
   onOpenQuest,
   onOpenFriends,
@@ -98,7 +100,9 @@ export default function MainMenu({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   const [showDuelPicker, setShowDuelPicker] = useState(false);
+  const [duelCategory, setDuelCategory] = useState('card'); // 'card' | 'astral_break'
   const [duelPickerTab, setDuelPickerTab] = useState('solo'); // 'solo' | 'pvp'
+  const [personaDifficulty, setPersonaDifficulty] = useState('normal'); // 'normal' | 'hard'
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -356,7 +360,7 @@ export default function MainMenu({
 
   return (
     <div
-      className={`cyber-duel-bg relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] ${
+      className={`cyber-duel-bg safe-area-shell relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] ${
         activeView === 'lineup' ? 'roster-no-select select-none' : ''
       }`}
     >
@@ -390,7 +394,7 @@ export default function MainMenu({
           )}
 
           {/* Top Bar Floating Layer */}
-          <header className="relative z-20 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-5">
+          <header className="relative z-20 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4 [@media(max-height:500px)]:p-2">
             {renderTopLeftControls()}
 
             {/* Top-Right: 4 Separate Skewed Resource Bars */}
@@ -533,7 +537,7 @@ export default function MainMenu({
          ================================================================ */}
       {activeView !== 'lobby' && (
         <>
-          <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 sm:px-5">
+          <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 sm:px-5 [@media(max-height:500px)]:py-1.5">
             <div className="min-w-0">
               <p className="text-[11.5px] font-medium text-[var(--text-secondary)]">
                 {PAGE_HEADER_META[activeView]?.subtitle}
@@ -591,7 +595,7 @@ export default function MainMenu({
             </div>
           </header>
 
-          <main className="flex min-h-0 flex-1 flex-col overflow-hidden p-3 sm:p-4">
+          <main className="flex min-h-0 flex-1 flex-col overflow-hidden p-2.5 sm:p-4 [@media(max-height:500px)]:p-1.5">
             {activeView === 'lineup' && (
               <div
                 key="stage-lineup"
@@ -684,6 +688,113 @@ export default function MainMenu({
         maxWidthClass="max-w-md"
         bodyClassName="space-y-4 bg-[var(--bg-surface)] p-5"
       >
+        <div className="grid grid-cols-2 gap-1.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('tab_switch');
+              setDuelCategory('card');
+            }}
+            className={`flex cursor-pointer items-center justify-center gap-2 rounded-[2px] py-2 text-[12.5px] font-semibold transition active:scale-[0.97] ${
+              duelCategory === 'card'
+                ? 'bg-[var(--cta-bg)] text-[var(--cta-text)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Swords className="h-3.5 w-3.5" />
+            <span>Card Duel</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('tab_switch');
+              setDuelCategory('astral_break');
+            }}
+            className={`flex cursor-pointer items-center justify-center gap-2 rounded-[2px] py-2 text-[12.5px] font-semibold transition active:scale-[0.97] ${
+              duelCategory === 'astral_break'
+                ? 'bg-[#C8A97E] text-[#111317]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Zap className="h-3.5 w-3.5" />
+            <span>Astral Break</span>
+          </button>
+        </div>
+
+        {duelCategory === 'astral_break' ? (
+          <div className="space-y-4">
+            <div className="rounded-[2px] bg-[var(--bg-canvas)] p-4 text-[13px] text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-display text-[15px] font-semibold text-[var(--text-primary)]">
+                  Astral Break (Turn-Based)
+                </p>
+                <span className="rounded-[2px] border border-[#C8A97E]/40 bg-[#C8A97E]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#C8A97E]">
+                  1 MORE &amp; ALL-OUT
+                </span>
+              </div>
+              <p className="mt-1.5 leading-relaxed">
+                Pertempuran giliran berbasis kecepatan (SPD). Serang kelemahan elemen untuk memicu{' '}
+                <strong className="text-[var(--text-primary)]">DOWN!</strong> dan aksi ekstra{' '}
+                <strong className="text-[var(--accent-astral)]">1 MORE!</strong>, sambungkan{' '}
+                <strong className="text-[var(--text-primary)]">Baton Pass</strong> (+20% output), lalu lepaskan{' '}
+                <strong className="text-[#C8A97E]">All-Out Attack</strong> saat seluruh musuh tumbang.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tab_switch');
+                  setPersonaDifficulty('normal');
+                }}
+                className={`cursor-pointer rounded-[2px] border px-3 py-2 text-left transition ${
+                  personaDifficulty === 'normal'
+                    ? 'border-[#0184FF] bg-[#0184FF]/12 text-[var(--text-primary)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <p className="text-[12.5px] font-bold">Normal AI</p>
+                <p className="text-[11px] opacity-80">Simulasi taktis standar · +100 Shard</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tab_switch');
+                  setPersonaDifficulty('hard');
+                }}
+                className={`cursor-pointer rounded-[2px] border px-3 py-2 text-left transition ${
+                  personaDifficulty === 'hard'
+                    ? 'border-[#C76D6D] bg-[#C76D6D]/12 text-[var(--text-primary)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <p className="text-[12.5px] font-bold">Hard AI</p>
+                <p className="text-[11px] opacity-80">AI membidik kelemahan · +100 Shard</p>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (resolvedActiveSquad.length === 0) {
+                  setSquadWarning('Pilih minimal 1 karakter sebelum bertarung');
+                  setShowDuelPicker(false);
+                  setActiveView('lineup');
+                  return;
+                }
+                playSfx('card_pick');
+                setShowDuelPicker(false);
+                onStartPersonaBattle?.(resolvedActiveSquad, personaDifficulty);
+              }}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[#C8A97E] py-3 font-display text-[15px] font-bold text-[#111317] transition hover:opacity-90 active:scale-[0.97]"
+            >
+              <Zap className="h-4 w-4" />
+              Mulai Astral Break ({resolvedActiveSquad.length} Unit)
+            </button>
+          </div>
+        ) : (
+        <>
         <div className="grid grid-cols-2 gap-1.5 rounded-[2px] bg-[var(--bg-canvas)] p-1">
           <button
             type="button"
@@ -832,6 +943,8 @@ export default function MainMenu({
               </p>
             )}
           </div>
+        )}
+        </>
         )}
       </ModalShell>
     </div>

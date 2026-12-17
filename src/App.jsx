@@ -5,6 +5,7 @@ import AuthScreen from './components/AuthScreen.jsx';
 import MainMenu from './components/MainMenu.jsx';
 import SquadDraft from './components/SquadDraft.jsx';
 import DuelTable from './components/DuelTable.jsx';
+import PersonaBattle from './components/PersonaBattle.jsx';
 import SummonScreen from './components/SummonScreen.jsx';
 import EventQuestModal from './components/EventQuestModal.jsx';
 import TopUpModal from './components/TopUpModal.jsx';
@@ -66,6 +67,7 @@ function App() {
   // Solo state
   const [soloDraftedIds, setSoloDraftedIds] = useState(null);
   const [soloAiDifficulty, setSoloAiDifficulty] = useState('normal');
+  const [personaBattleConfig, setPersonaBattleConfig] = useState(null);
 
   // Event / Summon / TopUp / Guide / Friends / Patch Notes modals + active squad
   const [showQuestModal, setShowQuestModal] = useState(false);
@@ -1024,6 +1026,10 @@ function App() {
             setSoloDraftedIds(preselectedIds || null);
             setScreen('SOLO_DRAFT');
           }}
+          onStartPersonaBattle={(ids, difficulty = 'normal') => {
+            setPersonaBattleConfig({ ids, difficulty });
+            setScreen('PERSONA_BATTLE');
+          }}
           onOpenGuide={() => setShowGuideModal(true)}
           onOpenQuest={() => {
             setQuestFeedback('');
@@ -1207,6 +1213,30 @@ function App() {
           onBackToDraft={() => setScreen('SOLO_DRAFT')}
           onBackToMenu={() => {
             setSoloDraftedIds(null);
+            setScreen('MENU');
+          }}
+        />
+        <GuideModal
+          isOpen={showGuideModal}
+          ownedCharacters={player.ownedCharacters}
+          equippedSkins={player.equippedSkins}
+          onClose={() => setShowGuideModal(false)}
+        />
+      </>
+    );
+  }
+
+  if (screen === 'PERSONA_BATTLE' && personaBattleConfig) {
+    return (
+      <>
+        <PersonaBattle
+          playerCharIds={personaBattleConfig.ids}
+          aiDifficulty={personaBattleConfig.difficulty}
+          playerProfile={player}
+          onOpenGuide={() => setShowGuideModal(true)}
+          onMatchRecorded={(updated) => setPlayer(updated)}
+          onBackToMenu={() => {
+            setPersonaBattleConfig(null);
             setScreen('MENU');
           }}
         />

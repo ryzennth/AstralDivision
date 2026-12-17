@@ -151,6 +151,15 @@ const GLOSSARY_ITEMS = [
     liteDesc:
       'Free Ticket (1.6%) dan Paid Ticket (6.6%) tercatat terpisah dengan Hard Pity 90 bersama; teks dapat diubah antara Lengkap dan Lite.',
   },
+  {
+    title: 'Astral Break (Turn-Based)',
+    tag: '1 MORE & ALL-OUT',
+    tone: 'text-[#C8A97E] border-[#C8A97E]/40 bg-[#C8A97E]/10',
+    fullDesc:
+      'Mode giliran dinamis berbasis kecepatan (SPD) di luar Card Duel. Setiap unit memiliki kelemahan elemen (WK). Menghantam kelemahan musuh memicu WEAK!, menjatuhkan target menjadi DOWN (+25% damage lanjutan), dan memberi aksi ekstra 1 MORE! yang dapat dilanjutkan atau diserahkan lewat Baton Pass (+20% output ke penerima). Saat seluruh musuh yang hidup berstatus DOWN, lepaskan All-Out Attack gabungan.',
+    liteDesc:
+      'Mode giliran cepat berbasis SPD: serang kelemahan (WK) untuk memicu DOWN, 1 MORE!, Baton Pass (+20% efek), dan All-Out Attack saat semua musuh tumbang.',
+  },
 ];
 
 export default function GuideModal({

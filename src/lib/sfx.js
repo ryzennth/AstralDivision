@@ -558,6 +558,101 @@ export function playSfx(type) {
       break;
     }
 
+    case 'skill_cast': {
+      // Crisp tactical arcane/elemental skill chime + filtered sweep
+      playFilteredNoise(ctx, out, {
+        start: now,
+        duration: 0.16,
+        filterType: 'bandpass',
+        freqStart: 900,
+        freqEnd: 3200,
+        q: 1.8,
+        gainPeak: 0.13,
+        attack: 0.012,
+      });
+      [440, 659.25, 987.77].forEach((freq, idx) => {
+        playTone(ctx, out, {
+          start: now + idx * 0.03,
+          duration: 0.24,
+          type: 'triangle',
+          freqStart: freq,
+          freqEnd: freq * 1.03,
+          gainPeak: 0.075,
+          attack: 0.008,
+          filterType: 'lowpass',
+          filterFreqStart: 2600,
+          filterFreqEnd: 1100,
+        });
+      });
+      break;
+    }
+
+    case 'shield_buff': {
+      // Guard / barrier lock: deep sub thump + warm harmonic fifth
+      playTone(ctx, out, {
+        start: now,
+        duration: 0.18,
+        type: 'sine',
+        freqStart: 210,
+        freqEnd: 62,
+        gainPeak: 0.2,
+        attack: 0.004,
+      });
+      [329.63, 493.88].forEach((freq) => {
+        playTone(ctx, out, {
+          start: now + 0.015,
+          duration: 0.28,
+          type: 'triangle',
+          freqStart: freq,
+          gainPeak: 0.07,
+          attack: 0.016,
+          filterType: 'lowpass',
+          filterFreqStart: 1500,
+          filterFreqEnd: 700,
+        });
+      });
+      break;
+    }
+
+    case 'all_out_attack': {
+      // Dramatic multi-unit finisher impact
+      playFilteredNoise(ctx, out, {
+        start: now,
+        duration: 0.34,
+        filterType: 'bandpass',
+        freqStart: 480,
+        freqEnd: 3600,
+        q: 2.0,
+        gainPeak: 0.18,
+        attack: 0.02,
+      });
+      [0, 0.09, 0.18, 0.29].forEach((offset, idx) => {
+        playTone(ctx, out, {
+          start: now + offset,
+          duration: idx === 3 ? 0.55 : 0.18,
+          type: 'sine',
+          freqStart: 160 + idx * 24,
+          freqEnd: 36,
+          gainPeak: idx === 3 ? 0.34 : 0.22,
+          attack: 0.003,
+        });
+      });
+      [392.0, 587.33, 783.99, 1046.5].forEach((freq, idx) => {
+        playTone(ctx, out, {
+          start: now + 0.28 + idx * 0.018,
+          duration: 0.6,
+          type: 'triangle',
+          freqStart: freq,
+          gainPeak: 0.075,
+          attack: 0.01,
+          filterType: 'lowpass',
+          filterFreqStart: 3200,
+          filterFreqEnd: 1300,
+        });
+      });
+      break;
+    }
+
     case 'heal': {
       playFilteredNoise(ctx, out, {
         start: now,

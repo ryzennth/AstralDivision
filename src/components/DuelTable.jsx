@@ -242,7 +242,7 @@ function TacticalUnitCard({
     Boolean(unit.lastStandActive);
 
   return (
-    <div className={`relative min-w-0 w-full lg:flex-1 lg:min-h-0 ${lungeClass} ${hitClass}`}>
+    <div className={`relative min-w-0 w-full md:flex-1 md:min-h-0 ${lungeClass} ${hitClass}`}>
       <FloatingCombatText popups={floatingPopups} />
 
       <div
@@ -271,8 +271,8 @@ function TacticalUnitCard({
         className={`relative z-10 h-full w-full touch-manipulation overflow-hidden rounded-[4px] border transition-transform duration-150 ${frameBorderClass}`}
       >
         <div
-          className={`relative flex h-full w-full flex-col justify-between gap-1 p-1.5 text-left sm:items-center sm:gap-2 sm:p-2 lg:items-stretch lg:gap-2 lg:p-2 ${
-            isPlayerSide ? 'sm:flex-row sm:text-left' : 'sm:flex-row-reverse sm:text-right'
+          className={`relative flex h-full w-full flex-col justify-between gap-1 p-1.5 text-left md:items-center md:gap-2 md:p-2 lg:items-stretch [@media(max-height:500px)]:p-1 [@media(max-height:500px)]:gap-1 ${
+            isPlayerSide ? 'md:flex-row md:text-left' : 'md:flex-row-reverse md:text-right'
           }`}
         >
 
@@ -281,7 +281,7 @@ function TacticalUnitCard({
           )}
 
           {/* 1:1 Portrait */}
-          <div className="relative aspect-square w-full max-h-[52px] shrink-0 self-center overflow-hidden rounded-[2px] border border-white/[0.08] bg-[#121316] sm:h-11 sm:w-11 sm:max-h-none lg:h-full lg:w-auto lg:max-h-[112px] lg:max-w-[92px]">
+          <div className="relative aspect-square w-full max-h-[52px] shrink-0 self-center overflow-hidden rounded-[2px] border border-white/[0.08] bg-[#121316] md:h-11 md:w-11 md:max-h-none lg:h-full lg:w-auto lg:max-h-[112px] lg:max-w-[92px] [@media(max-height:500px)]:h-9 [@media(max-height:500px)]:w-9">
             <CharacterArt
               src={portraitSrc}
               fallbackSrc={unit.fallbackPortrait || getCharacterById(unit.id)?.portrait}
@@ -1820,7 +1820,7 @@ export default function DuelTable({
 
   return (
     <div
-      className={`cyber-duel-bg relative flex h-[100dvh] w-screen flex-col overflow-hidden p-2 text-slate-100 select-none lg:p-3 ${
+      className={`cyber-duel-bg safe-area-shell relative flex h-[100dvh] w-screen flex-col overflow-hidden p-1.5 text-slate-100 select-none sm:p-2 lg:p-3 [@media(max-height:500px)]:p-1 ${
         screenShaking ? 'animate-screen-shake' : ''
       }`}
     >
@@ -2088,131 +2088,176 @@ export default function DuelTable({
         </div>
       )}
 
-      {/* RESPONSIVE ADAPTIVE LAYOUT: <lg Layout Mobile 5-Baris | lg: 3-Kolom Desktop */}
-      <main className="relative z-10 mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col gap-1.5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)_minmax(0,1fr)] lg:gap-3">
-        {/* MOBILE (<lg) BARIS 1 (TOP HUD) */}
-        <header className="order-1 flex shrink-0 items-center justify-between gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2.5 py-1.5 lg:hidden">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 rounded-[2px] border border-[#C76D6D]/45 bg-[#C76D6D]/10 px-1 py-0.5 text-[7px] font-bold uppercase text-[#C76D6D]">
-              ENEMY
-            </span>
-            <span className="truncate font-display text-[10.5px] font-bold text-[#ECEEF2]">
-              {isPvp ? opponentName : 'Enemy'}
-            </span>
-            <span className="shrink-0 text-[9px] font-bold tabular-nums text-[#C8A97E]">
-              {view.oppAp}/{view.oppMaxAp}AP
-            </span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[8.5px] font-bold tabular-nums text-[#ECEEF2]">
-              R{gameState.turn}
-            </span>
-            {fatigueInfo.active && (
-              <span
-                title={`Astral Fatigue x${fatigueInfo.stacks}: +${fatigueInfo.damageBonusPct}% DMG, -${fatigueInfo.healShieldReductionPct}% Heal/Shield`}
-                className="rounded-[2px] border border-[#C76D6D]/55 bg-[#C76D6D]/15 px-1.5 py-0.5 text-[8px] font-bold tabular-nums text-[#C76D6D]"
-              >
-                FATIGUE x{fatigueInfo.stacks}
-              </span>
-            )}
+      {/* COMPACT FULL-WIDTH TOP HUD BAR (strict h-9 on Mobile Landscape / <lg, full telemetry on lg+) */}
+      <header className="relative z-20 mb-1.5 flex h-9 shrink-0 items-center justify-between gap-1.5 rounded-[2px] border border-white/[0.08] bg-[#1A1C21] px-2 [@media(max-height:500px)]:mb-1 lg:mb-2 lg:h-10 lg:px-3">
+        {/* Left: Round, Fatigue, AP, Turn Owner */}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="shrink-0 rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-[#ECEEF2]">
+            R{gameState.turn}
+          </span>
+          {fatigueInfo.active && (
             <span
-              className={`rounded-[2px] border px-1.5 py-0.5 text-[7.5px] font-bold uppercase ${
-                isMyTurn
-                  ? 'border-[#5B8FB9]/50 bg-[#5B8FB9]/15 text-[#5B8FB9]'
-                  : isWaitingForOpponent || gameState.phase === 'AI_ACTION'
-                    ? 'border-[#C76D6D]/45 bg-[#C76D6D]/15 text-[#C76D6D]'
-                    : 'border-[#C8A97E]/45 bg-[#C8A97E]/15 text-[#C8A97E]'
-              }`}
+              title={`Astral Fatigue x${fatigueInfo.stacks}: +${fatigueInfo.damageBonusPct}% DMG, -${fatigueInfo.healShieldReductionPct}% Heal/Shield`}
+              className="shrink-0 rounded-[2px] border border-[#C76D6D]/55 bg-[#C76D6D]/15 px-1.5 py-0.5 text-[8.5px] font-bold tabular-nums text-[#C76D6D]"
             >
-              {isMyTurn
-                ? 'KAMU'
-                : isWaitingForOpponent
-                  ? 'LAWAN'
-                  : gameState.phase === 'AI_ACTION'
-                    ? 'ENEMY'
-                    : gameState.phase === 'CLASH'
-                      ? 'CLASH'
-                      : 'END'}
+              FTG x{fatigueInfo.stacks}
             </span>
-            {onOpenGuide && (
-              <button
-                type="button"
-                onClick={() => {
-                  playSfx('modal_open');
-                  onOpenGuide();
-                }}
-                title="Panduan Duel & Codex"
-                aria-label="Panduan Duel"
-                className="inline-flex touch-manipulation cursor-pointer items-center rounded-[4px] border border-[#5B8FB9]/40 bg-[#121316] p-1 text-[#5B8FB9]"
-              >
-                <HelpCircle className="h-3 w-3" />
-              </button>
-            )}
-            {isPvp && (
-              <button
-                type="button"
-                onClick={handleTogglePvpChat}
-                title="PvP Chat"
-                aria-label="PvP Chat"
-                className={`relative inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded-[4px] border px-1.5 py-1 text-[8.5px] font-semibold ${
-                  isChatOpen
-                    ? 'border-[#5B8FB9] bg-[#23262E] text-[#ECEEF2]'
-                    : 'border-white/[0.08] bg-[#121316] text-[#ECEEF2]'
-                }`}
-              >
-                <MessageSquare className="h-2.5 w-2.5 text-[#5B8FB9]" />
-                {unreadPvpChat > 0 && (
-                  <span className="inline-flex min-w-[14px] items-center justify-center rounded-[2px] bg-[#C76D6D] px-1 text-[7.5px] font-bold leading-[13px] tabular-nums text-[#121316]">
-                    {unreadPvpChat > 9 ? '9+' : unreadPvpChat}
-                  </span>
-                )}
-              </button>
-            )}
+          )}
+          <span
+            className={`shrink-0 rounded-[2px] border px-1.5 py-0.5 text-[8.5px] font-bold uppercase ${
+              isMyTurn
+                ? 'border-[#5B8FB9]/50 bg-[#5B8FB9]/15 text-[#5B8FB9]'
+                : isWaitingForOpponent || gameState.phase === 'AI_ACTION'
+                  ? 'border-[#C76D6D]/45 bg-[#C76D6D]/15 text-[#C76D6D]'
+                  : 'border-[#C8A97E]/45 bg-[#C8A97E]/15 text-[#C8A97E]'
+            }`}
+          >
+            {isMyTurn
+              ? 'KAMU'
+              : isWaitingForOpponent
+                ? 'LAWAN'
+                : gameState.phase === 'AI_ACTION'
+                  ? 'ENEMY'
+                  : gameState.phase === 'CLASH'
+                    ? 'CLASH'
+                    : 'END'}
+          </span>
+
+          {/* Compact Portrait Turn Order Strip */}
+          {clashOrderPreview.length > 0 && gameState.phase !== 'FINISHED' && (
+            <div
+              aria-label="Turn Order Ringkas"
+              className="hidden min-w-0 items-center gap-1 sm:flex"
+            >
+              {clashOrderPreview.slice(0, 6).map((entry) => {
+                const isAlly = entry.side === mySide;
+                const isActingNow = lungingUid === entry.uid;
+                const unitObj = findUnit(gameState, entry.uid);
+                const portrait = unitObj?.portrait || getCharacterById(entry.id)?.portrait;
+                return (
+                  <div
+                    key={entry.uid}
+                    title={`#${entry.order} ${entry.name} (SPD ${entry.speed})`}
+                    className={`relative h-6 w-6 shrink-0 overflow-hidden rounded-[2px] border bg-[#121316] ${
+                      isActingNow
+                        ? 'border-[#C8A97E] ring-1 ring-[#C8A97E]'
+                        : isAlly
+                          ? 'border-[#5B8FB9]/70'
+                          : 'border-[#C76D6D]/70'
+                    }`}
+                  >
+                    <CharacterArt
+                      src={portrait}
+                      alt={entry.name}
+                      name={entry.name}
+                      className="h-full w-full object-cover object-top"
+                    />
+                    <span className="absolute bottom-0 right-0 bg-[#121316]/85 px-0.5 text-[7px] font-bold tabular-nums leading-none text-[#ECEEF2]">
+                      {entry.order}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right: AP Summary + Utility Buttons (Log, Chat, Guide, Sound, Exit) */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <span className="inline-flex items-center gap-0.5 rounded-[2px] border border-[#5B8FB9]/40 bg-[#121316] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-[#5B8FB9]">
+            <Zap className="h-2.5 w-2.5 text-[#C8A97E]" />
+            {view.ap}/{view.maxAp} AP
+          </span>
+          <span className="hidden rounded-[2px] border border-[#C76D6D]/35 bg-[#121316] px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-[#C76D6D] sm:inline">
+            FOE {view.oppAp}/{view.oppMaxAp}
+          </span>
+          <span className="hidden items-center gap-1 rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[9.5px] font-medium tabular-nums text-[#9499A6] lg:inline-flex">
+            <Layers className="h-3 w-3 text-[#5B8FB9]" />
+            {gameState.deck.length}
+          </span>
+          {onOpenGuide && (
             <button
               type="button"
               onClick={() => {
                 playSfx('modal_open');
-                setIsLogOpen((prev) => !prev);
+                onOpenGuide();
               }}
-              title="Battle Log"
-              className="inline-flex touch-manipulation cursor-pointer items-center gap-0.5 rounded-[4px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[8.5px] font-semibold tabular-nums text-[#ECEEF2]"
+              title="Panduan Duel & Codex"
+              aria-label="Panduan Duel"
+              className="inline-flex h-7 w-7 touch-manipulation cursor-pointer items-center justify-center rounded-[2px] border border-[#5B8FB9]/40 bg-[#121316] text-[#5B8FB9] hover:bg-[#23262E]"
             >
-              <ScrollText className="h-2.5 w-2.5 text-[#5B8FB9]" />
-              <span>{gameState.logs.length}</span>
+              <HelpCircle className="h-3.5 w-3.5" />
             </button>
+          )}
+          {isPvp && (
             <button
               type="button"
-              onClick={() => setMuted(toggleSoundMuted())}
-              title={muted ? 'Unmute' : 'Mute'}
-              className={`inline-flex touch-manipulation cursor-pointer items-center rounded-[4px] border p-1 ${
-                muted
-                  ? 'border-[#C76D6D]/45 bg-[#121316] text-[#C76D6D]'
-                  : 'border-white/[0.08] bg-[#121316] text-[#9499A6]'
+              onClick={handleTogglePvpChat}
+              title="PvP Chat"
+              aria-label="PvP Chat"
+              className={`relative inline-flex h-7 touch-manipulation cursor-pointer items-center gap-1 rounded-[2px] border px-1.5 text-[9.5px] font-semibold ${
+                isChatOpen
+                  ? 'border-[#5B8FB9] bg-[#23262E] text-[#ECEEF2]'
+                  : 'border-white/[0.08] bg-[#121316] text-[#ECEEF2]'
               }`}
             >
-              {muted ? <VolumeX className="h-2.5 w-2.5" /> : <Volume2 className="h-2.5 w-2.5" />}
+              <MessageSquare className="h-3 w-3 text-[#5B8FB9]" />
+              {unreadPvpChat > 0 && (
+                <span className="inline-flex min-w-[14px] items-center justify-center rounded-[2px] bg-[#C76D6D] px-1 text-[8px] font-bold leading-[13px] tabular-nums text-[#121316]">
+                  {unreadPvpChat > 9 ? '9+' : unreadPvpChat}
+                </span>
+              )}
             </button>
-            {(onBackToMenu || onBackToDraft) && (
-              <button
-                type="button"
-                onClick={onBackToMenu || onBackToDraft}
-                title="Keluar"
-                className="inline-flex touch-manipulation cursor-pointer items-center rounded-[4px] border border-[#C76D6D]/40 bg-[#121316] p-1 text-[#C76D6D]"
-              >
-                <ArrowLeft className="h-2.5 w-2.5" />
-              </button>
-            )}
-          </div>
-        </header>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('modal_open');
+              setIsLogOpen((prev) => !prev);
+            }}
+            title="Battle Log"
+            className="inline-flex h-7 touch-manipulation cursor-pointer items-center gap-1 rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 text-[9.5px] font-semibold tabular-nums text-[#ECEEF2] hover:border-[#5B8FB9]/50"
+          >
+            <ScrollText className="h-3 w-3 text-[#5B8FB9]" />
+            <span>{gameState.logs.length}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMuted(toggleSoundMuted())}
+            title={muted ? 'Unmute' : 'Mute'}
+            className={`inline-flex h-7 w-7 touch-manipulation cursor-pointer items-center justify-center rounded-[2px] border ${
+              muted
+                ? 'border-[#C76D6D]/45 bg-[#121316] text-[#C76D6D]'
+                : 'border-white/[0.08] bg-[#121316] text-[#9499A6] hover:text-[#ECEEF2]'
+            }`}
+          >
+            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+          </button>
+          {(onBackToMenu || onBackToDraft) && (
+            <button
+              type="button"
+              onClick={onBackToMenu || onBackToDraft}
+              title="Keluar"
+              aria-label="Keluar Duel"
+              className="inline-flex h-7 touch-manipulation cursor-pointer items-center gap-1 rounded-[2px] border border-[#C76D6D]/40 bg-[#121316] px-2 text-[9.5px] font-bold text-[#C76D6D] hover:bg-[#23262E]"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              <span className="hidden sm:inline">Keluar</span>
+            </button>
+          )}
+        </div>
+      </header>
 
-        {/* 1. KOLOM KIRI (DESKTOP lg+) / BARIS 4 & PLAYER STRIP (MOBILE <lg) */}
+      {/* RESPONSIVE ADAPTIVE LAYOUT: Portrait Phone 5-Baris | Mobile Landscape & Desktop (md+) 3-Kolom */}
+      <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-1.5 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_minmax(0,1fr)] md:gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)_minmax(0,1fr)] lg:gap-3">
+
+        {/* 1. KOLOM KIRI (DESKTOP / LANDSCAPE md+) / PLAYER STRIP */}
         <section
           aria-label="Player Side"
-          className="contents lg:flex lg:h-full lg:min-h-0 lg:min-w-0 lg:flex-col lg:gap-2"
+          className="contents md:flex md:h-full md:min-h-0 md:min-w-0 md:flex-col md:gap-1.5 lg:gap-2"
         >
           {/* Player Info + Astral Energy Pips */}
-          <div className="order-5 shrink-0 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2.5 py-1.5 lg:order-none lg:px-3 lg:py-2.5">
+          <div className="order-5 shrink-0 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2.5 py-1.5 md:order-none lg:px-3 lg:py-2 [@media(max-height:500px)]:hidden">
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
@@ -2263,10 +2308,10 @@ export default function DuelTable({
             )}
           </div>
 
-          {/* Player Char Deck (Mobile: order-4 grid-cols-4 | Desktop: 4 kartu vertikal) */}
+          {/* Player Char Deck (Portrait: order-4 grid-cols-4 | Landscape md+: 4 kartu vertikal) */}
           <div
             aria-label="Player Squad"
-            className="order-4 grid shrink-0 grid-cols-4 gap-1.5 lg:order-none lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-2"
+            className="order-4 grid shrink-0 grid-cols-4 gap-1.5 md:order-none md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-1.5 lg:gap-2"
           >
             {view.bottomTeam.map((unit) => {
               const isTerminalia = hasDebuff(unit, 'terminalia');
@@ -2298,142 +2343,13 @@ export default function DuelTable({
           </div>
         </section>
 
-        {/* 2. KOLOM TENGAH (DESKTOP lg+) / BARIS 3 & 5 DECK (MOBILE <lg) */}
+        {/* 2. KOLOM TENGAH (LANDSCAPE md+) / BARIS 3 & 5 DECK (PORTRAIT) */}
         <section
           aria-label="Center Tactical Arena"
-          className="contents lg:flex lg:h-full lg:min-h-0 lg:min-w-0 lg:flex-col lg:gap-2"
+          className="contents md:flex md:h-full md:min-h-0 md:min-w-0 md:flex-col md:gap-1.5 lg:gap-2"
         >
-          {/* Desktop Realtime Stats HUD */}
-          <header className="hidden shrink-0 flex-wrap items-center justify-between gap-1 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-3 py-1.5 lg:flex">
-            <div className="flex items-center gap-2">
-              <span className="rounded-[2px] border border-white/[0.08] bg-[#121316] px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums text-[#ECEEF2]">
-                R{gameState.turn}
-              </span>
-              {fatigueInfo.active && (
-                <span
-                  title={`Astral Fatigue x${fatigueInfo.stacks}: +${fatigueInfo.damageBonusPct}% Damage serangan unit, -${fatigueInfo.healShieldReductionPct}% efektivitas Heal & Shield`}
-                  className="rounded-[2px] border border-[#C76D6D]/55 bg-[#C76D6D]/15 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#C76D6D]"
-                >
-                  FATIGUE x{fatigueInfo.stacks}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-[#9499A6]">
-                <Layers className="h-3 w-3 text-[#5B8FB9]" />
-                {gameState.deck.length}
-              </span>
-              <span
-                className={`rounded-[2px] border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                  isMyTurn
-                    ? 'border-[#5B8FB9]/50 bg-[#5B8FB9]/15 text-[#5B8FB9]'
-                    : isWaitingForOpponent || gameState.phase === 'AI_ACTION'
-                      ? 'border-[#C76D6D]/45 bg-[#C76D6D]/15 text-[#C76D6D]'
-                      : 'border-[#C8A97E]/45 bg-[#C8A97E]/15 text-[#C8A97E]'
-                }`}
-              >
-                {isMyTurn
-                  ? 'GILIRAN KAMU'
-                  : isWaitingForOpponent
-                    ? 'GILIRAN LAWAN'
-                    : gameState.phase === 'AI_ACTION'
-                      ? 'ENEMY TURN'
-                      : gameState.phase === 'CLASH'
-                        ? 'CLASH!'
-                        : 'SELESAI'}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {onOpenGuide && (
-                <button
-                  type="button"
-                  onMouseEnter={playMenuHover}
-                  onClick={() => {
-                    playSfx('modal_open');
-                    onOpenGuide();
-                  }}
-                  title="Panduan Duel & Codex"
-                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-[#5B8FB9]/40 bg-[#121316] px-2 py-1 text-[10.5px] font-semibold text-[#5B8FB9] hover:bg-[#23262E]"
-                >
-                  <HelpCircle className="h-3 w-3" />
-                  <span>?</span>
-                </button>
-              )}
-              {isPvp && (
-                <button
-                  type="button"
-                  onMouseEnter={playMenuHover}
-                  onClick={handleTogglePvpChat}
-                  title="PvP Chat"
-                  className={`relative inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border px-2 py-1 text-[10.5px] font-semibold ${
-                    isChatOpen
-                      ? 'border-[#5B8FB9] bg-[#23262E] text-[#ECEEF2]'
-                      : 'border-white/[0.08] bg-[#121316] text-[#ECEEF2] hover:border-[#5B8FB9]/50'
-                  }`}
-                >
-                  <MessageSquare className="h-3 w-3 text-[#5B8FB9]" />
-                  <span>Chat</span>
-                  {unreadPvpChat > 0 && (
-                    <span className="inline-flex min-w-[16px] items-center justify-center rounded-[2px] bg-[#C76D6D] px-1 text-[8.5px] font-bold leading-4 tabular-nums text-[#121316]">
-                      {unreadPvpChat > 9 ? '9+' : unreadPvpChat}
-                    </span>
-                  )}
-                </button>
-              )}
-              <button
-                type="button"
-                onMouseEnter={playMenuHover}
-                onClick={() => {
-                  playSfx('modal_open');
-                  setIsLogOpen((prev) => !prev);
-                }}
-                title="Buka Battle Log"
-                className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#121316] px-2 py-1 text-[10.5px] font-semibold tabular-nums text-[#ECEEF2] hover:border-[#5B8FB9]/50"
-              >
-                <ScrollText className="h-3 w-3 text-[#5B8FB9]" />
-                <span>Log</span>
-                <span className="rounded-[2px] bg-[#23262E] px-1 text-[8px] text-[#5B8FB9]">
-                  {gameState.logs.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onMouseEnter={playMenuHover}
-                onClick={() => setMuted(toggleSoundMuted())}
-                title={muted ? 'Aktifkan Suara (Unmute)' : 'Bisukan Suara (Mute)'}
-                className={`inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border px-2 py-1 text-[10.5px] font-semibold ${
-                  muted
-                    ? 'border-[#C76D6D]/45 bg-[#121316] text-[#C76D6D]'
-                    : 'border-white/[0.08] bg-[#121316] text-[#9499A6] hover:text-[#ECEEF2]'
-                }`}
-              >
-                {muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
-              </button>
-              <button
-                type="button"
-                onMouseEnter={playMenuHover}
-                onClick={handleRematch}
-                title="Reset / Rematch"
-                className="inline-flex touch-manipulation cursor-pointer rounded-[4px] border border-white/[0.08] bg-[#121316] p-1 text-[#9499A6] hover:text-[#ECEEF2]"
-              >
-                <RotateCcw className="h-3 w-3" />
-              </button>
-              {(onBackToMenu || onBackToDraft) && (
-                <button
-                  type="button"
-                  onMouseEnter={playMenuHover}
-                  onClick={onBackToMenu || onBackToDraft}
-                  title="Keluar / Menyerah"
-                  className="inline-flex touch-manipulation cursor-pointer items-center gap-1 rounded-[4px] border border-[#C76D6D]/40 bg-[#121316] px-2 py-1 text-[10px] font-bold text-[#C76D6D] hover:bg-[#23262E]"
-                >
-                  <ArrowLeft className="h-3 w-3" />
-                  <span>Keluar</span>
-                </button>
-              )}
-            </div>
-          </header>
-
           {isPvp && pvpOpponentLeft && gameState.phase !== 'FINISHED' && (
-            <div className="order-3 flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-[#C76D6D]/45 bg-[#1A1C21] px-2.5 py-1.5 text-[10px] font-medium text-[#C76D6D] lg:order-none lg:px-3 lg:text-[11px]">
+            <div className="order-3 flex shrink-0 items-center justify-between gap-2 rounded-[4px] border border-[#C76D6D]/45 bg-[#1A1C21] px-2.5 py-1 text-[10px] font-medium text-[#C76D6D] md:order-none lg:px-3 lg:text-[11px]">
               <span className="truncate">Lawan ({opponentName}) terputus.</span>
               {onBackToMenu && (
                 <button
@@ -2448,7 +2364,7 @@ export default function DuelTable({
           )}
 
           {/* Center Table Play Zone */}
-          <div className="order-3 flex min-h-[108px] flex-1 flex-col justify-between gap-1.5 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-2 sm:p-2.5 lg:order-none lg:p-3">
+          <div className="order-3 flex min-h-[78px] flex-1 flex-col justify-between gap-1 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] p-1.5 sm:p-2 md:order-none lg:p-3">
             {clashOrderPreview.length > 0 && gameState.phase !== 'FINISHED' && (
               <div
                 aria-label="Clash Turn Order"
@@ -2666,7 +2582,7 @@ export default function DuelTable({
                     Table Play Zone
                   </p>
                   <p className="text-[10.5px] text-[#9499A6] lg:text-[11px]">
-                    Seret kartu dari kipas ke meja tengah untuk memainkannya.
+                    Ketuk kartu di kipas lalu ketuk unit target (atau seret ke meja).
                   </p>
                 </div>
               )}
@@ -2676,16 +2592,16 @@ export default function DuelTable({
           {/* Bagian Bawah 1: Fanned Card Hand */}
           <div
             aria-label="Player Hand Fan"
-            className="order-6 relative shrink-0 overflow-visible rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2 pb-1.5 pt-2 lg:order-none lg:px-3 lg:pb-2 lg:pt-2.5"
+            className="order-6 relative shrink-0 overflow-visible rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-2 pb-1 pt-1.5 md:order-none lg:px-3 lg:pb-2 lg:pt-2.5 [@media(max-height:500px)]:py-1"
           >
-            <div className="mb-1 flex items-center justify-between gap-1 px-0.5 text-[10px] font-medium text-[#9499A6] lg:text-[11px]">
-              <span className="tabular-nums">Kipas Kartu ({view.hand.length})</span>
+            <div className="mb-1 flex items-center justify-between gap-1 px-0.5 text-[10px] font-medium text-[#9499A6] lg:text-[11px] [@media(max-height:500px)]:mb-0.5">
+              <span className="tabular-nums">Kartu Tangan ({view.hand.length})</span>
               <span className="truncate font-normal">
                 {isWaitingForOpponent
                   ? `Menunggu ${opponentName}...`
                   : selectedCardId
-                    ? 'Pilih target di arena atau Batal'
-                    : 'Sentuh untuk pratinjau · Seret ke meja'}
+                    ? 'Tap unit target yang disorot!'
+                    : 'Tap kartu untuk pilih · Drag untuk lempar'}
               </span>
             </div>
 
@@ -2700,11 +2616,11 @@ export default function DuelTable({
               )}
 
               {view.hand.length === 0 ? (
-                <div className="flex min-h-[112px] items-center justify-center rounded-[4px] border border-dashed border-white/[0.08] text-[10px] text-[#9499A6] sm:min-h-[144px] lg:min-h-[164px]">
+                <div className="flex min-h-[104px] items-center justify-center rounded-[4px] border border-dashed border-white/[0.08] text-[10px] text-[#9499A6] sm:min-h-[126px] lg:min-h-[164px] [@media(max-height:500px)]:min-h-[86px]">
                   Tidak ada kartu tersisa pada giliran ini.
                 </div>
               ) : (
-                <div className="flex min-h-[118px] items-end justify-center overflow-visible pb-2 pt-2 sm:min-h-[152px] lg:min-h-[172px]">
+                <div className="flex min-h-[110px] items-end justify-center overflow-visible pb-1.5 pt-1.5 sm:min-h-[132px] lg:min-h-[168px] [@media(max-height:500px)]:min-h-[92px] [@media(max-height:500px)]:py-1">
                   {view.hand.map((card, index) => {
                     const effCost = getEffectiveApCost(gameState, view.mySide, card);
                     const canAfford = view.ap >= effCost;
@@ -2749,7 +2665,7 @@ export default function DuelTable({
               if (!isPlayerBusy) playMenuHover();
             }}
             onClick={handleExecuteTurnAndClash}
-            className={`order-7 flex min-h-[46px] w-full shrink-0 touch-manipulation items-center justify-center gap-2 rounded-[4px] px-4 py-2.5 font-display text-xs font-bold uppercase tracking-wider transition sm:py-3 sm:text-sm lg:order-none ${
+            className={`order-7 flex min-h-[42px] w-full shrink-0 touch-manipulation items-center justify-center gap-2 rounded-[4px] px-4 py-2 font-display text-xs font-bold uppercase tracking-wider transition sm:py-2.5 sm:text-sm md:order-none [@media(max-height:500px)]:min-h-[36px] [@media(max-height:500px)]:py-1.5 ${
               isPlayerBusy
                 ? 'cursor-not-allowed border border-white/[0.08] bg-[#1A1C21] text-[#9499A6]/50'
                 : 'cursor-pointer bg-[#5B8FB9] text-[#121316] hover:bg-[#6d9ec5] active:scale-[0.99]'
@@ -2766,13 +2682,13 @@ export default function DuelTable({
           </button>
         </section>
 
-        {/* 3. KOLOM KANAN (DESKTOP lg+) / BARIS 2 ENEMY SQUAD (MOBILE <lg) */}
+        {/* 3. KOLOM KANAN (LANDSCAPE md+) / ENEMY SQUAD */}
         <section
           aria-label="Enemy Side"
-          className="contents lg:flex lg:h-full lg:min-h-0 lg:min-w-0 lg:flex-col lg:gap-2"
+          className="contents md:flex md:h-full md:min-h-0 md:min-w-0 md:flex-col md:gap-1.5 lg:gap-2"
         >
-          {/* Desktop Enemy Info */}
-          <div className="hidden shrink-0 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-3 py-2.5 lg:block">
+          {/* Desktop / Landscape Enemy Info */}
+          <div className="hidden shrink-0 rounded-[4px] border border-white/[0.08] bg-[#1A1C21] px-3 py-2 lg:block [@media(max-height:500px)]:hidden">
             <div className="flex flex-row-reverse items-center justify-between gap-1.5">
               <div className="flex min-w-0 flex-row-reverse items-center gap-1.5 text-right">
                 <span
@@ -2804,10 +2720,10 @@ export default function DuelTable({
             </div>
           </div>
 
-          {/* Enemy Char Deck (Mobile: order-2 grid-cols-4 | Desktop: 4 kartu vertikal cerminan) */}
+          {/* Enemy Char Deck (Portrait: order-2 grid-cols-4 | Landscape md+: 4 kartu vertikal cerminan) */}
           <div
             aria-label="Opponent Squad"
-            className="order-2 grid shrink-0 grid-cols-4 gap-1.5 lg:order-none lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-2"
+            className="order-2 grid shrink-0 grid-cols-4 gap-1.5 md:order-none md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-1.5 lg:gap-2"
           >
             {view.topTeam.map((unit) => {
               const isTerminalia = hasDebuff(unit, 'terminalia');
