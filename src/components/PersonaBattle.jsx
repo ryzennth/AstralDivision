@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  Crosshair,
   Flame,
   HelpCircle,
   Repeat,
@@ -59,7 +60,7 @@ export default function PersonaBattle({
       playerProfile?.equippedSkins || {}
     )
   );
-  const [selectedCommand, setSelectedCommand] = useState('SKILL'); // 'ATTACK' | 'SKILL' | 'ULTIMATE' | null
+  const [selectedCommand, setSelectedCommand] = useState('SKILL'); // 'ATTACK' | 'SKILL' | 'ULTIMATE'
   const [batonMode, setBatonMode] = useState(false);
   const [selectedTargetUid, setSelectedTargetUid] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -92,8 +93,16 @@ export default function PersonaBattle({
   const turnOrder = getTurnOrderPreview(battle);
   const allOutReady = canAllOutAttack(battle) && !isBusy;
   const batonCandidates = getBatonPassCandidates(battle);
+  const selectedTarget =
+    battle.enemyUnits.find((u) => u.uid === selectedTargetUid && u.alive) || null;
+  const selectedTargetWeakMatch =
+    Boolean(selectedTarget) &&
+    Boolean(activeActor) &&
+    activeActor.side === 'player' &&
+    activeActor.element === selectedTarget.weaknessElement &&
+    !selectedTarget.guarding;
 
-  // Default target ke musuh hidup pertama (prioritas yang lemah terhadap skill jika SKILL dipilih)
+  // Default target ke musuh hidup pertama (prioritaskan target lemah terhadap elemen unit aktif)
   useEffect(() => {
     if (!isPlayerTurn) return;
     const aliveEnemies = battle.enemyUnits.filter((u) => u.alive);
@@ -130,7 +139,15 @@ export default function PersonaBattle({
     }).then((updated) => {
       if (updated) onMatchRecorded?.(updated);
     });
-  }, [battle.phase, battle.winner, battle.aiDifficulty, battle.round, battle.playerUnits, playerProfile?.id, onMatchRecorded]);
+  }, [
+    battle.phase,
+    battle.winner,
+    battle.aiDifficulty,
+    battle.round,
+    battle.playerUnits,
+    playerProfile?.id,
+    onMatchRecorded,
+  ]);
 
   const spawnPopups = (events = []) => {
     if (!events.length) return;
@@ -212,7 +229,7 @@ export default function PersonaBattle({
     setBatonMode(false);
 
     if (cmdType === 'SKILL' && battle.playerAp < 1) {
-      triggerBanner('AP tidak cukup! Pakai Attack atau Guard (+1 AP)');
+      triggerBanner('AP tidak cukup! Gunakan Attack atau Guard (+1 AP)');
       playSfx('tab_switch');
       return;
     }
@@ -272,7 +289,9 @@ export default function PersonaBattle({
     playSfx('card_pick');
     setBatonMode(false);
     spawnPopups(res.events);
-    triggerBanner(`BATON PASS → ${battle.playerUnits.find((u) => u.uid === recipientUid)?.name.split(' ')[0]}!`);
+    const shortName =
+      battle.playerUnits.find((u) => u.uid === recipientUid)?.name.split(' ')[0] || 'Ally';
+    triggerBanner(`BATON PASS → ${shortName}!`);
     setBattle(res.state);
   };
 
@@ -316,180 +335,108 @@ export default function PersonaBattle({
     );
   };
 
-  const renderUnitTile = (unit, isEnemy) => {
-    const el = ELEMENTS[unit.element] || ELEMENTS.PUR;
-    const weakEl = ELEMENTS[unit.weaknessElement] || ELEMENTS.ABY;
-    const isActing = battle.activeUid === unit.uid && unit.alive;
-    const isSelectedTarget = isEnemy && selectedTargetUid === unit.uid && unit.alive;
-    const isBatonTarget =
-      !isEnemy &&
-      batonMode &&
-      batonCandidates.some((c) => c.uid === unit.uid);
-    const hpPct = Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100));
-    const popups = popupsByUnit[unit.uid] || [];
-
-    const matchesActiveWeakness =
-      isEnemy &&
-      unit.alive &&
-      activeActor &&
-      activeActor.side === 'player' &&
-      activeActor.element === unit.weaknessElement;
-
+  const renderPopupStack = (popups) => {
+    if (!popups || popups.length === 0) return null;
     return (
-      <button
-        key={unit.uid}
-        type="button"
-        disabled={!unit.alive || (!isEnemy && !isBatonTarget)}
-        onClick={() => {
-          if (!unit.alive) return;
-          if (isBatonTarget) {
-            handleBatonPassClick(unit.uid);
-            return;
-          }
-          if (isEnemy && isPlayerTurn && !isBusy) {
-            playSfx('tab_switch');
-            setSelectedTargetUid(unit.uid);
-          }
-        }}
-        className={`relative flex flex-col justify-between overflow-visible rounded-[2px] border p-1.5 text-left transition [@media(max-height:500px)]:p-1 ${
-          !unit.alive
-            ? 'border-white/[0.06] bg-[#121316]/75 opacity-45 grayscale cursor-not-allowed'
-            : isBatonTarget
-              ? 'cursor-pointer border-[#6BA384] bg-[#22262F] ring-1 ring-[#6BA384]'
-              : isSelectedTarget
-                ? 'cursor-pointer border-[#C76D6D] bg-[#22262F] ring-1 ring-[#C76D6D]'
-                : isActing
-                  ? 'border-[#0184FF] bg-[#22262F] ring-1 ring-[#0184FF]'
-                  : 'border-white/[0.08] bg-[#181B21] hover:border-white/25'
-        }`}
-      >
-        {/* Floating Damage / WEAK Popups */}
-        {popups.length > 0 && (
-          <div className="pointer-events-none absolute inset-x-0 -top-2 z-30 flex flex-col items-center gap-0.5">
-            {popups.map((p) => (
-              <span
-                key={p.id}
-                className={`animate-float-up rounded-[2px] px-1.5 py-0.5 font-display text-[10px] font-bold shadow-lg ${
-                  p.type === 'weak'
-                    ? 'bg-[#C8A97E] text-[#111317]'
-                    : p.type === 'heal' || p.type === 'buff'
-                      ? 'bg-[#6BA384] text-[#111317]'
-                      : 'bg-[#C76D6D] text-white'
-                }`}
-              >
-                {p.label}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Portrait + Badges */}
-        <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[2px] bg-[#111317] [@media(max-height:500px)]:aspect-[16/10]">
-          <CharacterArt
-            src={unit.portrait}
-            fallbackSrc={unit.fallbackPortrait}
-            alt={unit.name}
-            name={unit.name}
-            ambientColor={unit.ambientColor}
-            className="h-full w-full object-cover object-top"
-          />
-
-          <div className="pointer-events-none absolute left-1 top-1 flex flex-wrap gap-0.5">
-            <span className={`rounded-[2px] border px-1 py-0 text-[8px] font-bold ${el.badgeClass}`}>
-              {unit.element}
-            </span>
-            {isEnemy && (
-              <span
-                title={`Kelemahan: ${weakEl.name}`}
-                className={`rounded-[2px] px-1 py-0 text-[8px] font-bold ${
-                  matchesActiveWeakness
-                    ? 'bg-[#C8A97E] text-[#111317]'
-                    : 'bg-black/80 text-[#ECEEF2]'
-                }`}
-              >
-                WK:{unit.weaknessElement}
-              </span>
-            )}
-          </div>
-
-          {unit.isDown && unit.alive && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55">
-              <span className="-rotate-6 rounded-[2px] bg-[#C8A97E] px-1.5 py-0.5 font-display text-[10px] font-bold text-[#111317]">
-                DOWN!
-              </span>
-            </div>
-          )}
-
-          {unit.guarding && unit.alive && (
-            <span className="pointer-events-none absolute bottom-1 right-1 rounded-[2px] bg-[#6BA384] px-1 py-0.5 text-[8px] font-bold text-[#111317]">
-              GUARD
-            </span>
-          )}
-
-          {unit.batonPassStacks > 0 && !isEnemy && unit.alive && (
-            <span className="pointer-events-none absolute right-1 top-1 rounded-[2px] bg-[#0184FF] px-1 py-0.5 text-[8px] font-bold text-white">
-              +{unit.batonPassStacks * 20}%
-            </span>
-          )}
-        </div>
-
-        {/* Name + HP + Shield/Ult */}
-        <div className="mt-1 space-y-0.5">
-          <div className="flex items-center justify-between gap-1">
-            <span className="truncate font-display text-[11px] font-bold text-[#ECEEF2] [@media(max-height:500px)]:text-[10px]">
-              {unit.name.split(' ')[0]}
-            </span>
-            <span className="text-[9.5px] font-bold tabular-nums text-[#6BA384]">
-              {unit.hp}
-            </span>
-          </div>
-
-          <div className="relative h-1.5 w-full overflow-hidden rounded-[2px] bg-[#111317]">
-            <div
-              className={`h-full transition-all duration-300 ${
-                hpPct > 50 ? 'bg-[#6BA384]' : hpPct > 25 ? 'bg-[#C8A97E]' : 'bg-[#C76D6D]'
-              }`}
-              style={{ width: `${hpPct}%` }}
-            />
-          </div>
-
-          {!isEnemy && (
-            <div className="flex items-center justify-between text-[8.5px] tabular-nums text-[#9499A6]">
-              <span>ULT {unit.ultimateGauge}%</span>
-              {unit.shield > 0 && (
-                <span className="font-bold text-[#5B8FB9]">+{unit.shield} SHD</span>
-              )}
-            </div>
-          )}
-        </div>
-      </button>
+      <div className="pointer-events-none absolute inset-x-0 -top-6 z-30 flex flex-col items-center gap-0.5">
+        {popups.map((p) => (
+          <span
+            key={p.id}
+            className={`animate-float-up rounded-[2px] px-2 py-0.5 font-display text-[11px] font-bold shadow-md ${
+              p.type === 'weak'
+                ? 'bg-[#C8A97E] text-[#111317]'
+                : p.type === 'heal' || p.type === 'buff'
+                  ? 'bg-[#6BA384] text-[#111317]'
+                  : 'bg-[#C76D6D] text-white'
+            }`}
+          >
+            {p.label}
+          </span>
+        ))}
+      </div>
     );
   };
 
-  return (
-    <div className="cyber-duel-bg safe-area-shell relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#111317] p-1.5 text-[#ECEEF2] select-none sm:p-2.5 [@media(max-height:500px)]:p-1">
-      {/* Compact Top Bar (h-9 on mobile landscape) */}
-      <header className="mb-1.5 flex h-9 shrink-0 items-center justify-between gap-1.5 rounded-[2px] border border-white/[0.08] bg-[#181B21] px-2.5 lg:h-10 [@media(max-height:500px)]:mb-1">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="rounded-[2px] bg-[#0184FF] px-1.5 py-0.5 font-display text-[10px] font-bold text-white">
-            ASTRAL BREAK
-          </span>
-          <span className="rounded-[2px] bg-[#111317] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#ECEEF2]">
-            R{battle.round}
-          </span>
+  const activeTurnOrderUnit = turnOrder[0] || null;
+  const queuedTurnOrderUnits = turnOrder.slice(1, 7);
 
-          {/* Dynamic SPD Turn Order Portraits */}
-          <div className="hidden min-w-0 items-center gap-1 sm:flex">
-            {turnOrder.slice(0, 6).map((u, idx) => (
+  return (
+    <div className="safe-area-shell relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0E1015] text-[#ECEEF2] select-none">
+      {/* Atmospheric Full-Bleed JRPG Stage Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage: [
+            'radial-gradient(ellipse 76% 54% at 50% 34%, rgba(56, 72, 98, 0.34) 0%, rgba(22, 26, 35, 0.22) 52%, rgba(11, 13, 18, 0.96) 100%)',
+            'linear-gradient(180deg, rgba(14,16,21,0.45) 0%, rgba(20,24,33,0.12) 48%, rgba(27,32,43,0.48) 68%, rgba(11,13,18,0.95) 100%)',
+          ].join(', '),
+        }}
+      />
+      {/* Tactical Horizon Line & Floor Perspective */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-[63%] border-t border-white/[0.07]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-[12%] top-[59%] h-24 opacity-60"
+        style={{
+          background:
+            'radial-gradient(ellipse 70% 50% at 50% 50%, rgba(91, 143, 185, 0.14), transparent 72%)',
+        }}
+      />
+      {isPlayerTurn && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 right-0 h-56 w-80 transition-opacity duration-300"
+          style={{
+            background:
+              'radial-gradient(circle at 85% 85%, rgba(1, 132, 255, 0.11), transparent 65%)',
+          }}
+        />
+      )}
+
+      {/* ================================================================
+          1. TOP BAR TIPIS & TURN ORDER TIMELINE (h-10 / compact h-8)
+         ================================================================ */}
+      <header className="relative z-20 flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#14171E]/90 px-2.5 backdrop-blur-sm sm:px-4 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:px-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="font-display text-[11px] font-bold tracking-wider text-[#ECEEF2] sm:text-[12px]">
+              ASTRAL BREAK
+            </span>
+            <span className="rounded-[2px] bg-[#202531] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#C8A97E]">
+              R{battle.round}
+            </span>
+          </div>
+
+          <div className="h-4 w-px shrink-0 bg-white/[0.08]" />
+
+          {/* Turn Order Timeline (Active Portrait + Upcoming Queue) */}
+          <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+            {activeTurnOrderUnit && (
+              <div
+                title={`Giliran Aktif: ${activeTurnOrderUnit.name} (SPD ${activeTurnOrderUnit.speed})`}
+                className="relative h-7 w-7 shrink-0 overflow-hidden rounded-[2px] border border-[#0184FF] bg-[#181B21] ring-1 ring-[#0184FF]/70 [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6"
+              >
+                <CharacterArt
+                  src={activeTurnOrderUnit.portrait}
+                  fallbackSrc={activeTurnOrderUnit.fallbackPortrait}
+                  alt={activeTurnOrderUnit.name}
+                  name={activeTurnOrderUnit.name}
+                  className="h-full w-full object-cover object-top"
+                />
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#0184FF]" />
+              </div>
+            )}
+
+            {queuedTurnOrderUnits.map((u, idx) => (
               <div
                 key={`turn-${u.uid}-${idx}`}
-                title={`#${idx + 1} ${u.name} (SPD ${u.speed})`}
-                className={`relative h-6 w-6 shrink-0 overflow-hidden rounded-[2px] border ${
-                  idx === 0
-                    ? 'border-[#C8A97E] ring-1 ring-[#C8A97E]'
-                    : u.side === 'player'
-                      ? 'border-[#0184FF]/65'
-                      : 'border-[#C76D6D]/65'
+                title={`#${idx + 2} ${u.name} (SPD ${u.speed})`}
+                className={`relative h-5 w-5 shrink-0 overflow-hidden rounded-[2px] border bg-[#14171E] opacity-80 sm:h-6 sm:w-6 [@media(max-height:480px)]:h-5 [@media(max-height:480px)]:w-5 ${
+                  u.side === 'player' ? 'border-[#5B8FB9]/60' : 'border-[#C76D6D]/60'
                 }`}
               >
                 <CharacterArt
@@ -504,11 +451,24 @@ export default function PersonaBattle({
           </div>
         </div>
 
+        {/* Right HUD: AP + Utility Icon Buttons */}
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-[2px] bg-[#111317] px-2 py-0.5 text-[10.5px] font-bold tabular-nums text-[#0184FF]">
+          <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/[0.08] bg-[#191D26] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#ECEEF2] [@media(max-height:480px)]:py-0">
             <Zap className="h-3 w-3 text-[#C8A97E]" />
-            {battle.playerAp}/{battle.maxAp} AP
-          </span>
+            <span>
+              {battle.playerAp}/{battle.maxAp} AP
+            </span>
+            <span className="hidden items-center gap-0.5 sm:inline-flex">
+              {Array.from({ length: battle.maxAp }).map((_, i) => (
+                <span
+                  key={`ap-pip-${i}`}
+                  className={`h-2 w-1.5 rounded-[1px] ${
+                    i < battle.playerAp ? 'bg-[#0184FF]' : 'bg-white/15'
+                  }`}
+                />
+              ))}
+            </span>
+          </div>
 
           {onOpenGuide && (
             <button
@@ -518,7 +478,7 @@ export default function PersonaBattle({
                 onOpenGuide();
               }}
               aria-label="Codex"
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[2px] bg-[#111317] text-[#5B8FB9] hover:text-white"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[2px] bg-[#191D26] text-[#9499A6] transition hover:text-[#ECEEF2] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6"
             >
               <HelpCircle className="h-3.5 w-3.5" />
             </button>
@@ -530,7 +490,7 @@ export default function PersonaBattle({
               setIsLogOpen((p) => !p);
             }}
             aria-label="Battle Log"
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-[#111317] px-2 text-[10px] font-semibold tabular-nums text-[#ECEEF2]"
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-[#191D26] px-2 text-[10.5px] font-semibold tabular-nums text-[#ECEEF2] transition hover:bg-[#232834] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:px-1.5"
           >
             <ScrollText className="h-3 w-3 text-[#5B8FB9]" />
             <span>{battle.logs.length}</span>
@@ -539,14 +499,19 @@ export default function PersonaBattle({
             type="button"
             onClick={() => setMuted(toggleSoundMuted())}
             aria-label="Toggle Sound"
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[2px] bg-[#111317] text-[#9499A6]"
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[2px] bg-[#191D26] text-[#9499A6] transition hover:text-[#ECEEF2] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:w-6"
           >
-            {muted ? <VolumeX className="h-3.5 w-3.5 text-[#C76D6D]" /> : <Volume2 className="h-3.5 w-3.5" />}
+            {muted ? (
+              <VolumeX className="h-3.5 w-3.5 text-[#C76D6D]" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5" />
+            )}
           </button>
           <button
             type="button"
             onClick={onBackToMenu}
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-[#111317] px-2 text-[10px] font-bold text-[#C76D6D] hover:bg-[#22262F]"
+            aria-label="Keluar Pertempuran"
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] bg-[#191D26] px-2 text-[10.5px] font-semibold text-[#C76D6D] transition hover:bg-[#262025] [@media(max-height:480px)]:h-6 [@media(max-height:480px)]:px-1.5"
           >
             <ArrowLeft className="h-3 w-3" />
             <span className="hidden sm:inline">Keluar</span>
@@ -554,95 +519,390 @@ export default function PersonaBattle({
         </div>
       </header>
 
-      {/* Main Split Arena: Left Squads (Enemies + Allies) | Right Skewed Command Wheel */}
-      <main className="grid min-h-0 flex-1 grid-cols-1 gap-2 md:grid-cols-[1.45fr_1fr] lg:grid-cols-[1.6fr_1fr]">
-        {/* Left: Enemies (Top) & Player Party (Bottom) */}
-        <section className="flex min-h-0 flex-col justify-between gap-1.5 overflow-hidden">
-          <div className="rounded-[2px] border border-white/[0.08] bg-[#181B21]/75 p-1.5 [@media(max-height:500px)]:p-1">
-            <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[#9499A6]">
-              <span>Enemy Party (Tap untuk pilih target)</span>
-              <span className="tabular-nums text-[#C76D6D]">Enemy AP {battle.enemyAp}/{battle.maxAp}</span>
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {battle.enemyUnits.map((u) => renderUnitTile(u, true))}
-            </div>
-          </div>
-
-          {bannerFlash && (
-            <div className="shrink-0 rounded-[2px] bg-[#C8A97E] px-3 py-1 text-center font-display text-[12px] font-bold text-[#111317]">
+      {/* ================================================================
+          2. CENTER-UPPER ENEMY STAGE (FULL-BLEED ARENA CENTERPIECE)
+         ================================================================ */}
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-2.5 pt-2 pb-1 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:pt-1">
+        {/* Non-blocking Stage Status & Event Flash */}
+        <div className="pointer-events-none absolute inset-x-0 top-1.5 z-30 flex flex-col items-center gap-1">
+          {bannerFlash ? (
+            <div className="rounded-[2px] bg-[#C8A97E] px-3 py-0.5 font-display text-[11.5px] font-bold tracking-wide text-[#111317] shadow-md">
               {bannerFlash}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 rounded-[2px] bg-[#14171E]/80 px-2.5 py-0.5 text-[10px] font-medium text-[#9499A6]">
+              <span>Tap musuh untuk membidik</span>
+              <span className="text-white/20">·</span>
+              <span className="tabular-nums text-[#C76D6D]">
+                Enemy AP {battle.enemyAp}/{battle.maxAp}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Enemy Lineup Row (4 units standing horizontally on stage) */}
+        <div className="flex w-full max-w-4xl items-end justify-center gap-2 sm:gap-4 md:gap-6 [@media(max-height:480px)]:gap-2">
+          {battle.enemyUnits.map((unit) => {
+            const el = ELEMENTS[unit.element] || ELEMENTS.PUR;
+            const weakEl = ELEMENTS[unit.weaknessElement] || ELEMENTS.ABY;
+            const isSelected = selectedTargetUid === unit.uid && unit.alive;
+            const isActing = battle.activeUid === unit.uid && unit.alive;
+            const hpPct = Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100));
+            const matchesWeakness =
+              unit.alive &&
+              activeActor &&
+              activeActor.side === 'player' &&
+              activeActor.element === unit.weaknessElement;
+            const popups = popupsByUnit[unit.uid] || [];
+
+            return (
+              <button
+                key={unit.uid}
+                type="button"
+                disabled={!unit.alive}
+                onClick={() => {
+                  if (!unit.alive || !isPlayerTurn || isBusy) return;
+                  playSfx('tab_switch');
+                  setSelectedTargetUid(unit.uid);
+                }}
+                className={`group relative flex w-[22vw] max-w-[146px] flex-col items-stretch text-left transition-transform duration-200 sm:max-w-[172px] md:max-w-[196px] [@media(max-height:480px)]:w-[18.5vw] [@media(max-height:480px)]:max-w-[122px] ${
+                  !unit.alive
+                    ? 'cursor-not-allowed opacity-35 grayscale'
+                    : isSelected
+                      ? 'cursor-pointer -translate-y-1.5 [@media(max-height:480px)]:-translate-y-1'
+                      : isActing
+                        ? 'cursor-pointer -translate-y-1'
+                        : 'cursor-pointer hover:-translate-y-1'
+                }`}
+              >
+                {renderPopupStack(popups)}
+
+                {/* Enemy Overhead Plate: Name + Weakness + HP Bar */}
+                <div className="mb-1 space-y-1 px-0.5 [@media(max-height:480px)]:mb-0.5 [@media(max-height:480px)]:space-y-0.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex min-w-0 items-center gap-1">
+                      <span
+                        className={`shrink-0 rounded-[2px] border px-1 py-0 text-[8px] font-bold leading-tight ${el.badgeClass}`}
+                      >
+                        {unit.element}
+                      </span>
+                      <span className="truncate font-display text-[11px] font-bold text-[#ECEEF2] sm:text-[12px] [@media(max-height:480px)]:text-[10px]">
+                        {unit.name.split(' ')[0]}
+                      </span>
+                    </div>
+                    <span
+                      title={`Kelemahan: ${weakEl.name}`}
+                      className={`shrink-0 rounded-[2px] px-1 py-0 text-[8px] font-bold leading-tight ${
+                        matchesWeakness
+                          ? 'bg-[#C8A97E] text-[#111317]'
+                          : 'bg-[#1D222D] text-[#9499A6]'
+                      }`}
+                    >
+                      WK:{unit.weaknessElement}
+                    </span>
+                  </div>
+
+                  {/* Enemy HP Bar */}
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative h-1.5 flex-1 overflow-hidden rounded-[2px] bg-[#1A1E26]">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          hpPct > 50
+                            ? 'bg-[#C76D6D]'
+                            : hpPct > 25
+                              ? 'bg-[#C8A97E]'
+                              : 'bg-[#E05252]'
+                        }`}
+                        style={{ width: `${hpPct}%` }}
+                      />
+                    </div>
+                    <span className="text-[9.5px] font-bold tabular-nums text-[#ECEEF2] [@media(max-height:480px)]:text-[8.5px]">
+                      {unit.hp}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Enemy Character Card Portrait */}
+                <div
+                  className={`relative h-[22dvh] min-h-[80px] max-h-[192px] w-full overflow-hidden rounded-[2px] border bg-[#161920] transition-colors [@media(max-height:480px)]:h-[82px] [@media(max-height:480px)]:min-h-[72px] ${
+                    isSelected
+                      ? 'border-[#C76D6D] ring-1 ring-[#C76D6D]'
+                      : isActing
+                        ? 'border-[#C8A97E] ring-1 ring-[#C8A97E]/75'
+                        : 'border-white/[0.1] group-hover:border-white/30'
+                  }`}
+                >
+                  <CharacterArt
+                    src={unit.portrait}
+                    fallbackSrc={unit.fallbackPortrait}
+                    alt={unit.name}
+                    name={unit.name}
+                    ambientColor={unit.ambientColor}
+                    className="h-full w-full object-cover object-top"
+                  />
+
+                  {/* Subtle Bottom Gradient for Label Legibility */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0E1015]/85 to-transparent" />
+
+                  {/* Target Reticle Corner Brackets */}
+                  {isSelected && (
+                    <>
+                      <span className="pointer-events-none absolute left-1 top-1 h-2.5 w-2.5 border-l-2 border-t-2 border-[#C8A97E]" />
+                      <span className="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 border-r-2 border-t-2 border-[#C8A97E]" />
+                      <span className="pointer-events-none absolute bottom-1 left-1 h-2.5 w-2.5 border-b-2 border-l-2 border-[#C8A97E]" />
+                      <span className="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 border-b-2 border-r-2 border-[#C8A97E]" />
+                      <span className="pointer-events-none absolute left-1/2 top-1.5 inline-flex -translate-x-1/2 items-center gap-0.5 rounded-[2px] bg-[#C76D6D] px-1.5 py-0.5 text-[8.5px] font-bold tracking-wider text-white">
+                        <Crosshair className="h-2.5 w-2.5" />
+                        {matchesWeakness ? 'WEAK' : 'TARGET'}
+                      </span>
+                    </>
+                  )}
+
+                  {/* DOWN! Stamp */}
+                  {unit.isDown && unit.alive && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50">
+                      <span className="-rotate-6 rounded-[2px] bg-[#C8A97E] px-2 py-0.5 font-display text-[11px] font-bold text-[#111317] sm:text-[12px]">
+                        DOWN!
+                      </span>
+                    </div>
+                  )}
+
+                  {/* GUARD Badge */}
+                  {unit.guarding && unit.alive && (
+                    <span className="pointer-events-none absolute bottom-1 right-1 rounded-[2px] bg-[#6BA384] px-1.5 py-0.5 text-[8.5px] font-bold text-[#111317]">
+                      GUARD
+                    </span>
+                  )}
+
+                  {/* Shield Readout */}
+                  {unit.shield > 0 && unit.alive && (
+                    <span className="pointer-events-none absolute bottom-1 left-1 rounded-[2px] bg-[#181B21]/90 px-1 py-0.5 text-[8.5px] font-bold tabular-nums text-[#5B8FB9]">
+                      +{unit.shield} SHD
+                    </span>
+                  )}
+                </div>
+
+                {/* Stage Ground Shadow */}
+                <div
+                  aria-hidden="true"
+                  className="mx-auto mt-1 h-1.5 w-[78%] rounded-full bg-black/60 blur-[2px] [@media(max-height:480px)]:mt-0.5 [@media(max-height:480px)]:h-1"
+                />
+              </button>
+            );
+          })}
+        </div>
+      </main>
+
+      {/* ================================================================
+          3. BOTTOM STAGE HUD: PARTY STRIP (LEFT) + FLOATING COMMANDS (RIGHT)
+         ================================================================ */}
+      <footer className="relative z-20 flex shrink-0 items-end justify-between gap-2 px-2.5 pb-2 pt-1 sm:px-4 sm:pb-3 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:pb-1.5 [@media(max-height:480px)]:pt-0.5">
+        {/* LEFT: Compact Player Party Strip */}
+        <div className="flex min-w-0 flex-col gap-1">
+          {batonMode && (
+            <div className="flex items-center gap-2 self-start rounded-[2px] bg-[#6BA384] px-2.5 py-0.5 text-[11px] font-bold text-[#111317]">
+              <span>Ketuk Rekan Tim untuk Baton Pass</span>
+              <button
+                type="button"
+                onClick={() => setBatonMode(false)}
+                className="cursor-pointer rounded-[2px] bg-[#111317]/15 px-1.5 py-0 text-[10px] font-bold"
+              >
+                Batal
+              </button>
             </div>
           )}
 
-          <div className="rounded-[2px] border border-white/[0.08] bg-[#181B21]/75 p-1.5 [@media(max-height:500px)]:p-1">
-            <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[#9499A6]">
-              <span>{batonMode ? 'Ketuk Rekan Tim untuk Baton Pass!' : 'Your Party'}</span>
-              {batonMode && (
+          <div className="flex items-end gap-1.5 sm:gap-2.5 [@media(max-height:480px)]:gap-1">
+            {battle.playerUnits.map((unit) => {
+              const el = ELEMENTS[unit.element] || ELEMENTS.PUR;
+              const isActing = battle.activeUid === unit.uid && unit.alive;
+              const isBatonTarget =
+                batonMode && batonCandidates.some((c) => c.uid === unit.uid);
+              const hpPct = Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100));
+              const ultPct = Math.max(0, Math.min(100, unit.ultimateGauge || 0));
+              const popups = popupsByUnit[unit.uid] || [];
+
+              return (
                 <button
+                  key={unit.uid}
                   type="button"
-                  onClick={() => setBatonMode(false)}
-                  className="cursor-pointer font-bold text-[#C76D6D]"
+                  disabled={!unit.alive || !isBatonTarget}
+                  onClick={() => {
+                    if (isBatonTarget) handleBatonPassClick(unit.uid);
+                  }}
+                  className={`relative flex w-[68px] flex-col overflow-visible rounded-[2px] border text-left transition-all duration-200 sm:w-[92px] md:w-[106px] [@media(max-height:480px)]:w-[66px] ${
+                    !unit.alive
+                      ? 'border-white/[0.06] bg-[#12141A]/75 opacity-35 grayscale'
+                      : isBatonTarget
+                        ? '-translate-y-1.5 cursor-pointer border-[#6BA384] bg-[#1A2420] ring-1 ring-[#6BA384]'
+                        : isActing
+                          ? '-translate-y-2 border-[#0184FF] bg-[#1C222D] opacity-100 ring-1 ring-[#0184FF] [@media(max-height:480px)]:-translate-y-1.5'
+                          : 'border-white/[0.08] bg-[#151820]/92 opacity-75'
+                  }`}
                 >
-                  Batal Pass
+                  {renderPopupStack(popups)}
+
+                  {isActing && (
+                    <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-[#0184FF]" />
+                  )}
+
+                  {/* Party Portrait */}
+                  <div className="relative h-11 w-full overflow-hidden rounded-t-[1px] bg-[#0E1015] sm:h-14 md:h-16 [@media(max-height:480px)]:h-9">
+                    <CharacterArt
+                      src={unit.portrait}
+                      fallbackSrc={unit.fallbackPortrait}
+                      alt={unit.name}
+                      name={unit.name}
+                      ambientColor={unit.ambientColor}
+                      className="h-full w-full object-cover object-top"
+                    />
+
+                    <span
+                      className={`pointer-events-none absolute left-1 top-1 rounded-[2px] border px-1 py-0 text-[7.5px] font-bold leading-tight ${el.badgeClass}`}
+                    >
+                      {unit.element}
+                    </span>
+
+                    {unit.batonPassStacks > 0 && unit.alive && (
+                      <span className="pointer-events-none absolute right-1 top-1 rounded-[2px] bg-[#0184FF] px-1 py-0 text-[7.5px] font-bold text-white">
+                        +{unit.batonPassStacks * 20}%
+                      </span>
+                    )}
+
+                    {unit.guarding && unit.alive && (
+                      <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded-[2px] bg-[#6BA384] px-1 py-0 text-[7.5px] font-bold text-[#111317]">
+                        GUARD
+                      </span>
+                    )}
+
+                    {unit.isDown && unit.alive && (
+                      <span className="pointer-events-none absolute bottom-0.5 left-0.5 rounded-[2px] bg-[#C8A97E] px-1 py-0 text-[7.5px] font-bold text-[#111317]">
+                        DOWN
+                      </span>
+                    )}
+
+                    {isBatonTarget && (
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#6BA384]/25">
+                        <span className="rounded-[2px] bg-[#6BA384] px-1.5 py-0.5 text-[8.5px] font-bold text-[#111317]">
+                          PASS
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Party Stats (Name + HP/Shield + Ultimate Gauge) */}
+                  <div className="space-y-1 p-1 sm:p-1.5 [@media(max-height:480px)]:space-y-0.5 [@media(max-height:480px)]:p-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate font-display text-[10px] font-bold text-[#ECEEF2] sm:text-[11px] [@media(max-height:480px)]:text-[9.5px]">
+                        {unit.name.split(' ')[0]}
+                      </span>
+                      <span className="text-[9px] font-bold tabular-nums text-[#6BA384] [@media(max-height:480px)]:text-[8.5px]">
+                        {unit.hp}
+                      </span>
+                    </div>
+
+                    {/* HP Bar + Shield Marker */}
+                    <div className="relative h-1 w-full overflow-hidden rounded-[1px] bg-[#0E1015]">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          hpPct > 50
+                            ? 'bg-[#6BA384]'
+                            : hpPct > 25
+                              ? 'bg-[#C8A97E]'
+                              : 'bg-[#C76D6D]'
+                        }`}
+                        style={{ width: `${hpPct}%` }}
+                      />
+                    </div>
+
+                    {/* Ultimate Gauge Bar */}
+                    <div className="flex items-center gap-1">
+                      <div className="relative h-1 flex-1 overflow-hidden rounded-[1px] bg-[#0E1015]">
+                        <div
+                          className={`h-full transition-all duration-300 ${
+                            ultPct >= 100 ? 'bg-[#C8A97E]' : 'bg-[#5B8FB9]'
+                          }`}
+                          style={{ width: `${ultPct}%` }}
+                        />
+                      </div>
+                      <span
+                        className={`text-[8px] font-bold tabular-nums ${
+                          ultPct >= 100 ? 'text-[#C8A97E]' : 'text-[#8E96A4]'
+                        }`}
+                      >
+                        {ultPct}%
+                      </span>
+                    </div>
+
+                    {unit.shield > 0 && (
+                      <div className="text-[8px] font-bold tabular-nums leading-none text-[#5B8FB9]">
+                        +{unit.shield} SHD
+                      </div>
+                    )}
+                  </div>
                 </button>
-              )}
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {battle.playerUnits.map((u) => renderUnitTile(u, false))}
-            </div>
+              );
+            })}
           </div>
-        </section>
+        </div>
 
-        {/* Right: Active Actor + 4 Skewed Persona Action Commands + 1 MORE / ALL-OUT ATTACK */}
-        <section className="flex min-h-0 flex-col justify-between gap-2 rounded-[2px] border border-white/[0.08] bg-[#181B21] p-2.5 sm:p-3.5 [@media(max-height:500px)]:p-2">
-          {activeActor ? (
-            <div className="flex items-center gap-2.5 rounded-[2px] bg-[#111317] p-2">
-              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[2px] [@media(max-height:500px)]:h-9 [@media(max-height:500px)]:w-9">
-                <CharacterArt
-                  src={activeActor.portrait}
-                  fallbackSrc={activeActor.fallbackPortrait}
-                  alt={activeActor.name}
-                  name={activeActor.name}
-                  ambientColor={activeActor.ambientColor}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-display text-[14px] font-bold text-white">
-                    {activeActor.name}
-                  </span>
-                  <ClassBadge character={{ roleClass: activeActor.roleClass }} size="xs" />
-                  <span className={`rounded-[2px] border px-1 py-0 text-[9px] font-bold ${ELEMENTS[activeActor.element]?.badgeClass}`}>
-                    {activeActor.element}
-                  </span>
-                </div>
-                <p className="truncate text-[11.5px] text-[#8E96A4]">
-                  {isPlayerTurn
-                    ? battle.oneMoreActive
-                      ? '1 MORE! Aktif — Pilih aksi atau Baton Pass!'
-                      : `Target: ${battle.enemyUnits.find((e) => e.uid === selectedTargetUid)?.name || '-'}`
-                    : 'Enemy sedang mengambil tindakan...'}
-                </p>
-              </div>
-            </div>
-          ) : null}
-
-          {/* ALL-OUT ATTACK FINISHER BUTTON */}
+        {/* RIGHT: Floating Action Command Cluster (No Rigid Sidebar Box) */}
+        <div className="flex shrink-0 flex-col items-end gap-1.5 [@media(max-height:480px)]:gap-1">
+          {/* ALL-OUT ATTACK Prompt */}
           {allOutReady && (
             <button
               type="button"
               onClick={handleAllOutAttack}
-              className="flex w-full -skew-x-6 cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[#C8A97E] py-2.5 font-display text-[14px] font-bold text-[#111317] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
+              className="flex -skew-x-6 cursor-pointer items-center gap-2 rounded-[2px] bg-[#C8A97E] px-4 py-2 font-display text-[12.5px] font-bold text-[#111317] shadow-lg transition hover:brightness-105 active:scale-[0.97] sm:text-[13.5px] [@media(max-height:480px)]:px-3 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:text-[11.5px]"
             >
-              <span className="inline-flex skew-x-6 items-center gap-2">
-                <Sparkles className="h-4 w-4" />
-                ALL-OUT ATTACK!! (Semua Musuh DOWN)
+              <span className="inline-flex skew-x-6 items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5" />
+                ALL-OUT ATTACK!!
               </span>
             </button>
           )}
 
-          {/* 4 Action Command Buttons (Thumb-Ready Skewed Deck) */}
-          <div className="grid grid-cols-2 gap-2">
+          {/* 1 MORE! Baton Pass Prompt */}
+          {battle.oneMoreActive && isPlayerTurn && batonCandidates.length > 0 && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                playSfx('tab_switch');
+                setBatonMode((b) => !b);
+              }}
+              className="flex -skew-x-6 cursor-pointer items-center gap-1.5 rounded-[2px] bg-[#6BA384] px-3.5 py-1.5 font-display text-[11.5px] font-bold text-[#111317] shadow-md transition hover:opacity-95 active:scale-[0.97] [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1 [@media(max-height:480px)]:text-[10.5px]"
+            >
+              <span className="inline-flex skew-x-6 items-center gap-1.5">
+                <Repeat className="h-3.5 w-3.5" />
+                {batonMode ? 'Batal Baton Pass' : '1 MORE! · Baton Pass (+20%)'}
+              </span>
+            </button>
+          )}
+
+          {/* Compact Active Turn Status Chip */}
+          <div className="flex items-center gap-1.5 rounded-[2px] border border-white/[0.08] bg-[#14171E]/90 px-2.5 py-1 text-[11px] backdrop-blur-sm [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-[10px]">
+            {activeActor ? (
+              <>
+                <span className="font-display font-bold text-[#ECEEF2]">
+                  {activeActor.name.split(' ')[0]}
+                </span>
+                <ClassBadge character={{ roleClass: activeActor.roleClass }} size="xs" />
+                <span className="text-[#8E96A4]">
+                  {isPlayerTurn
+                    ? battle.oneMoreActive
+                      ? '· 1 MORE!'
+                      : `→ ${selectedTarget?.name.split(' ')[0] || '-'}`
+                    : '· Giliran Musuh'}
+                </span>
+              </>
+            ) : (
+              <span className="text-[#8E96A4]">Menunggu giliran...</span>
+            )}
+          </div>
+
+          {/* 4 Thumb-Ready Floating Skewed Command Buttons */}
+          <div className="grid w-[218px] grid-cols-2 gap-1.5 sm:w-[266px] sm:gap-2 md:w-[288px] [@media(max-height:480px)]:w-[200px] [@media(max-height:480px)]:gap-1">
             <button
               type="button"
               disabled={!isPlayerTurn || isBusy}
@@ -651,13 +911,15 @@ export default function PersonaBattle({
                 setSelectedCommand('ATTACK');
                 handleExecutePlayerCommand('ATTACK');
               }}
-              className="flex -skew-x-6 cursor-pointer items-center justify-between rounded-[2px] bg-[#ECEEF2] px-3 py-2.5 text-[#111317] transition hover:opacity-90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 [@media(max-height:500px)]:py-1.5"
+              className="flex -skew-x-6 cursor-pointer items-center justify-between rounded-[2px] bg-[#ECEEF2] px-2.5 py-2.5 text-[#111317] transition hover:opacity-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5"
             >
-              <span className="inline-flex skew-x-6 items-center gap-1.5 font-display text-[13px] font-bold">
-                <Swords className="h-4 w-4" />
+              <span className="inline-flex skew-x-6 items-center gap-1.5 font-display text-[12px] font-bold sm:text-[13px] [@media(max-height:480px)]:text-[11px]">
+                <Swords className="h-3.5 w-3.5" />
                 Attack
               </span>
-              <span className="skew-x-6 text-[10.5px] font-bold">+1 AP</span>
+              <span className="skew-x-6 text-[9.5px] font-bold text-[#111317]/75 [@media(max-height:480px)]:text-[8.5px]">
+                +1 AP
+              </span>
             </button>
 
             <button
@@ -668,15 +930,17 @@ export default function PersonaBattle({
                 setSelectedCommand('SKILL');
                 handleExecutePlayerCommand('SKILL');
               }}
-              className={`flex -skew-x-6 cursor-pointer items-center justify-between rounded-[2px] bg-[#0184FF] px-3 py-2.5 text-white transition hover:opacity-90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 [@media(max-height:500px)]:py-1.5 ${
-                selectedCommand === 'SKILL' ? 'ring-1 ring-white/50' : ''
+              className={`relative flex -skew-x-6 cursor-pointer items-center justify-between rounded-[2px] bg-[#0184FF] px-2.5 py-2.5 text-white transition hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5 ${
+                selectedCommand === 'SKILL' ? 'ring-1 ring-white/55' : ''
               }`}
             >
-              <span className="inline-flex skew-x-6 items-center gap-1.5 font-display text-[13px] font-bold">
-                <Flame className="h-4 w-4" />
+              <span className="inline-flex skew-x-6 items-center gap-1.5 font-display text-[12px] font-bold sm:text-[13px] [@media(max-height:480px)]:text-[11px]">
+                <Flame className="h-3.5 w-3.5" />
                 Skill
               </span>
-              <span className="skew-x-6 text-[10.5px] font-bold">1 AP</span>
+              <span className="skew-x-6 rounded-[1px] bg-black/25 px-1 py-0 text-[9.5px] font-bold [@media(max-height:480px)]:text-[8.5px]">
+                {selectedTargetWeakMatch && isPlayerTurn ? 'WEAK · 1AP' : '1 AP'}
+              </span>
             </button>
 
             <button
@@ -684,13 +948,15 @@ export default function PersonaBattle({
               disabled={!isPlayerTurn || isBusy}
               onMouseEnter={playMenuHover}
               onClick={() => handleExecutePlayerCommand('GUARD')}
-              className="flex -skew-x-6 cursor-pointer items-center justify-between rounded-[2px] bg-[#22262F] px-3 py-2.5 text-[#6BA384] ring-1 ring-[#6BA384]/40 transition hover:bg-[#2a303b] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 [@media(max-height:500px)]:py-1.5"
+              className="flex -skew-x-6 cursor-pointer items-center justify-between rounded-[2px] border border-[#6BA384]/45 bg-[#1D232A] px-2.5 py-2.5 text-[#6BA384] transition hover:bg-[#242C35] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5"
             >
-              <span className="inline-flex skew-x-6 items-center gap-1.5 font-display text-[13px] font-bold">
-                <Shield className="h-4 w-4" />
+              <span className="inline-flex skew-x-6 items-center gap-1.5 font-display text-[12px] font-bold sm:text-[13px] [@media(max-height:480px)]:text-[11px]">
+                <Shield className="h-3.5 w-3.5" />
                 Guard
               </span>
-              <span className="skew-x-6 text-[10.5px] font-bold">-50% · +1 AP</span>
+              <span className="skew-x-6 text-[9.5px] font-bold [@media(max-height:480px)]:text-[8.5px]">
+                -50% · +1AP
+              </span>
             </button>
 
             <button
@@ -698,44 +964,19 @@ export default function PersonaBattle({
               disabled={!isPlayerTurn || isBusy || (activeActor?.ultimateGauge || 0) < 100}
               onMouseEnter={playMenuHover}
               onClick={() => handleExecutePlayerCommand('ULTIMATE')}
-              className="flex -skew-x-6 cursor-pointer items-center justify-between rounded-[2px] bg-[#C8A97E] px-3 py-2.5 text-[#111317] transition hover:brightness-105 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-[#22262F] disabled:text-[#8E96A4] disabled:opacity-50 [@media(max-height:500px)]:py-1.5"
+              className="flex -skew-x-6 cursor-pointer items-center justify-between rounded-[2px] bg-[#C8A97E] px-2.5 py-2.5 text-[#111317] transition hover:brightness-105 active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-[#191D26] disabled:text-[#8E96A4] disabled:opacity-55 sm:px-3 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-1.5"
             >
-              <span className="inline-flex skew-x-6 items-center gap-1.5 font-display text-[13px] font-bold">
-                <Sparkles className="h-4 w-4" />
+              <span className="inline-flex skew-x-6 items-center gap-1.5 font-display text-[12px] font-bold sm:text-[13px] [@media(max-height:480px)]:text-[11px]">
+                <Sparkles className="h-3.5 w-3.5" />
                 Ultimate
               </span>
-              <span className="skew-x-6 text-[10.5px] font-bold tabular-nums">
+              <span className="skew-x-6 text-[9.5px] font-bold tabular-nums [@media(max-height:480px)]:text-[8.5px]">
                 {activeActor?.ultimateGauge || 0}%
               </span>
             </button>
           </div>
-
-          {/* 1 MORE! Baton Pass Button + Hint */}
-          <div className="flex items-center justify-between gap-2">
-            {battle.oneMoreActive && isPlayerTurn && batonCandidates.length > 0 ? (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => {
-                  playSfx('tab_switch');
-                  setBatonMode((b) => !b);
-                }}
-                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[2px] bg-[#6BA384] py-2 font-display text-[12.5px] font-bold text-[#111317] transition hover:opacity-90 active:scale-[0.97]"
-              >
-                <Repeat className="h-3.5 w-3.5" />
-                <span>{batonMode ? 'Pilih Rekan Tim di Kiri' : 'Baton Pass (+20% Buff)'}</span>
-              </button>
-            ) : (
-              <p className="text-[11px] leading-snug text-[#8E96A4]">
-                Serang kelemahan (<strong className="text-[#C8A97E]">WK</strong>) memakai{' '}
-                <strong className="text-[#0184FF]">Skill</strong> untuk memicu{' '}
-                <strong>DOWN!</strong>, <strong>1 MORE!</strong>, dan{' '}
-                <strong>All-Out Attack</strong>.
-              </p>
-            )}
-          </div>
-        </section>
-      </main>
+        </div>
+      </footer>
 
       {/* Ultimate Cut-In */}
       {ultimateCutIn && (
