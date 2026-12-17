@@ -799,6 +799,76 @@ export const CHARACTERS = [
       liteDesc: 'Serangan area kosmik masif ke seluruh musuh + DEF Down 2 ronde.',
     },
   },
+  {
+    id: 'khufra',
+    name: 'Khufra',
+    title: 'Volcanic Overlord',
+    roleClass: 'vanguard',
+    rarity: 'S',
+    pool: 'limited',
+    origin: 'Land of Dawn',
+    obtainMethod: 'limited_banner',
+    isAvailable: true,
+    attackType: 'melee',
+    portrait: '/portraits/khufra_volcanic_overlord.webp',
+    ultimateArt: '/ultimates/khufra_volcanic_overlord_ult.webp',
+    element: 'ABY',
+    ambientColor: {
+      name: 'Volcanic Magma',
+      hex: '#ea580c',
+      secondaryHex: '#facc15',
+      glowClass: 'shadow-orange-500/60 text-orange-400',
+    },
+    maxHp: 3150,
+    baseAtk: 215,
+    speed: 108,
+    passiveKey: 'tyrant_bulwark',
+    passiveDesc:
+      'Volcanic Bulwark: Selama Khufra memiliki Shield, seluruh damage yang masuk kepadanya berkurang 15%.',
+    passiveLite: 'Mengurangi 15% damage yang masuk selama Khufra masih memiliki Shield.',
+    ultimate: {
+      name: "Tyrant's Rage",
+      effectKey: 'tyrants_rage',
+      targetType: 'all_enemies',
+      desc: 'Hantaman vulkanik ke seluruh musuh (145% ATK AoE, ekstra +35% damage ke barisan depan) sekaligus memasang Shield 20% Max HP untuk Khufra.',
+      liteDesc: 'Serangan area vulkanik (lebih sakit ke Frontline) + Shield diri 20% Max HP.',
+    },
+  },
+  {
+    id: 'nolan',
+    name: 'Nolan',
+    title: 'Multiverse Sea Navigator',
+    roleClass: 'executor',
+    rarity: 'S',
+    pool: 'limited',
+    origin: 'Land of Dawn',
+    obtainMethod: 'limited_banner',
+    isAvailable: true,
+    attackType: 'melee',
+    portrait: '/portraits/nolan_multiverse_sea_navigator.webp',
+    ultimateArt: '/ultimates/nolan_multiverse_sea_navigator_ult.webp',
+    element: 'TEC',
+    ambientColor: {
+      name: 'Multiverse Cyan',
+      hex: '#06b6d4',
+      secondaryHex: '#818cf8',
+      glowClass: 'shadow-cyan-400/60 text-cyan-300',
+    },
+    maxHp: 2250,
+    baseAtk: 295,
+    speed: 136,
+    passiveKey: 'execution_instinct',
+    passiveDesc:
+      'Execution Instinct (Executor): Memberikan damage ke musuh dengan HP <35% memiliki 25% peluang langsung memicu EXECUTE! (Instant KO).',
+    passiveLite: '25% peluang Instant KO (EXECUTE!) saat menyerang musuh ber-HP <35%.',
+    ultimate: {
+      name: 'Fracture: Nexus',
+      effectKey: 'fracture_nexus',
+      targetType: 'single_enemy',
+      desc: 'Tebasan dimensional ke 1 target musuh (235% ATK, menembus 60% Shield) disertai pasif Executor untuk memicu EXECUTE! pada HP <35%.',
+      liteDesc: 'Burst tunggal penembus 60% Shield dengan peluang EXECUTE! pada HP <35%.',
+    },
+  },
 ];
 
 const RANGED_CHARACTER_IDS = new Set([
@@ -873,6 +943,7 @@ export const CHARACTER_FACTIONS = [
   { id: 'jjk', label: 'Jujutsu Kaisen' },
   { id: 'dal', label: 'Date A Live' },
   { id: 'opm', label: 'OPM' },
+  { id: 'dawn', label: 'Land of Dawn' },
 ];
 
 export function getCharacterFaction(char) {
@@ -880,6 +951,7 @@ export function getCharacterFaction(char) {
   if (char.origin === 'Outer Rift') return 'jjk';
   if (char.origin === 'Another Dimension') return 'dal';
   if (char.origin === 'Hero Dimension') return 'opm';
+  if (char.origin === 'Land of Dawn') return 'dawn';
   return 'astral';
 }
 

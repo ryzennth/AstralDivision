@@ -203,6 +203,28 @@ const CHARACTER_SKILL_CATALOG = {
     breakDamage: 2,
     shortEffect: 'Ledakan area 105% ATK ke semua musuh & -2 Break.',
   },
+  khufra: {
+    name: "Tyrant's Revenge",
+    cost: 1,
+    category: 'attack',
+    targetRule: 'enemy',
+    atkMult: 1.32,
+    selfShieldPct: 0.16,
+    breakDamage: 2,
+    shortEffect: 'Hantam 1 musuh (132% ATK), -2 Break & pasang 16% Shield diri.',
+  },
+  nolan: {
+    name: 'Expansion Gauge',
+    cost: 2,
+    category: 'attack',
+    targetRule: 'enemy',
+    atkMult: 1.58,
+    vsShieldBonus: 0.25,
+    pierceShieldRatio: 0.5,
+    breakDamage: 2,
+    shieldBonusBreak: 1,
+    shortEffect: 'Tebas tembus 50% Shield (158% ATK), -2 Break (-3 jika musuh ber-Shield).',
+  },
 };
 
 let seqCounter = 1;
@@ -304,6 +326,8 @@ function getBasicCardName(unit) {
   if (!unit) return 'Basic Strike';
   if (unit.id === 'saitama') return 'Normal Punch';
   if (unit.id === 'cosmic-garou') return 'Mode: Cosmic Strike';
+  if (unit.id === 'khufra') return 'Molten Claw';
+  if (unit.id === 'nolan') return 'Dimensional Slash';
   if (unit.roleClass === 'executor') return 'Execute Strike';
   if (unit.roleClass === 'vanguard') return 'Shield Bash';
   if (unit.roleClass === 'support') return 'Sanctuary Bolt';
@@ -359,6 +383,8 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
     lifestealPct: skillSpec.lifestealPct || 0,
     executeBonus: skillSpec.executeBonus || 0,
     vsShieldBonus: skillSpec.vsShieldBonus || 0,
+    pierceShieldRatio: skillSpec.pierceShieldRatio || 0,
+    shieldBonusBreak: skillSpec.shieldBonusBreak || 0,
     shatterShield: Boolean(skillSpec.shatterShield),
     teamUltBoost: skillSpec.teamUltBoost || 0,
     extraUlt: skillSpec.extraUlt || 0,
@@ -373,17 +399,19 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
   const ultAtkMult =
     unit.id === 'saitama'
       ? 2.5
-      : unit.id === 'cosmic-garou'
-        ? 1.75
-        : ultType === 'all_enemies'
-          ? 1.55
-          : 2.25;
+      : unit.id === 'nolan'
+        ? 2.35
+        : unit.id === 'cosmic-garou'
+          ? 1.75
+          : ultType === 'all_enemies'
+            ? 1.55
+            : 2.25;
   const ultBreakDmg =
     ultType === 'all_allies'
       ? 0
       : unit.id === 'saitama'
         ? 3
-        : unit.id === 'cosmic-garou'
+        : unit.id === 'cosmic-garou' || unit.id === 'khufra'
           ? 2
           : ultType === 'all_enemies'
             ? 1
@@ -399,18 +427,23 @@ export function buildCharacterDeckCards(unit, oneMoreActiveForUnit = false) {
     ultimateTargetType: ultType,
     breakDamage: ultBreakDmg,
     atkMult: ultAtkMult,
+    pierceShieldRatio: unit.id === 'nolan' ? 0.6 : 0,
     shortEffect:
       ultType === 'all_allies'
         ? 'Pulihkan HP & pasang Shield ke seluruh rekan setim.'
-        : unit.id === 'mio'
-          ? `Serang semua musuh (${Math.round(ultAtkMult * 100)}% ATK), -1 Break & pulihkan tim.`
-          : unit.id === 'origami'
-            ? `Serang musuh terlemah (${Math.round(ultAtkMult * 100)}% ATK), -2 Break & beri tim Shield.`
-            : ultType === 'all_enemies'
-              ? `Serang semua musuh (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`
-              : ultType === 'lowest_enemy'
-                ? `Serang musuh terlemah (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`
-                : `Serangan kuat ke 1 musuh (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`,
+        : unit.id === 'khufra'
+          ? `Ledakan vulkanik ke semua musuh (${Math.round(ultAtkMult * 100)}% ATK, -3 Break Frontline / -2 Backline) & Shield diri.`
+          : unit.id === 'nolan'
+            ? `Burst dimensi ke 1 musuh (${Math.round(ultAtkMult * 100)}% ATK, tembus 60% Shield), -2 Break & peluang EXECUTE!.`
+            : unit.id === 'mio'
+              ? `Serang semua musuh (${Math.round(ultAtkMult * 100)}% ATK), -1 Break & pulihkan tim.`
+              : unit.id === 'origami'
+                ? `Serang musuh terlemah (${Math.round(ultAtkMult * 100)}% ATK), -2 Break & beri tim Shield.`
+                : ultType === 'all_enemies'
+                  ? `Serang semua musuh (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`
+                  : ultType === 'lowest_enemy'
+                    ? `Serang musuh terlemah (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`
+                    : `Serangan kuat ke 1 musuh (${Math.round(ultAtkMult * 100)}% ATK) & kurangi ${ultBreakDmg} Break.`,
     isUltimate: true,
     ready: (unit.ultimateGauge || 0) >= 100,
     ownerUid: unit.uid,
@@ -500,7 +533,7 @@ function healUnit(unit, rawAmount) {
   return healed;
 }
 
-function applyDamageToUnit(target, rawDamage, isBrokenHit = false) {
+function applyDamageToUnit(target, rawDamage, isBrokenHit = false, shieldPierceRatio = 0) {
   let dmg = Math.max(1, Math.round(rawDamage));
   if (isBrokenHit) {
     dmg = Math.max(1, Math.round(dmg * 1.4));
@@ -508,7 +541,9 @@ function applyDamageToUnit(target, rawDamage, isBrokenHit = false) {
 
   let shieldBlocked = 0;
   if (target.shield > 0) {
-    shieldBlocked = Math.min(target.shield, dmg);
+    const pierce = Math.min(1, Math.max(0, shieldPierceRatio || 0));
+    const blockable = dmg - Math.round(dmg * pierce);
+    shieldBlocked = Math.min(target.shield, blockable);
     target.shield -= shieldBlocked;
     dmg -= shieldBlocked;
   }
@@ -901,10 +936,15 @@ function resolveSideCardExecution(
         target.shield = Math.floor(target.shield * 0.25);
       }
 
+      const hadShieldBefore = target.shield > 0;
+      const effectiveBreak =
+        (card.breakDamage || 0) + (hadShieldBefore && card.shieldBonusBreak ? card.shieldBonusBreak : 0);
+
       const { hpDamage, shieldBlocked } = applyDamageToUnit(
         target,
         actor.atk * skillMult * atkEffMult,
-        wasBroken
+        wasBroken,
+        card.pierceShieldRatio || 0
       );
 
       if (card.lifestealPct) {
@@ -930,8 +970,8 @@ function resolveSideCardExecution(
       if (tryTriggerExecutorExecute(next, actor, target, events, forcedExecuteUids)) {
         executedUids.push(target.uid);
       }
-      if (target.alive && card.breakDamage > 0) {
-        triggeredBreak = resolveBreakHit(next, actor, target, card.breakDamage, events, oneMoreField);
+      if (target.alive && effectiveBreak > 0) {
+        triggeredBreak = resolveBreakHit(next, actor, target, effectiveBreak, events, oneMoreField);
       }
       events.unshift({
         uid: target.uid,
@@ -942,7 +982,7 @@ function resolveSideCardExecution(
       });
       const breakSuffix =
         target.maxBreakPips > 0
-          ? ` | ${triggeredBreak ? 'BREAK!' : `-${card.breakDamage} Break`}`
+          ? ` | ${triggeredBreak ? 'BREAK!' : `-${effectiveBreak} Break`}`
           : '';
       actionFeed = `${actorPrefix} memakai ${card.name} → ${target.name.split(' ')[0]} (-${hpDamage}${breakSuffix}${executedUids.length ? ' · EXECUTE!' : ''})`;
       pushLog(next, actionFeed, executedUids.length || triggeredBreak ? 'ultimate' : attackerSideLabel === 'ai' ? 'debuff' : 'clash');
@@ -979,9 +1019,17 @@ function resolveSideCardExecution(
         if (tryTriggerExecutorExecute(next, actor, enemy, events, forcedExecuteUids)) {
           executedUids.push(enemy.uid);
         }
-        if (enemy.alive && resolveBreakHit(next, actor, enemy, ultAoeBreak, events, oneMoreField)) {
+        const targetBreakDmg =
+          actor.id === 'khufra' && enemy.line === 'front'
+            ? ultAoeBreak + 1
+            : ultAoeBreak;
+        if (enemy.alive && resolveBreakHit(next, actor, enemy, targetBreakDmg, events, oneMoreField)) {
           triggeredBreak = true;
         }
+      }
+      if (actor.id === 'khufra') {
+        const sGain = addUnitShield(actor, actor.maxHp * 0.15 * buffMult);
+        if (sGain > 0) events.push({ uid: actor.uid, type: 'buff', label: `+${sGain} SHD` });
       }
       const breakSuffix = aliveEnemies.some((e) => e.maxBreakPips > 0)
         ? ` | ${triggeredBreak ? 'BREAK!' : `-${ultAoeBreak} Break`}`
@@ -1001,7 +1049,8 @@ function resolveSideCardExecution(
       const { hpDamage, shieldBlocked } = applyDamageToUnit(
         target,
         actor.atk * ultSingleMult * atkEffMult,
-        wasBroken
+        wasBroken,
+        card.pierceShieldRatio || 0
       );
       events.push({
         uid: target.uid,

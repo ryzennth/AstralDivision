@@ -110,6 +110,30 @@ export const TICKET_TOPUP_BUNDLES = [
 
 export const BANNERS = [
   {
+    id: 'limited_khufra',
+    name: 'Limited Banner — Khufra',
+    shortTitle: 'Khufra',
+    subtitle: 'Volcanic Overlord • Vanguard S-Limited',
+    type: 'limited',
+    featuredId: 'khufra',
+    durationBadge: BANNER_DURATION_BADGE,
+    accentHex: '#ea580c',
+    secondaryHex: '#facc15',
+    desc: "Rate-Up S-Limited Khufra - Volcanic Overlord (Vanguard Frontline — Tyrant's Revenge & Tyrant's Rage). Pity 90 & status Rate Off/On dibagikan ke seluruh Limited Banner.",
+  },
+  {
+    id: 'limited_nolan',
+    name: 'Limited Banner — Nolan',
+    shortTitle: 'Nolan',
+    subtitle: 'Multiverse Sea Navigator • Executor S-Limited',
+    type: 'limited',
+    featuredId: 'nolan',
+    durationBadge: BANNER_DURATION_BADGE,
+    accentHex: '#06b6d4',
+    secondaryHex: '#818cf8',
+    desc: 'Rate-Up S-Limited Nolan - Multiverse Sea Navigator (Class Executor — Dimensional Slash, Expansion Gauge & Fracture: Nexus). Pity 90 & status Rate Off/On dibagikan ke seluruh Limited Banner.',
+  },
+  {
     id: 'limited_saitama',
     name: 'Limited Banner — Saitama',
     shortTitle: 'Saitama',

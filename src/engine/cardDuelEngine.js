@@ -575,6 +575,11 @@ function applyDamage(
       finalDmg *= 0.65;
     }
 
+    // Pasif Khufra: mengurangi 15% damage saat memiliki Shield
+    if (targetUnit.id === 'khufra' && targetUnit.shield > 0) {
+      finalDmg *= 0.85;
+    }
+
     // Pasif Mahoraga: Wheel of Adaptation (elemen)
     if (targetUnit.id === 'mahoraga' && elem) {
       if (targetUnit.adaptedElements.includes(elem)) {
@@ -2789,6 +2794,60 @@ export function activateUltimate(state, casterUid, targetUid = null) {
         `[ULTIMATE] Cosmic Garou memicu Gamma Ray Burst (160% ATK AoE + -30% DEF 2 ronde ke seluruh musuh)!`,
         'ultimate'
       );
+      break;
+    }
+
+    case 'tyrants_rage': {
+      // Khufra: Tyrant's Rage (145% ATK AoE, +35% vs Frontline slot 0-1, +20% Max HP Shield diri)
+      const targets = aliveEnemies.filter((u) => !hasDebuff(u, 'terminalia'));
+      targets.forEach((enemy) => {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, enemy);
+        const frontBonus = enemy.slot < 2 ? 1.35 : 1.0;
+        const dmg = Math.round(atk * 1.45 * frontBonus);
+        applyDamage(next, enemy, dmg, {
+          attackerUnit: caster,
+          isSingleTarget: false,
+          events,
+          label: "Tyrant's Rage",
+        });
+      });
+      const selfShd = addShield(caster, Math.round(caster.maxHp * 0.2), null, '', next);
+      if (selfShd > 0) {
+        events.push({ type: 'shield', targetUid: caster.uid, amount: selfShd });
+      }
+      next.logs = appendLog(
+        next.logs,
+        next.turn,
+        `[ULTIMATE] Khufra melepaskan Tyrant's Rage (145% ATK AoE, +35% ke Frontline) & memasang ${selfShd} Shield!`,
+        'ultimate'
+      );
+      break;
+    }
+
+    case 'fracture_nexus': {
+      // Nolan: Fracture: Nexus (235% ATK tembus 60% Shield + Executor Execution Instinct)
+      const target =
+        aliveEnemies.find((u) => u.uid === targetUid) ||
+        (next.mode !== 'pvp' && side === 'ai'
+          ? pickAiTargetWithAggro(aliveEnemies, next, { preferShield: true })
+          : [...aliveEnemies].sort((a, b) => a.hp - b.hp)[0]);
+      if (target) {
+        if (next.mode !== 'pvp' && side === 'ai') recordAiTargetHit(next, target);
+        const dmg = Math.round(atk * 2.35);
+        applyDamage(next, target, dmg, {
+          attackerUnit: caster,
+          shieldPierceRatio: 0.6,
+          isSingleTarget: true,
+          events,
+          label: 'Fracture: Nexus',
+        });
+        next.logs = appendLog(
+          next.logs,
+          next.turn,
+          `[ULTIMATE] Nolan menebas ${target.name} dengan Fracture: Nexus (235% ATK, tembus 60% Shield)!`,
+          'ultimate'
+        );
+      }
       break;
     }
 
