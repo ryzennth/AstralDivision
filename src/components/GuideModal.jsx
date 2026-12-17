@@ -205,14 +205,14 @@ export default function GuideModal({
 
   return createPortal(
     <div
-      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
+      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-0 backdrop-blur-xs lg:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter flex h-[min(85dvh,760px)] max-h-[85dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter fixed inset-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden rounded-none border-0 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl lg:static lg:inset-auto lg:h-[min(88dvh,780px)] lg:max-h-[88dvh] lg:w-full lg:max-w-4xl lg:rounded-2xl lg:border lg:border-[var(--border-subtle)]"
       >
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 sm:px-5">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 sm:py-3 lg:px-5 lg:py-3.5">
           <div>
             <p className="text-[12.5px] font-medium text-[var(--accent-astral)]">
               Codex &amp; Guide · Patch v1.5
@@ -238,7 +238,7 @@ export default function GuideModal({
           </div>
         </header>
 
-        <nav className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 sm:px-5">
+        <nav className="grid shrink-0 grid-cols-3 gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 sm:px-4 lg:p-2 lg:px-5">
           {GUIDE_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -251,7 +251,7 @@ export default function GuideModal({
                   playSfx('tab_switch');
                   setActiveTab(tab.id);
                 }}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] px-2 py-2 font-display text-[13px] font-semibold transition active:scale-[0.97] ${
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[2px] px-2 py-1.5 font-display text-[12.5px] font-semibold transition active:scale-[0.97] lg:py-2 lg:text-[13px] ${
                   active
                     ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -271,7 +271,9 @@ export default function GuideModal({
         <div
           key={activeTab}
           className={`animate-tactical-enter flex min-h-0 flex-1 flex-col bg-[var(--bg-canvas)] ${
-            activeTab === 'characters' ? 'overflow-hidden p-3 sm:p-5' : 'overflow-y-auto p-4 sm:p-5'
+            activeTab === 'characters'
+              ? 'overflow-y-auto p-3 sm:overflow-hidden sm:p-4 lg:p-5'
+              : 'overflow-y-auto p-3.5 sm:p-4 lg:p-5'
           }`}
         >
           {activeTab === 'basics' && (
@@ -445,7 +447,7 @@ export default function GuideModal({
                 </span>
               </div>
 
-              <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1.15fr_1fr]">
+              <div className="grid min-h-0 flex-1 gap-3 sm:grid-cols-[1.1fr_1fr] lg:gap-4">
                 <div className="min-h-0 overflow-y-auto pr-1">
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                     {filteredCharacters.map((char, idx) => {

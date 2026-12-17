@@ -278,13 +278,9 @@ export function createRushUnit(
   const maxHp = Math.round(char.maxHp * hpMult);
   const atk = Math.round(char.baseAtk * atkMult);
   const basePips = getEnemyMaxBreakPips(char);
-  const enableBreakForUnit =
-    side === 'ai' ||
-    Boolean(options.enablePlayerBreak) ||
-    aiDifficulty === 'nightmare';
   const breakBonus =
     side === 'ai' && aiDifficulty === 'nightmare' ? (slotIdx < 2 ? 2 : 1) : 0;
-  const maxBreakPips = enableBreakForUnit ? basePips + breakBonus : 0;
+  const maxBreakPips = basePips + breakBonus;
   const uidPrefix = options.uidPrefix || side;
 
   return {
@@ -726,13 +722,22 @@ function resolveBreakHit(
     target.isBroken = true;
     target.stunned = true;
     target.shield = 0;
-    state[oneMoreField] = actorUnit.uid;
-    events.push({ uid: target.uid, type: 'weak', label: 'BREAK! · 1 MORE!' });
-    pushLog(
-      state,
-      `BREAK!! ${target.name} Stun 1 giliran (+40% DMG)! ${actorUnit.name.split(' ')[0]} memperoleh 1 MORE!`,
-      'ultimate'
-    );
+    if (oneMoreField) {
+      state[oneMoreField] = actorUnit.uid;
+      events.push({ uid: target.uid, type: 'weak', label: 'BREAK! · 1 MORE!' });
+      pushLog(
+        state,
+        `BREAK!! ${target.name} Stun 1 giliran (+40% DMG)! ${actorUnit.name.split(' ')[0]} memperoleh 1 MORE!`,
+        'ultimate'
+      );
+    } else {
+      events.push({ uid: target.uid, type: 'weak', label: 'BREAK!' });
+      pushLog(
+        state,
+        `BREAK!! ${target.name} Stun 1 giliran (+40% DMG)!`,
+        'ultimate'
+      );
+    }
     return true;
   }
   events.push({ uid: target.uid, type: 'weak', label: `-${breakAmount} Break` });
@@ -1417,31 +1422,46 @@ export function resolveEnemyStep(state, enemyUid, options = {}) {
   if (isUlt) actor.ultimateGauge = 0;
   else actor.ultimateGauge = clamp(actor.ultimateGauge + 35, 0, 100);
 
-  const { hpDamage, shieldBlocked } = applyDamageToUnit(target, actor.atk * mult, false);
+  const wasBroken = target.isBroken;
+  const { hpDamage, shieldBlocked } = applyDamageToUnit(target, actor.atk * mult, wasBroken);
   target.ultimateGauge = clamp(target.ultimateGauge + 12, 0, 100);
+  const breakAmt = isUlt ? 2 : 1;
   const events = [
     {
       uid: target.uid,
-      type: 'damage',
-      label: `-${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}`,
+      type: wasBroken ? 'weak' : 'damage',
+      label: `-${hpDamage}${shieldBlocked > 0 ? ` (${shieldBlocked} SHD)` : ''}${
+        wasBroken ? ' +40%' : ''
+      }`,
     },
   ];
   const executedUids = [];
   if (tryTriggerExecutorExecute(next, actor, target, events, null)) {
     executedUids.push(target.uid);
   }
+  const triggeredBreak = target.alive
+    ? resolveBreakHit(next, actor, target, breakAmt, events, null)
+    : false;
 
+  const breakNote =
+    target.maxBreakPips > 0 ? ` | ${triggeredBreak ? 'BREAK!' : `-${breakAmt} Break`}` : '';
   const feed = `Enemy ${actor.name.split(' ')[0]} ${isUlt ? 'Ultimate Strike' : 'menyerang'} → ${
     target.name.split(' ')[0]
-  } (-${hpDamage}${shieldBlocked > 0 ? ` | ${shieldBlocked} SHD` : ''}${executedUids.length ? ' · EXECUTE!' : ''})`;
-  pushLog(next, feed, executedUids.length ? 'ultimate' : 'debuff');
+  } (-${hpDamage}${shieldBlocked > 0 ? ` | ${shieldBlocked} SHD` : ''}${breakNote}${executedUids.length ? ' · EXECUTE!' : ''})`;
+  pushLog(next, feed, executedUids.length || triggeredBreak ? 'ultimate' : 'debuff');
   checkWinner(next);
 
   return {
     ok: true,
     state: next,
     events,
-    sfx: executedUids.length ? 'break_shatter' : isUlt ? 'ultimate_cutin' : 'attack_slash',
+    sfx:
+      executedUids.length || triggeredBreak
+        ? 'break_shatter'
+        : isUlt
+          ? 'ultimate_cutin'
+          : 'attack_slash',
+    triggeredBreak,
     executedUids,
     skipped: false,
     actionFeed: feed,

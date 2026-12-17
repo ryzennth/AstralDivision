@@ -186,12 +186,12 @@ export default function ProfileModal({
 
   return createPortal(
     <div
-      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
+      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-0 backdrop-blur-xs lg:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter flex h-[min(85dvh,760px)] max-h-[85dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter fixed inset-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden rounded-none border-0 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl lg:static lg:inset-auto lg:h-[min(88dvh,780px)] lg:max-h-[88dvh] lg:w-full lg:max-w-4xl lg:rounded-2xl lg:border lg:border-[var(--border-subtle)]"
       >
         {loading ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-[var(--bg-surface)]">
@@ -212,7 +212,7 @@ export default function ProfileModal({
         ) : (
           <>
             {/* STICKY HEADER: 16:9 Banner + 1:1 Avatar */}
-            <header className="relative h-32 w-full shrink-0 overflow-hidden bg-[#111317] sm:h-44">
+            <header className="relative h-28 w-full shrink-0 overflow-hidden bg-[#111317] sm:h-32 lg:h-44">
               <CharacterArt
                 src={bannerVisual.src}
                 fallbackSrc={bannerVisual.fallbackSrc}
@@ -254,8 +254,8 @@ export default function ProfileModal({
                 </button>
               </div>
 
-              <div className="absolute inset-x-0 bottom-0 flex items-end gap-3.5 px-4 py-3 sm:px-5 sm:py-3.5">
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[4px] bg-[#111317] shadow-lg sm:h-16 sm:w-16">
+              <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 px-3.5 py-2 sm:px-4 sm:py-2.5 lg:gap-3.5 lg:px-5 lg:py-3.5">
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[4px] bg-[#111317] shadow-lg sm:h-13 sm:w-13 lg:h-16 lg:w-16">
                   <CharacterArt
                     src={avatarVisual.src}
                     fallbackSrc={avatarVisual.fallbackSrc}
@@ -287,7 +287,7 @@ export default function ProfileModal({
             {/* STICKY SUB-MENU NAVIGATION TABS */}
             <nav
               aria-label="Sub-menu Profil"
-              className={`grid shrink-0 gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 sm:px-5 ${
+              className={`grid shrink-0 gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 sm:px-4 lg:p-2 lg:px-5 ${
                 isViewOnly ? 'grid-cols-2' : 'grid-cols-4'
               }`}
             >
@@ -302,7 +302,7 @@ export default function ProfileModal({
                       playSfx('tab_switch');
                       setActiveTab(tab.id);
                     }}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] px-2 py-2 font-display text-[13px] font-semibold transition active:scale-[0.97] ${
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[4px] px-2 py-1.5 font-display text-[12.5px] font-semibold transition active:scale-[0.97] lg:py-2 lg:text-[13px] ${
                       active
                         ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -317,14 +317,11 @@ export default function ProfileModal({
 
             {/* TAB 1: AVATAR */}
             {activeTab === 'avatar' && !isViewOnly && (
-              <div key="prof-avatar" className="animate-tactical-enter flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]">
-                <div className="shrink-0 bg-[var(--bg-surface)] px-4 py-2.5 sm:px-5">
-                  <p className="text-[13px] font-medium tabular-nums text-[var(--text-secondary)]">
-                    Pilih Foto Profil (1:1) · {cosmeticOptions.length} Opsi
-                  </p>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-                  <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 md:grid-cols-6">
+              <div key="prof-avatar" className="animate-tactical-enter min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-3 sm:p-4 lg:p-5">
+                <p className="mb-3 text-[13px] font-medium tabular-nums text-[var(--text-secondary)]">
+                  Pilih Foto Profil (1:1) · {cosmeticOptions.length} Opsi
+                </p>
+                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 md:grid-cols-6">
                     {cosmeticOptions.map((opt, idx) => {
                       const selected = currentAvatarRef === opt.refKey;
                       return (
@@ -368,20 +365,16 @@ export default function ProfileModal({
                       );
                     })}
                   </div>
-                </div>
               </div>
             )}
 
             {/* TAB 2: BANNER */}
             {activeTab === 'banner' && !isViewOnly && (
-              <div key="prof-banner" className="animate-tactical-enter flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]">
-                <div className="shrink-0 bg-[var(--bg-surface)] px-4 py-2.5 sm:px-5">
-                  <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                    Pilih Latar Header Profil (16:9) dari Ultimate Cut-in yang dimiliki
-                  </p>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+              <div key="prof-banner" className="animate-tactical-enter min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-3 sm:p-4 lg:p-5">
+                <p className="mb-3 text-[13px] font-medium text-[var(--text-secondary)]">
+                  Pilih Latar Header Profil (16:9) dari Ultimate Cut-in yang dimiliki
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                     {cosmeticOptions.map((opt, idx) => {
                       const selected = currentBannerRef === opt.refKey;
                       return (
@@ -426,14 +419,13 @@ export default function ProfileModal({
                       );
                     })}
                   </div>
-                </div>
               </div>
             )}
 
             {/* TAB 3: SHOWCASE */}
             {activeTab === 'showcase' && (
-              <div key="prof-showcase" className="animate-tactical-enter flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]">
-                <section className="shrink-0 bg-[var(--bg-surface)] p-3.5 sm:px-5 sm:py-4">
+              <div key="prof-showcase" className="animate-tactical-enter min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)]">
+                <section className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:px-4 sm:py-3.5 lg:px-5 lg:py-4">
                   <div className="mb-2.5 flex items-center justify-between gap-2">
                     <p className="text-[13px] font-semibold text-[var(--accent-gold)] tabular-nums">
                       Pajangan Karakter Favorit · {currentShowcaseIds.length}/4
@@ -445,7 +437,7 @@ export default function ProfileModal({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2 sm:gap-3">
+                  <div className="grid max-w-lg grid-cols-4 gap-2 sm:gap-3 lg:max-w-none">
                     {[0, 1, 2, 3].map((slotIdx) => {
                       const charId = currentShowcaseIds[slotIdx];
                       const char = charId ? getCharacterById(charId) : null;
@@ -499,7 +491,7 @@ export default function ProfileModal({
                 </section>
 
                 {!isViewOnly ? (
-                  <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+                  <div className="p-3 sm:p-4 lg:p-5">
                     <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 md:grid-cols-6">
                       {ownedCharObjs.map((char, idx) => {
                         const slotPos = currentShowcaseIds.indexOf(char.id);
@@ -555,7 +547,7 @@ export default function ProfileModal({
             {/* TAB 4: HISTORY */}
             {activeTab === 'history' && (
               <div key="prof-history" className="animate-tactical-enter flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]">
-                <div className="shrink-0 bg-[var(--bg-surface)] px-4 py-2.5 sm:px-5">
+                <div className="shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 sm:px-4 lg:px-5 lg:py-2.5">
                   <div className="inline-flex rounded-[4px] bg-[var(--bg-canvas)] p-1 text-[13px] tabular-nums">
                     <button
                       type="button"

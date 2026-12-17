@@ -204,14 +204,14 @@ export default function EventQuestModal({
 
   return createPortal(
     <div
-      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-4 backdrop-blur-xs"
+      className="animate-backdrop-enter fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/70 p-0 backdrop-blur-xs lg:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter flex max-h-[85dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl"
+        className="animate-modal-enter fixed inset-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col overflow-hidden rounded-none border-0 bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl lg:static lg:inset-auto lg:h-auto lg:max-h-[88dvh] lg:w-full lg:max-w-4xl lg:rounded-2xl lg:border lg:border-[var(--border-subtle)]"
       >
-        <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-4">
+        <header className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 lg:px-5 lg:py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-[4px] bg-[var(--accent-gold)]/15 text-[var(--accent-gold)]">
               <Gift className="h-4 w-4" />
@@ -238,7 +238,7 @@ export default function EventQuestModal({
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-3.5 sm:p-4 lg:p-5">
           <EventQuestPanel
             eventQuests={eventQuests}
             ownedCharacters={ownedCharacters}
