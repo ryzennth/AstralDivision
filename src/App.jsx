@@ -24,6 +24,7 @@ import {
   getStoredPlayerSession,
   getUnreadCount,
   insertSummonHistoryRecords,
+  isSupabaseConfigured,
   savePlayerProgression,
   sendDuelInvite,
   subscribeToDuelInvites,
@@ -60,6 +61,7 @@ function App() {
     return initial;
   });
   const [player, setPlayer] = useState(() => getStoredPlayerSession());
+  const [isHydrated, setIsHydrated] = useState(() => !isSupabaseConfigured || !getStoredPlayerSession()?.id);
   const [screen, setScreen] = useState(() =>
     getStoredPlayerSession() ? 'MENU' : 'AUTH'
   );
@@ -150,9 +152,13 @@ function App() {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed;
       }
-      if (Array.isArray(session.lineup5v5)) return session.lineup5v5;
-      const owned = session.ownedCharacters || STARTER_CHARACTER_IDS;
-      return owned.slice(0, 5);
+      if (Array.isArray(session.lineup5v5) && session.lineup5v5.length > 0) {
+        return session.lineup5v5;
+      }
+      // Fallback di memori ke 4 slot aktif tanpa menimpa profil/Supabase
+      const fallbackRaw4 = window.localStorage.getItem(`astral_division_active_squad_${pid}`);
+      const fallback4 = fallbackRaw4 ? JSON.parse(fallbackRaw4) : null;
+      return Array.isArray(fallback4) ? fallback4.slice(0, 4) : [];
     } catch {
       return [];
     }
@@ -161,7 +167,8 @@ function App() {
   const handleUpdateLineup5v5 = (nextIds) => {
     const clean = Array.isArray(nextIds) ? nextIds.filter(Boolean).slice(0, 5) : [];
     setLineup5v5Ids(clean);
-    const pid = playerRef.current?.id || player?.id;
+    const current = playerRef.current;
+    const pid = current?.id;
     if (pid) {
       try {
         window.localStorage.setItem(
@@ -172,6 +179,15 @@ function App() {
         // ignore storage errors
       }
     }
+    if (!current?.id || !isHydratedRef.current) {
+      console.warn('[App] lineup5v5 diperbarui lokal saja (menunggu hidrasi akun selesai).');
+      return;
+    }
+    if (!Array.isArray(current.ownedCharacters) || current.ownedCharacters.length === 0) {
+      console.error('[App] Guard: ownedCharacters kosong, membatalkan sinkronisasi lineup5v5 ke Supabase.');
+      return;
+    }
+    setPlayer((prev) => (prev ? { ...prev, lineup5v5: clean } : prev));
     persistProgression({ lineup5v5: clean });
   };
 
@@ -183,31 +199,30 @@ function App() {
     }
     try {
       const raw = window.localStorage.getItem(`astral_division_active_squad_${player.id}`);
+      let resolved4 = [];
       if (raw === null) {
         const seeded = (player.ownedCharacters || STARTER_CHARACTER_IDS).slice(0, 4);
         window.localStorage.setItem(
           `astral_division_active_squad_${player.id}`,
           JSON.stringify(seeded)
         );
+        resolved4 = seeded;
         setActiveSquadIds(seeded);
       } else {
         const parsed = JSON.parse(raw);
-        setActiveSquadIds(Array.isArray(parsed) ? parsed : []);
+        resolved4 = Array.isArray(parsed) ? parsed : [];
+        setActiveSquadIds(resolved4);
       }
 
       const raw5 = window.localStorage.getItem(`astral_division_lineup_5v5_${player.id}`);
       if (raw5 !== null) {
         const parsed5 = JSON.parse(raw5);
         setLineup5v5Ids(Array.isArray(parsed5) ? parsed5 : []);
+      } else if (Array.isArray(player.lineup5v5) && player.lineup5v5.length > 0) {
+        setLineup5v5Ids(player.lineup5v5);
       } else {
-        const seeded5 = Array.isArray(player.lineup5v5)
-          ? player.lineup5v5
-          : (player.ownedCharacters || STARTER_CHARACTER_IDS).slice(0, 5);
-        window.localStorage.setItem(
-          `astral_division_lineup_5v5_${player.id}`,
-          JSON.stringify(seeded5)
-        );
-        setLineup5v5Ids(seeded5);
+        // Inisialisasi di memori saja tanpa memicu auto-save atau localStorage overwrite
+        setLineup5v5Ids(resolved4.slice(0, 4));
       }
     } catch {
       setActiveSquadIds([]);
@@ -244,6 +259,8 @@ function App() {
   pvpRoomRef.current = pvpRoom;
   const playerRef = useRef(player);
   playerRef.current = player;
+  const isHydratedRef = useRef(isHydrated);
+  isHydratedRef.current = isHydrated;
   const txSeqRef = useRef(0);
   const supabaseSaveChainRef = useRef(Promise.resolve());
   const topUpLockRef = useRef(false);
@@ -283,16 +300,32 @@ function App() {
     }
   }, []);
 
-  // Refresh profil terbaru dari Supabase saat startup bila ada sesi tersimpan
+  // Refresh profil terbaru dari Supabase saat startup bila ada sesi tersimpan (jangan overwrite bila gagal)
   useEffect(() => {
-    if (!player?.id) return;
+    if (!player?.id) {
+      isHydratedRef.current = false;
+      setIsHydrated(false);
+      return;
+    }
     const mountSeq = txSeqRef.current;
-    fetchPlayerProfile(player.id).then((fresh) => {
-      if (fresh && txSeqRef.current === mountSeq) {
-        playerRef.current = fresh;
-        setPlayer(fresh);
-      }
-    });
+    fetchPlayerProfile(player.id)
+      .then((fresh) => {
+        if (!fresh) {
+          console.error('[App] Gagal memuat profil terbaru dari Supabase — mempertahankan sesi lokal yang aman.');
+          return;
+        }
+        if (txSeqRef.current === mountSeq) {
+          playerRef.current = fresh;
+          setPlayer(fresh);
+        }
+      })
+      .catch((err) => {
+        console.error('[App] Exception saat refresh profil startup:', err);
+      })
+      .finally(() => {
+        isHydratedRef.current = true;
+        setIsHydrated(true);
+      });
   }, []);
 
   const cleanupPvpSession = useCallback(async () => {
@@ -581,6 +614,9 @@ function App() {
   const handleLogout = async () => {
     await cleanupPvpSession();
     clearPlayerSession();
+    isHydratedRef.current = false;
+    setIsHydrated(false);
+    playerRef.current = null;
     setPlayer(null);
     setSoloDraftedIds(null);
     setShowQuestModal(false);
@@ -601,32 +637,38 @@ function App() {
   };
 
   const persistProgression = (nextProg) => {
-    if (!playerRef.current) return null;
+    const base = playerRef.current || player;
+    if (!base?.id || !isHydratedRef.current) {
+      console.warn('[App] persistProgression dibatalkan: profil belum selesai di-load (!isHydrated).');
+      return null;
+    }
+    const mergedOwned = Array.isArray(nextProg?.ownedCharacters)
+      ? nextProg.ownedCharacters
+      : base.ownedCharacters;
+    if (!Array.isArray(mergedOwned) || mergedOwned.length === 0) {
+      console.error('[App] Guard: ownedCharacters kosong — auto-save ke Supabase dibatalkan.');
+      return null;
+    }
     const txSeq = ++txSeqRef.current;
-    let optimisticSnapshot = null;
-    setPlayer((prev) => {
-      if (!prev) return prev;
-      const merged = {
-        ...prev,
-        ...nextProg,
-        astralShards: Math.max(0, Number(nextProg.astralShards ?? prev.astralShards ?? 0)),
-        astralPrisms: Math.max(0, Number(nextProg.astralPrisms ?? prev.astralPrisms ?? 0)),
-        f2pTickets: Math.max(0, Number(nextProg.f2pTickets ?? prev.f2pTickets ?? 0)),
-        paidTickets: Math.max(0, Number(nextProg.paidTickets ?? prev.paidTickets ?? 0)),
-      };
-      optimisticSnapshot = merged;
-      playerRef.current = merged;
-      return merged;
-    });
+    const mergedFull = {
+      ...base,
+      ...(nextProg || {}),
+      astralShards: Math.max(0, Number(nextProg?.astralShards ?? base.astralShards ?? 0)),
+      astralPrisms: Math.max(0, Number(nextProg?.astralPrisms ?? base.astralPrisms ?? 0)),
+      f2pTickets: Math.max(0, Number(nextProg?.f2pTickets ?? base.f2pTickets ?? 0)),
+      paidTickets: Math.max(0, Number(nextProg?.paidTickets ?? base.paidTickets ?? 0)),
+    };
+    playerRef.current = mergedFull;
+    setPlayer((prev) => (prev ? { ...prev, ...mergedFull } : mergedFull));
 
-    const targetSnapshot = optimisticSnapshot || { ...playerRef.current, ...nextProg };
     const queuedSave = supabaseSaveChainRef.current
       .catch(() => {})
-      .then(() => savePlayerProgression(targetSnapshot, nextProg))
+      .then(() => savePlayerProgression(mergedFull, mergedFull))
       .then((synced) => {
         if (synced && txSeqRef.current === txSeq) {
-          playerRef.current = synced;
-          setPlayer(synced);
+          const { _syncError: _ignored, ...cleanSynced } = synced;
+          playerRef.current = cleanSynced;
+          setPlayer(cleanSynced);
         }
         return synced;
       });
@@ -1034,6 +1076,9 @@ function App() {
         themeMode={themeMode}
         onChangeTheme={setThemeMode}
         onAuthenticated={(authPlayer) => {
+          playerRef.current = authPlayer;
+          isHydratedRef.current = true;
+          setIsHydrated(true);
           setPlayer(authPlayer);
           setScreen('MENU');
         }}

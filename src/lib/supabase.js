@@ -129,44 +129,119 @@ function progressionToDbPayload(progression) {
   };
 }
 
-function buildPlayerObject(row, fallbackProgression = null) {
-  const localProg = row?.id ? getLocalProgression(row.id) : createDefaultProgression();
-  const baseFallback = fallbackProgression
-    ? normalizeProgression(fallbackProgression)
-    : localProg;
-  const hasRemoteV12 =
-    row &&
-    (row.astral_shards !== undefined ||
-      row.owned_characters !== undefined ||
-      row.pity_counter !== undefined);
-  const hasRemoteV14 =
-    row &&
-    (row.owned_skins !== undefined ||
-      row.equipped_skins !== undefined ||
-      row.profile_avatar !== undefined);
-
-  const progression = hasRemoteV14
-    ? normalizeProgression({
-        ...row,
-        ...(row.team_presets === undefined ? { teamPresets: baseFallback.teamPresets } : {}),
-        ...(row.lineup_5v5 === undefined ? { lineup5v5: baseFallback.lineup5v5 } : {}),
-        ...(row.summon_history === undefined ||
-        (Array.isArray(row.summon_history) &&
-          row.summon_history.length === 0 &&
-          baseFallback.summonHistory.length > 0)
-          ? { summonHistory: baseFallback.summonHistory }
-          : {}),
-      })
-    : hasRemoteV12
-      ? normalizeProgression({
-          ...baseFallback,
-          ...row,
-        })
-      : baseFallback;
-
-  if (row?.id) {
-    saveLocalProgression(row.id, progression);
+function safeParseMaybeJson(val) {
+  if (typeof val !== 'string') return val;
+  const trimmed = val.trim();
+  if (!trimmed || (trimmed[0] !== '[' && trimmed[0] !== '{')) return val;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return val;
   }
+}
+
+function buildRemoteProgressionPatch(row) {
+  if (!row || typeof row !== 'object') return {};
+  const patch = {};
+
+  if (row.astral_shards !== undefined && row.astral_shards !== null) {
+    patch.astralShards = Number(row.astral_shards);
+  }
+  if (row.astral_prisms !== undefined && row.astral_prisms !== null) {
+    patch.astralPrisms = Number(row.astral_prisms);
+  }
+  if (row.f2p_tickets !== undefined && row.f2p_tickets !== null) {
+    patch.f2pTickets = Number(row.f2p_tickets);
+  } else if (row.tickets !== undefined && row.tickets !== null) {
+    patch.f2pTickets = Number(row.tickets);
+  }
+  if (row.paid_tickets !== undefined && row.paid_tickets !== null) {
+    patch.paidTickets = Number(row.paid_tickets);
+  }
+
+  if (row.owned_characters !== undefined && row.owned_characters !== null) {
+    const parsed = safeParseMaybeJson(row.owned_characters);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      patch.ownedCharacters = parsed;
+    }
+  }
+  if (row.pity_counter !== undefined && row.pity_counter !== null) {
+    patch.pityCounter = Number(row.pity_counter);
+  }
+  if (row.standard_pity_counter !== undefined && row.standard_pity_counter !== null) {
+    patch.standardPityCounter = Number(row.standard_pity_counter);
+  }
+  if (row.is_guaranteed !== undefined && row.is_guaranteed !== null) {
+    patch.isGuaranteed = Boolean(row.is_guaranteed);
+  }
+  if (row.event_quests !== undefined && row.event_quests !== null) {
+    patch.eventQuests = safeParseMaybeJson(row.event_quests);
+  }
+  if (row.owned_skins !== undefined && row.owned_skins !== null) {
+    const parsed = safeParseMaybeJson(row.owned_skins);
+    if (Array.isArray(parsed)) patch.ownedSkins = parsed;
+  }
+  if (row.equipped_skins !== undefined && row.equipped_skins !== null) {
+    const parsed = safeParseMaybeJson(row.equipped_skins);
+    if (parsed && typeof parsed === 'object') patch.equippedSkins = parsed;
+  }
+  if (typeof row.profile_avatar === 'string' && row.profile_avatar.trim()) {
+    patch.profileAvatar = row.profile_avatar.trim();
+  }
+  if (typeof row.profile_banner === 'string' && row.profile_banner.trim()) {
+    patch.profileBanner = row.profile_banner.trim();
+  }
+  if (row.showcase_characters !== undefined && row.showcase_characters !== null) {
+    const parsed = safeParseMaybeJson(row.showcase_characters);
+    if (Array.isArray(parsed)) patch.showcaseCharacters = parsed;
+  }
+  if (row.team_presets !== undefined && row.team_presets !== null) {
+    const parsed = safeParseMaybeJson(row.team_presets);
+    if (Array.isArray(parsed)) patch.teamPresets = parsed;
+  }
+  if (row.lineup_5v5 !== undefined && row.lineup_5v5 !== null) {
+    const parsed = safeParseMaybeJson(row.lineup_5v5);
+    if (Array.isArray(parsed)) patch.lineup5v5 = parsed;
+  }
+  if (row.match_history !== undefined && row.match_history !== null) {
+    const parsed = safeParseMaybeJson(row.match_history);
+    if (Array.isArray(parsed)) patch.matchHistory = parsed;
+  }
+  if (row.summon_history !== undefined && row.summon_history !== null) {
+    const parsed = safeParseMaybeJson(row.summon_history);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      patch.summonHistory = parsed;
+    }
+  }
+
+  return patch;
+}
+
+function buildPlayerObject(row, fallbackProgression = null) {
+  if (!row || !row.id) {
+    console.error('[Supabase] buildPlayerObject dipanggil tanpa data row/id yang valid:', row);
+    return null;
+  }
+  const defaultState = createDefaultProgression();
+  const localProg = getLocalProgression(row.id);
+  const sessionPlayer = getStoredPlayerSession();
+  const sessionFallback =
+    sessionPlayer?.id === row.id ? normalizeProgression(sessionPlayer) : null;
+
+  // Safe merge per field: Default -> LocalStorage -> Session -> Remote DB fields yang valid (non-null)
+  const mergedBase = {
+    ...defaultState,
+    ...localProg,
+    ...(sessionFallback || {}),
+    ...(fallbackProgression ? normalizeProgression(fallbackProgression) : {}),
+  };
+  const remotePatch = buildRemoteProgressionPatch(row);
+  const progression = normalizeProgression({
+    ...mergedBase,
+    ...remotePatch,
+  });
+
+  saveLocalProgression(row.id, progression);
 
   return {
     id: row.id,
@@ -352,7 +427,13 @@ export async function loginPlayer(username, password) {
  * Ambil data profil & progres terbaru pemain dari Supabase (dengan fallback localStorage).
  */
 export async function fetchPlayerProfile(playerId) {
-  if (!isSupabaseConfigured || !playerId) return null;
+  if (!isSupabaseConfigured || !playerId) {
+    console.error('[Supabase] fetchPlayerProfile dibatalkan: konfigurasi/playerId kosong.', {
+      isSupabaseConfigured,
+      playerId,
+    });
+    return null;
+  }
 
   const { data, error } = await supabase
     .from('players')
@@ -361,11 +442,15 @@ export async function fetchPlayerProfile(playerId) {
     .maybeSingle();
 
   if (error) {
-    console.error('[Supabase] fetchPlayerProfile error:', error);
+    console.error('[Supabase] fetchPlayerProfile error (data lokal dipertahankan, tidak di-reset):', error);
     return null;
   }
-  if (!data) return null;
+  if (!data) {
+    console.error('[Supabase] fetchPlayerProfile: row pemain tidak ditemukan untuk id:', playerId);
+    return null;
+  }
   const built = buildPlayerObject(data);
+  if (!built) return null;
   return savePlayerSession(built);
 }
 
@@ -489,23 +574,43 @@ export async function updatePlayerCosmeticsByUsername(username, progression) {
  */
 export async function savePlayerProgression(playerOrId, nextProgression) {
   const playerId = typeof playerOrId === 'string' ? playerOrId : playerOrId?.id;
-  if (!playerId) return null;
-
-  const normProg = normalizeProgression(nextProgression);
-  saveLocalProgression(playerId, normProg);
+  if (!playerId) {
+    console.error('[Supabase] savePlayerProgression dibatalkan: playerId tidak valid.', playerOrId);
+    return null;
+  }
 
   const currentSession = getStoredPlayerSession();
+  const storedLocal = getLocalProgression(playerId);
   const basePlayer =
     typeof playerOrId === 'object' && playerOrId
       ? playerOrId
       : currentSession?.id === playerId
         ? currentSession
-        : { id: playerId, username: 'Operative', wins: 0, losses: 0 };
+        : null;
+
+  if (!basePlayer) {
+    console.error('[Supabase] savePlayerProgression dibatalkan: basePlayer belum dimuat (mencegah overwrite data Supabase dengan default kosong).');
+    return null;
+  }
+
+  // CRITICAL: Gabungkan state existing (Default -> Local -> BasePlayer -> Patch baru) agar update parsial tidak menimpa saldo/karakter/skin menjadi 0!
+  const normProg = normalizeProgression({
+    ...createDefaultProgression(),
+    ...storedLocal,
+    ...basePlayer,
+    ...(nextProgression && typeof nextProgression === 'object' ? nextProgression : {}),
+  });
+  saveLocalProgression(playerId, normProg);
 
   const localUpdated = savePlayerSession({
     ...basePlayer,
     ...normProg,
   });
+
+  if (!Array.isArray(normProg.ownedCharacters) || normProg.ownedCharacters.length === 0) {
+    console.error('[Supabase] Guard savePlayerProgression: ownedCharacters kosong, membatalkan write ke Supabase.');
+    return localUpdated;
+  }
 
   if (!isSupabaseConfigured) {
     return localUpdated;

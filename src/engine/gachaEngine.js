@@ -447,10 +447,13 @@ export function normalizeProgression(raw = {}) {
   const rawBanner = raw.profileBanner ?? raw.profile_banner;
 
   return {
-    astralShards: Math.max(0, Number(raw.astralShards ?? raw.astral_shards ?? 0)),
-    astralPrisms: Math.max(0, Number(raw.astralPrisms ?? raw.astral_prisms ?? 0)),
-    f2pTickets: Math.max(0, Number(raw.f2pTickets ?? raw.f2p_tickets ?? 0)),
-    paidTickets: Math.max(0, Number(raw.paidTickets ?? raw.paid_tickets ?? 0)),
+    astralShards: Math.max(0, Number(raw.astralShards ?? raw.astral_shards ?? 0) || 0),
+    astralPrisms: Math.max(0, Number(raw.astralPrisms ?? raw.astral_prisms ?? 0) || 0),
+    f2pTickets: Math.max(
+      0,
+      Number(raw.f2pTickets ?? raw.f2p_tickets ?? raw.tickets ?? 0) || 0
+    ),
+    paidTickets: Math.max(0, Number(raw.paidTickets ?? raw.paid_tickets ?? 0) || 0),
     ownedCharacters,
     pityCounter: Math.max(
       0,

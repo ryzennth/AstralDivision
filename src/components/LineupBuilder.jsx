@@ -62,7 +62,14 @@ export default function LineupBuilder({
   const slotCount = effectiveMode === '5v5' ? 5 : 4;
 
   const [slots4, setSlots4] = useState(() => buildFixedSlots(selectedIds, 4));
-  const [slots5, setSlots5] = useState(() => buildFixedSlots(lineup5v5Ids, 5));
+  const [slots5, setSlots5] = useState(() =>
+    buildFixedSlots(
+      Array.isArray(lineup5v5Ids) && lineup5v5Ids.length > 0
+        ? lineup5v5Ids
+        : (selectedIds || []).slice(0, 4),
+      5
+    )
+  );
   const slots = effectiveMode === '5v5' ? slots5 : slots4;
 
   const [factionFilter, setFactionFilter] = useState('all');
@@ -105,7 +112,8 @@ export default function LineupBuilder({
   }, [selectedIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const incoming = (lineup5v5Ids || []).filter(Boolean);
+    if (!Array.isArray(lineup5v5Ids)) return;
+    const incoming = lineup5v5Ids.filter(Boolean);
     const currentCompact = slots5.filter(Boolean);
     const same =
       incoming.length === currentCompact.length &&
@@ -613,7 +621,7 @@ export default function LineupBuilder({
                   const charId = slots[slotIdx];
                   const char = charId ? getCharacterById(charId) : null;
                   const visuals = char ? resolveCharacterVisuals(char, equippedSkins) : null;
-                  const el = char ? ELEMENTS[char.element] : null;
+                  const el = char ? ELEMENTS[char.element] || ELEMENTS.PUR : null;
                   const isDropHighlight = pointerDrag?.isDragging && hoveredSlotIdx === slotIdx;
 
                   return (
