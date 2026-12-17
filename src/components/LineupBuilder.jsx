@@ -31,9 +31,9 @@ import CharacterCard from './shared/CharacterCard.jsx';
 import ClassBadge from './shared/ClassBadge.jsx';
 import ModalShell from './shared/ModalShell.jsx';
 
-function buildFixedSlots(selectedIds = []) {
-  const slots = [null, null, null, null];
-  const unique = Array.from(new Set((selectedIds || []).filter(Boolean))).slice(0, 4);
+function buildFixedSlots(selectedIds = [], size = 4) {
+  const slots = Array.from({ length: size }, () => null);
+  const unique = Array.from(new Set((selectedIds || []).filter(Boolean))).slice(0, size);
   unique.forEach((id, idx) => {
     slots[idx] = id;
   });
@@ -42,19 +42,29 @@ function buildFixedSlots(selectedIds = []) {
 
 export default function LineupBuilder({
   selectedIds = [],
+  lineup5v5Ids = [],
   ownedCharacters = [],
   equippedSkins = {},
   ownedSkins = [],
   teamPresets = [],
   selectionLocked = false,
   onChangeSelectedIds,
+  onChangeLineup5v5Ids,
   onSelectSkin,
   onSavePreset,
   onGoToShop,
   validationWarning = '',
   headerActions = null,
 }) {
-  const [slots, setSlots] = useState(() => buildFixedSlots(selectedIds));
+  const supports5v5 = typeof onChangeLineup5v5Ids === 'function';
+  const [lineupMode, setLineupMode] = useState('4v4'); // '4v4' | '5v5'
+  const effectiveMode = selectionLocked || !supports5v5 ? '4v4' : lineupMode;
+  const slotCount = effectiveMode === '5v5' ? 5 : 4;
+
+  const [slots4, setSlots4] = useState(() => buildFixedSlots(selectedIds, 4));
+  const [slots5, setSlots5] = useState(() => buildFixedSlots(lineup5v5Ids, 5));
+  const slots = effectiveMode === '5v5' ? slots5 : slots4;
+
   const [factionFilter, setFactionFilter] = useState('all');
   const [classFilter, setClassFilter] = useState('all');
   const [activePresetIdx, setActivePresetIdx] = useState(0);
@@ -72,6 +82,8 @@ export default function LineupBuilder({
   const suppressNextClickRef = useRef(false);
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
+  const effectiveModeRef = useRef(effectiveMode);
+  effectiveModeRef.current = effectiveMode;
 
   const clearBrowserSelection = () => {
     try {
@@ -83,14 +95,25 @@ export default function LineupBuilder({
 
   useEffect(() => {
     const incoming = (selectedIds || []).filter(Boolean);
-    const currentCompact = slotsRef.current.filter(Boolean);
+    const currentCompact = slots4.filter(Boolean);
     const same =
       incoming.length === currentCompact.length &&
       incoming.every((id, i) => id === currentCompact[i]);
     if (!same) {
-      setSlots(buildFixedSlots(incoming));
+      setSlots4(buildFixedSlots(incoming, 4));
     }
-  }, [selectedIds]);
+  }, [selectedIds]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const incoming = (lineup5v5Ids || []).filter(Boolean);
+    const currentCompact = slots5.filter(Boolean);
+    const same =
+      incoming.length === currentCompact.length &&
+      incoming.every((id, i) => id === currentCompact[i]);
+    if (!same) {
+      setSlots5(buildFixedSlots(incoming, 5));
+    }
+  }, [lineup5v5Ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return () => {
@@ -98,9 +121,14 @@ export default function LineupBuilder({
     };
   }, []);
 
-  const commitSlots = (nextSlots) => {
-    setSlots(nextSlots);
-    onChangeSelectedIds?.(nextSlots.filter(Boolean));
+  const commitSlots = (nextSlots, targetMode = effectiveModeRef.current) => {
+    if (targetMode === '5v5') {
+      setSlots5(nextSlots);
+      onChangeLineup5v5Ids?.(nextSlots.filter(Boolean));
+    } else {
+      setSlots4(nextSlots);
+      onChangeSelectedIds?.(nextSlots.filter(Boolean));
+    }
   };
 
   const visibleLineup = CHARACTERS.filter((char) => {
@@ -247,8 +275,9 @@ export default function LineupBuilder({
 
       const targetSlot = findSlotIndexAtPoint(upEvent.clientX, upEvent.clientY);
       const curr = [...slotsRef.current];
+      const maxSlots = effectiveModeRef.current === '5v5' ? 5 : 4;
 
-      if (targetSlot !== null && targetSlot >= 0 && targetSlot < 4) {
+      if (targetSlot !== null && targetSlot >= 0 && targetSlot < maxSlots) {
         if (source === 'slot' && fromSlotIdx !== null) {
           if (targetSlot !== fromSlotIdx) {
             const temp = curr[targetSlot];
@@ -341,17 +370,17 @@ export default function LineupBuilder({
     if (selectionLocked) return;
     if (slots.filter(Boolean).length === 0) return;
     playCardSelect();
-    commitSlots([null, null, null, null]);
+    commitSlots(Array.from({ length: slotCount }, () => null));
     setPresetFeedback('Seluruh slot Lineup dikosongkan.');
   };
 
   const handleSelectPreset = (idx) => {
-    if (selectionLocked) return;
+    if (selectionLocked || effectiveMode === '5v5') return;
     playCardSelect();
     setActivePresetIdx(idx);
     const preset = teamPresets[idx];
     if (preset && Array.isArray(preset.ids) && preset.ids.length > 0) {
-      commitSlots(buildFixedSlots(preset.ids));
+      commitSlots(buildFixedSlots(preset.ids, 4), '4v4');
       setPresetFeedback(`Preset "${preset.name}" diterapkan.`);
     } else {
       setPresetFeedback(`Preset ${idx + 1} kosong — atur slot lalu tekan Simpan.`);
@@ -359,6 +388,7 @@ export default function LineupBuilder({
   };
 
   const handleSaveCurrentToPreset = () => {
+    if (effectiveMode === '5v5') return;
     const compact = slots.filter(Boolean);
     if (compact.length === 0) return;
     playSfx('card_drop');
@@ -384,9 +414,9 @@ export default function LineupBuilder({
 
   const handleApplyRecommended = (ownedIds, recommendation) => {
     if (selectionLocked || !Array.isArray(ownedIds) || ownedIds.length === 0) return;
-    commitSlots(buildFixedSlots(ownedIds));
+    commitSlots(buildFixedSlots(ownedIds, slotCount));
     setPresetFeedback(
-      `Rekomendasi "${recommendation.name}" diterapkan (${ownedIds.length}/4 unit dimiliki).`
+      `Rekomendasi "${recommendation.name}" diterapkan (${ownedIds.length}/${slotCount} unit dimiliki).`
     );
   };
 
@@ -404,8 +434,49 @@ export default function LineupBuilder({
           LEFT SIDE (~42% Desktop/Landscape / Top Strip Portrait): 4 Slanted Vertical Formation Panels
          ================================================================ */}
       <section className="flex shrink-0 flex-col gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 sm:p-3 md:min-h-0 md:w-[42%] [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:p-2">
-        {/* Presets & Header Actions */}
+        {/* Mode Toggle: 4v4 (Duel) vs 5v5 (Rush Break) */}
+        {supports5v5 && !selectionLocked && (
+          <div className="grid grid-cols-2 gap-1 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tab_switch');
+                setLineupMode('4v4');
+                setPresetFeedback('');
+              }}
+              className={`cursor-pointer rounded-[2px] py-1.5 font-display text-[11.5px] font-bold transition ${
+                effectiveMode === '4v4'
+                  ? 'bg-[#0184FF] text-white'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              4v4 (Card Duel)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('tab_switch');
+                setLineupMode('5v5');
+                setPresetFeedback('');
+              }}
+              className={`cursor-pointer rounded-[2px] py-1.5 font-display text-[11.5px] font-bold transition ${
+                effectiveMode === '5v5'
+                  ? 'bg-[#C8A97E] text-[#111317]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              5v5 (Rush Break)
+            </button>
+          </div>
+        )}
+
+        {/* Presets (4v4) & Header Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
+          {effectiveMode === '5v5' ? (
+            <span className="rounded-[2px] bg-[#C8A97E]/15 px-2.5 py-1 text-[11px] font-semibold text-[#C8A97E]">
+              2 Depan · 3 Belakang · Tersimpan Otomatis
+            </span>
+          ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             {[0, 1, 2].map((idx) => {
               const preset = teamPresets[idx] || {
@@ -492,6 +563,7 @@ export default function LineupBuilder({
               <span>Simpan</span>
             </button>
           </div>
+          )}
 
           {headerActions}
         </div>
@@ -499,7 +571,7 @@ export default function LineupBuilder({
         {/* Status / Validation Strip */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-secondary)]">
           <span className="font-semibold tabular-nums text-[var(--text-primary)]">
-            Formasi Aktif · {slots.filter(Boolean).length}/4
+            Formasi Aktif ({effectiveMode}) · {slots.filter(Boolean).length}/{slotCount}
           </span>
           {pointerDrag?.isDragging &&
           pointerDrag.source === 'slot' &&
@@ -527,7 +599,230 @@ export default function LineupBuilder({
           </div>
         )}
 
-        {/* 4 Vertical Slanted Formation Slots */}
+        {/* 4v4 Slanted Formation OR 5v5 Partitioned Formation (2 Depan + 3 Belakang) */}
+        {effectiveMode === '5v5' ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-2 [@media(max-height:500px)]:gap-1">
+            {/* Baris Depan (2 Slot) */}
+            <div className="flex min-h-0 flex-1 flex-col gap-1">
+              <div className="flex items-center justify-between text-[10.5px] font-bold text-[#0184FF]">
+                <span>Baris Depan (2 Slot)</span>
+                <span className="font-normal text-[var(--text-secondary)]">Tahan serangan awal</span>
+              </div>
+              <div className="grid h-[106px] grid-cols-2 gap-1.5 sm:h-[118px] md:min-h-0 md:flex-1 [@media(max-height:500px)]:h-[74px]">
+                {[0, 1].map((slotIdx) => {
+                  const charId = slots[slotIdx];
+                  const char = charId ? getCharacterById(charId) : null;
+                  const visuals = char ? resolveCharacterVisuals(char, equippedSkins) : null;
+                  const el = char ? ELEMENTS[char.element] : null;
+                  const isDropHighlight = pointerDrag?.isDragging && hoveredSlotIdx === slotIdx;
+
+                  return (
+                    <div
+                      key={`lineup5-front-${slotIdx}`}
+                      data-lineup-drop-slot={slotIdx}
+                      onPointerDown={
+                        char && !selectionLocked
+                          ? (e) =>
+                              startPointerDrag(e, {
+                                source: 'slot',
+                                charId,
+                                fromSlotIdx: slotIdx,
+                                touchMode: 'instant',
+                              })
+                          : undefined
+                      }
+                      onDragStart={(e) => e.preventDefault()}
+                      className={`group relative flex h-full flex-col overflow-hidden rounded-[2px] border border-l-2 border-l-[#0184FF] transition ${
+                        char ? 'touch-none select-none' : ''
+                      } ${
+                        isDropHighlight
+                          ? 'border-[#0184FF] bg-[var(--bg-elevated)] ring-1 ring-[#0184FF]'
+                          : char
+                            ? 'cursor-grab border-[var(--border-subtle)] bg-[#111317] hover:border-[#0184FF] active:cursor-grabbing'
+                            : 'border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70'
+                      }`}
+                    >
+                      {char && visuals ? (
+                        <>
+                          <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#111317]">
+                            <CharacterArt
+                              src={visuals.portrait}
+                              fallbackSrc={visuals.fallbackPortrait}
+                              alt={char.name}
+                              name={char.name}
+                              ambientColor={char.ambientColor}
+                              className="h-full w-full object-cover object-top"
+                            />
+                            <div
+                              className="absolute inset-0"
+                              style={{
+                                background:
+                                  'linear-gradient(180deg, rgba(12,14,18,0.45) 0%, transparent 40%, rgba(12,14,18,0.9) 100%)',
+                              }}
+                            />
+                          </div>
+                          <div className="relative z-10 flex items-start justify-between p-1.5">
+                            <span className="rounded-[2px] bg-[#0184FF] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-white">
+                              D{slotIdx + 1}
+                            </span>
+                            <div className="flex gap-1">
+                              <button
+                                type="button"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  playCardSelect();
+                                  setDetailChar(char);
+                                }}
+                                aria-label={`Detail ${char.name}`}
+                                className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[2px] bg-[#111317]/85 text-[#ECEEF2] hover:bg-[#0184FF]"
+                              >
+                                <Info className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleUnequipSlot(slotIdx);
+                                }}
+                                aria-label={`Keluarkan ${char.name}`}
+                                className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[2px] bg-[#111317]/85 text-[#ECEEF2] hover:bg-[#C76D6D]"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="relative z-10 mt-auto flex items-end justify-between gap-1 p-1.5">
+                            <p className="truncate font-display text-[12px] font-bold text-white">
+                              {char.name.split(' ')[0]}
+                            </p>
+                            <span className={`rounded-[2px] px-1 py-0 text-[8px] font-bold ${el.badgeClass}`}>
+                              {char.element}
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-0.5 text-[10.5px] text-[var(--text-secondary)]">
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Depan 0{slotIdx + 1}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Baris Belakang (3 Slot) */}
+            <div className="flex min-h-0 flex-1 flex-col gap-1">
+              <div className="flex items-center justify-between text-[10.5px] font-bold text-[#C8A97E]">
+                <span>Baris Belakang (3 Slot)</span>
+                <span className="font-normal text-[var(--text-secondary)]">Terlindung · Backline</span>
+              </div>
+              <div className="grid h-[106px] grid-cols-3 gap-1.5 sm:h-[118px] md:min-h-0 md:flex-1 [@media(max-height:500px)]:h-[74px]">
+                {[2, 3, 4].map((slotIdx) => {
+                  const charId = slots[slotIdx];
+                  const char = charId ? getCharacterById(charId) : null;
+                  const visuals = char ? resolveCharacterVisuals(char, equippedSkins) : null;
+                  const isDropHighlight = pointerDrag?.isDragging && hoveredSlotIdx === slotIdx;
+
+                  return (
+                    <div
+                      key={`lineup5-back-${slotIdx}`}
+                      data-lineup-drop-slot={slotIdx}
+                      onPointerDown={
+                        char && !selectionLocked
+                          ? (e) =>
+                              startPointerDrag(e, {
+                                source: 'slot',
+                                charId,
+                                fromSlotIdx: slotIdx,
+                                touchMode: 'instant',
+                              })
+                          : undefined
+                      }
+                      onDragStart={(e) => e.preventDefault()}
+                      className={`group relative flex h-full flex-col overflow-hidden rounded-[2px] border border-l-2 border-l-[#C8A97E] transition ${
+                        char ? 'touch-none select-none' : ''
+                      } ${
+                        isDropHighlight
+                          ? 'border-[#C8A97E] bg-[var(--bg-elevated)] ring-1 ring-[#C8A97E]'
+                          : char
+                            ? 'cursor-grab border-[var(--border-subtle)] bg-[#111317] hover:border-[#C8A97E] active:cursor-grabbing'
+                            : 'border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70'
+                      }`}
+                    >
+                      {char && visuals ? (
+                        <>
+                          <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#111317]">
+                            <CharacterArt
+                              src={visuals.portrait}
+                              fallbackSrc={visuals.fallbackPortrait}
+                              alt={char.name}
+                              name={char.name}
+                              ambientColor={char.ambientColor}
+                              className="h-full w-full object-cover object-top"
+                            />
+                            <div
+                              className="absolute inset-0"
+                              style={{
+                                background:
+                                  'linear-gradient(180deg, rgba(12,14,18,0.45) 0%, transparent 40%, rgba(12,14,18,0.9) 100%)',
+                              }}
+                            />
+                          </div>
+                          <div className="relative z-10 flex items-start justify-between p-1">
+                            <span className="rounded-[2px] bg-[#C8A97E] px-1 py-0.5 text-[9px] font-bold tabular-nums text-[#111317]">
+                              B{slotIdx - 1}
+                            </span>
+                            <div className="flex gap-0.5">
+                              <button
+                                type="button"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  playCardSelect();
+                                  setDetailChar(char);
+                                }}
+                                aria-label={`Detail ${char.name}`}
+                                className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[2px] bg-[#111317]/85 text-[#ECEEF2] hover:bg-[#0184FF]"
+                              >
+                                <Info className="h-2.5 w-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleUnequipSlot(slotIdx);
+                                }}
+                                aria-label={`Keluarkan ${char.name}`}
+                                className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[2px] bg-[#111317]/85 text-[#ECEEF2] hover:bg-[#C76D6D]"
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="relative z-10 mt-auto p-1.5">
+                            <p className="truncate font-display text-[11.5px] font-bold text-white">
+                              {char.name.split(' ')[0]}
+                            </p>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-0.5 text-[10px] text-[var(--text-secondary)]">
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Belakang 0{slotIdx - 1}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
         <div className="grid h-[126px] grid-cols-4 gap-1.5 sm:h-[146px] sm:gap-2 md:min-h-0 md:flex-1 md:px-1 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:min-h-[120px]">
           {slots.map((charId, slotIdx) => {
             const char = charId ? getCharacterById(charId) : null;
@@ -666,6 +961,7 @@ export default function LineupBuilder({
             );
           })}
         </div>
+        )}
       </section>
 
       {/* ================================================================

@@ -212,8 +212,8 @@ export default function ActionCard({
         zIndex: isPreview ? 50 : 10 + index,
         transformOrigin: 'bottom center',
       }}
-      className={`relative h-[116px] w-[88px] shrink-0 select-none transition-all duration-200 ease-out sm:h-[136px] sm:w-[106px] lg:h-[166px] lg:w-[130px] xl:h-[174px] xl:w-[136px] [@media(max-height:500px)]:h-[92px] [@media(max-height:500px)]:w-[76px] ${
-        index > 0 ? '-ml-3.5 sm:-ml-3 lg:-ml-2.5 [@media(max-height:500px)]:-ml-2.5' : ''
+      className={`relative h-[135px] w-[105px] shrink-0 select-none transition-all duration-200 ease-out lg:h-[155px] lg:w-[125px] [@media(max-height:460px)]:h-[104px] [@media(max-height:460px)]:w-[86px] ${
+        index > 0 ? '-ml-3 sm:-ml-2.5 lg:-ml-2 [@media(max-height:460px)]:-ml-2.5' : ''
       } ${
         isInteractive
           ? 'touch-none cursor-grab active:cursor-grabbing'

@@ -391,20 +391,8 @@ export function createRushBreakState(
 
   const finalPlayerIds = validIds.slice(0, 5);
 
-  // Urutan default cerdas saat setup: Vanguard/Melee di Baris Depan (0,1), Ranged/Support di Belakang (2,3,4)
-  const orderedPlayerChars = [...finalPlayerIds.map((id) => getCharacterById(id))].sort(
-    (a, b) => {
-      const rank = (c) =>
-        c.roleClass === 'vanguard'
-          ? 0
-          : getCharacterAttackType(c) === 'melee'
-            ? 1
-            : c.roleClass === 'tactician'
-              ? 2
-              : 3;
-      return rank(a) - rank(b);
-    }
-  );
+  // Pertahankan urutan slot pemain persis dari Lineup 5v5 (0,1 = Baris Depan, 2,3,4 = Baris Belakang)
+  const orderedPlayerChars = finalPlayerIds.map((id) => getCharacterById(id));
 
   const enemyPool = shuffleArray(
     AVAILABLE_CHARACTERS.filter((c) => !finalPlayerIds.includes(c.id))

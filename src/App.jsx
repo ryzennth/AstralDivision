@@ -140,9 +140,45 @@ function App() {
     }
   };
 
+  const [lineup5v5Ids, setLineup5v5Ids] = useState(() => {
+    try {
+      const session = getStoredPlayerSession();
+      const pid = session?.id;
+      if (!pid) return [];
+      const raw = window.localStorage.getItem(`astral_division_lineup_5v5_${pid}`);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      if (Array.isArray(session.lineup5v5)) return session.lineup5v5;
+      const owned = session.ownedCharacters || STARTER_CHARACTER_IDS;
+      return owned.slice(0, 5);
+    } catch {
+      return [];
+    }
+  });
+
+  const handleUpdateLineup5v5 = (nextIds) => {
+    const clean = Array.isArray(nextIds) ? nextIds.filter(Boolean).slice(0, 5) : [];
+    setLineup5v5Ids(clean);
+    const pid = playerRef.current?.id || player?.id;
+    if (pid) {
+      try {
+        window.localStorage.setItem(
+          `astral_division_lineup_5v5_${pid}`,
+          JSON.stringify(clean)
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
+    persistProgression({ lineup5v5: clean });
+  };
+
   useEffect(() => {
     if (!player?.id) {
       setActiveSquadIds([]);
+      setLineup5v5Ids([]);
       return;
     }
     try {
@@ -158,8 +194,24 @@ function App() {
         const parsed = JSON.parse(raw);
         setActiveSquadIds(Array.isArray(parsed) ? parsed : []);
       }
+
+      const raw5 = window.localStorage.getItem(`astral_division_lineup_5v5_${player.id}`);
+      if (raw5 !== null) {
+        const parsed5 = JSON.parse(raw5);
+        setLineup5v5Ids(Array.isArray(parsed5) ? parsed5 : []);
+      } else {
+        const seeded5 = Array.isArray(player.lineup5v5)
+          ? player.lineup5v5
+          : (player.ownedCharacters || STARTER_CHARACTER_IDS).slice(0, 5);
+        window.localStorage.setItem(
+          `astral_division_lineup_5v5_${player.id}`,
+          JSON.stringify(seeded5)
+        );
+        setLineup5v5Ids(seeded5);
+      }
     } catch {
       setActiveSquadIds([]);
+      setLineup5v5Ids([]);
     }
   }, [player?.id]);
 
@@ -998,6 +1050,7 @@ function App() {
           onChangeTheme={setThemeMode}
           pvpRoomState={pvpRoom}
           activeSquadIds={activeSquadIds}
+          lineup5v5Ids={lineup5v5Ids}
           pendingFriendCount={friendData.incomingRequests.length}
           unreadMessageCount={unreadMessages.totalUnread}
           hasUnreadPatchNotes={hasUnreadPatchNotes}
@@ -1010,6 +1063,7 @@ function App() {
             if (invite?.roomCode) startPvpConnection(invite.roomCode, 'guest');
           }}
           onUpdateActiveSquad={handleUpdateActiveSquad}
+          onUpdateLineup5v5={handleUpdateLineup5v5}
           onStartSolo={(preselectedIds) => {
             setSoloDraftedIds(preselectedIds || null);
             setScreen('SOLO_DRAFT');

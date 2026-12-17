@@ -64,6 +64,7 @@ export default function MainMenu({
   onChangeTheme,
   pvpRoomState,
   activeSquadIds = [],
+  lineup5v5Ids = [],
   pendingFriendCount = 0,
   unreadMessageCount = 0,
   hasUnreadPatchNotes = false,
@@ -73,6 +74,7 @@ export default function MainMenu({
   onDismissDuelInvite,
   onAcceptDuelInvite,
   onUpdateActiveSquad,
+  onUpdateLineup5v5,
   onStartSolo,
   onStartRushBreak,
   onOpenGuide,
@@ -118,8 +120,11 @@ export default function MainMenu({
   const ownedSkins = player.ownedSkins || [];
   const equippedSkins = player.equippedSkins || {};
 
-  // Hormati slot kosong saat user mengosongkan Lineup; jangan isi paksa kembali ke 4
+  // Hormati slot kosong saat user mengosongkan Lineup; jangan isi paksa kembali ke 4/5
   const resolvedActiveSquad = (activeSquadIds || []).filter(
+    (id) => ownedCharacters.includes(id) && getCharacterById(id)?.isAvailable !== false
+  );
+  const resolvedLineup5v5 = (lineup5v5Ids || []).filter(
     (id) => ownedCharacters.includes(id) && getCharacterById(id)?.isAvailable !== false
   );
 
@@ -161,7 +166,7 @@ export default function MainMenu({
   const avatarVisual = resolveCosmeticRefVisual(player.profileAvatar, 'portrait');
 
   const handleOpenPlayDuel = () => {
-    if (resolvedActiveSquad.length === 0) {
+    if (resolvedActiveSquad.length === 0 && resolvedLineup5v5.length === 0) {
       setSquadWarning('Pilih minimal 1 karakter sebelum bertarung');
       setActiveView('lineup');
       playSfx('tab_switch');
@@ -603,6 +608,7 @@ export default function MainMenu({
               >
                 <LineupBuilder
                   selectedIds={resolvedActiveSquad}
+                  lineup5v5Ids={resolvedLineup5v5}
                   ownedCharacters={ownedCharacters}
                   equippedSkins={equippedSkins}
                   ownedSkins={ownedSkins}
@@ -610,6 +616,7 @@ export default function MainMenu({
                   compactCards
                   validationWarning={squadWarning}
                   onChangeSelectedIds={(nextIds) => onUpdateActiveSquad?.(nextIds)}
+                  onChangeLineup5v5Ids={(nextIds) => onUpdateLineup5v5?.(nextIds)}
                   onSelectSkin={onSelectSkin}
                   onSavePreset={onSavePreset}
                   onGoToShop={() => setActiveView('shop')}
@@ -777,20 +784,20 @@ export default function MainMenu({
             <button
               type="button"
               onClick={() => {
-                if (resolvedActiveSquad.length === 0) {
-                  setSquadWarning('Pilih minimal 1 karakter sebelum bertarung');
+                if (resolvedLineup5v5.length === 0) {
+                  setSquadWarning('Pilih minimal 1 karakter pada Lineup 5v5 (Rush Break)');
                   setShowDuelPicker(false);
                   setActiveView('lineup');
                   return;
                 }
                 playSfx('card_pick');
                 setShowDuelPicker(false);
-                onStartRushBreak?.(resolvedActiveSquad, personaDifficulty);
+                onStartRushBreak?.(resolvedLineup5v5, personaDifficulty);
               }}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[2px] bg-[#C8A97E] py-3 font-display text-[15px] font-bold text-[#111317] transition hover:opacity-90 active:scale-[0.97]"
             >
               <Zap className="h-4 w-4" />
-              Mulai Rush Break (5v5)
+              Mulai Rush Break ({resolvedLineup5v5.length}/5 Unit)
             </button>
           </div>
         ) : (

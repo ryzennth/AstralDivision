@@ -2592,19 +2592,19 @@ export default function DuelTable({
           {/* Bagian Bawah 1: Raised DECK Panel + Fanned Card Hand */}
           <div
             aria-label="Player Hand Fan"
-            className="order-6 relative z-20 -mt-1.5 shrink-0 overflow-visible rounded-t-[4px] border border-[#5B8FB9]/35 bg-[#1A1C21] px-2.5 pb-1.5 pt-2.5 shadow-[0_-12px_28px_rgba(0,0,0,0.38)] md:order-none lg:-mt-3 lg:px-4 lg:pb-2.5 lg:pt-3 [@media(max-height:500px)]:mt-0 [@media(max-height:500px)]:py-1.5"
+            className="order-6 relative z-20 mx-auto -mt-4 flex h-[155px] w-full min-w-0 max-w-[780px] shrink-0 flex-col justify-between overflow-visible rounded-t-[4px] border border-[#5B8FB9]/55 bg-[#161B22] px-3 pb-2 pt-2.5 shadow-[0_-10px_30px_rgba(0,0,0,0.45)] md:order-none lg:-mt-8 lg:h-[180px] lg:px-4 lg:pb-2.5 lg:pt-3 [@media(max-height:460px)]:mt-0 [@media(max-height:460px)]:h-[126px] [@media(max-height:460px)]:py-1.5"
           >
             {/* Raised Tab Label DECK */}
-            <div className="pointer-events-none absolute -top-2.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-[2px] border border-[#5B8FB9]/45 bg-[#23262E] px-3 py-0.5 shadow-sm">
-              <span className="font-display text-[9.5px] font-bold tracking-widest text-[#ECEEF2]">
+            <div className="pointer-events-none absolute -top-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-[2px] border border-[#5B8FB9]/50 bg-[#23262E] px-3.5 py-0.5 shadow-sm">
+              <span className="font-display text-[10.5px] font-bold tracking-widest text-[#ECEEF2]">
                 DECK
               </span>
-              <span className="text-[9.5px] font-bold tabular-nums text-[#0184FF]">
+              <span className="text-[10px] font-bold tabular-nums text-[#0184FF]">
                 {view.hand.length}
               </span>
             </div>
 
-            <div className="mb-1 flex items-center justify-between gap-1 px-0.5 text-[10px] font-medium text-[#9499A6] lg:text-[11px] [@media(max-height:500px)]:mb-0.5">
+            <div className="mb-1 flex items-center justify-between gap-1 px-0.5 text-[10px] font-medium text-[#9499A6] lg:text-[11px] [@media(max-height:460px)]:mb-0.5">
               <span className="tabular-nums">Kartu Tangan ({view.hand.length})</span>
               <span className="truncate font-normal">
                 {isWaitingForOpponent
@@ -2615,7 +2615,7 @@ export default function DuelTable({
               </span>
             </div>
 
-            <div className="relative overflow-visible">
+            <div className="relative flex flex-1 items-end justify-center overflow-visible">
               {isWaitingForOpponent && (
                 <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-[4px] bg-[#121316]/85 backdrop-blur-[1px]">
                   <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#C76D6D]/45 bg-[#1A1C21] px-3 py-1 text-[10.5px] font-semibold text-[#C76D6D] lg:text-xs">
@@ -2626,11 +2626,11 @@ export default function DuelTable({
               )}
 
               {view.hand.length === 0 ? (
-                <div className="flex min-h-[116px] items-center justify-center rounded-[4px] border border-dashed border-white/[0.08] text-[10px] text-[#9499A6] sm:min-h-[138px] lg:min-h-[172px] [@media(max-height:500px)]:min-h-[94px]">
+                <div className="flex h-full w-full items-center justify-center rounded-[4px] border border-dashed border-white/[0.08] text-[10px] text-[#9499A6]">
                   Tidak ada kartu tersisa pada giliran ini.
                 </div>
               ) : (
-                <div className="flex min-h-[120px] items-end justify-center overflow-visible pb-1.5 pt-2 sm:min-h-[142px] lg:min-h-[178px] [@media(max-height:500px)]:min-h-[98px] [@media(max-height:500px)]:py-1">
+                <div className="flex w-full items-end justify-center overflow-visible pb-0.5 pt-1">
                   {view.hand.map((card, index) => {
                     const effCost = getEffectiveApCost(gameState, view.mySide, card);
                     const canAfford = view.ap >= effCost;

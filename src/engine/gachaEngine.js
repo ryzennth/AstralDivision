@@ -280,6 +280,20 @@ export function normalizeEquippedSkins(rawEquipped, ownedSkins = []) {
   return out;
 }
 
+export function normalizeLineup5v5(rawLineup5v5, ownedCharacters = STARTER_CHARACTER_IDS) {
+  const ownedSet = new Set(ownedCharacters);
+  if (Array.isArray(rawLineup5v5)) {
+    const out = [];
+    rawLineup5v5.forEach((id) => {
+      if (typeof id === 'string' && ownedSet.has(id) && !out.includes(id) && out.length < 5) {
+        out.push(id);
+      }
+    });
+    return out;
+  }
+  return Array.from(ownedSet).slice(0, 5);
+}
+
 export function normalizeShowcaseCharacters(rawShowcase, ownedCharacters = STARTER_CHARACTER_IDS) {
   const ownedSet = new Set(ownedCharacters);
   const out = [];
@@ -414,6 +428,7 @@ export function createDefaultProgression() {
     profileBanner: STARTER_CHARACTER_IDS[0],
     showcaseCharacters: [...STARTER_CHARACTER_IDS],
     teamPresets: createDefaultTeamPresets([...STARTER_CHARACTER_IDS]),
+    lineup5v5: [...STARTER_CHARACTER_IDS].slice(0, 5),
     matchHistory: [],
     summonHistory: [],
   };
@@ -466,6 +481,10 @@ export function normalizeProgression(raw = {}) {
     ),
     teamPresets: normalizeTeamPresets(
       raw.teamPresets ?? raw.team_presets,
+      ownedCharacters
+    ),
+    lineup5v5: normalizeLineup5v5(
+      raw.lineup5v5 ?? raw.lineup_5v5,
       ownedCharacters
     ),
     matchHistory: normalizeMatchHistory(raw.matchHistory ?? raw.match_history),

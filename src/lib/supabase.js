@@ -59,7 +59,7 @@ const SUMMON_HISTORY_KEY_PREFIX = 'astral_division_summon_history_v1_';
 const BASE_SELECT_COLUMNS = 'id, username, wins, losses';
 const V12_SELECT_COLUMNS =
   'id, username, wins, losses, astral_shards, astral_prisms, f2p_tickets, paid_tickets, owned_characters, pity_counter, standard_pity_counter, is_guaranteed, event_quests';
-const V14_SELECT_COLUMNS = `${V12_SELECT_COLUMNS}, owned_skins, equipped_skins, profile_avatar, profile_banner, showcase_characters, team_presets, match_history, summon_history`;
+const V14_SELECT_COLUMNS = `${V12_SELECT_COLUMNS}, owned_skins, equipped_skins, profile_avatar, profile_banner, showcase_characters, team_presets, lineup_5v5, match_history, summon_history`;
 
 function isMissingColumnError(err) {
   const code = String(err?.code || '');
@@ -123,6 +123,7 @@ function progressionToDbPayload(progression) {
     profile_banner: norm.profileBanner,
     showcase_characters: norm.showcaseCharacters,
     team_presets: norm.teamPresets,
+    lineup_5v5: norm.lineup5v5,
     match_history: norm.matchHistory,
     summon_history: norm.summonHistory,
   };
@@ -148,6 +149,7 @@ function buildPlayerObject(row, fallbackProgression = null) {
     ? normalizeProgression({
         ...row,
         ...(row.team_presets === undefined ? { teamPresets: baseFallback.teamPresets } : {}),
+        ...(row.lineup_5v5 === undefined ? { lineup5v5: baseFallback.lineup5v5 } : {}),
         ...(row.summon_history === undefined ||
         (Array.isArray(row.summon_history) &&
           row.summon_history.length === 0 &&
@@ -519,7 +521,11 @@ export async function savePlayerProgression(playerOrId, nextProgression) {
 
   if (error && isMissingColumnError(error)) {
     console.error('[Supabase] Gagal sync kolom V14 penuh (fallback tanpa kolom baru):', error);
-    const { team_presets: _omitPresets, ...v14WithoutPresets } = fullPayload;
+    const {
+      team_presets: _omitPresets,
+      lineup_5v5: _omitLineup5v5,
+      ...v14WithoutPresets
+    } = fullPayload;
     const v14BaseRes = await supabase
       .from('players')
       .update(v14WithoutPresets)
